@@ -2,6 +2,7 @@ import { lazy, Suspense, useMemo, useState } from 'react'
 import MapaMapbox, { HAY_MAPBOX } from './MapaMapbox'
 import FichaUnidad from './FichaUnidad'
 import { estadoUnidad } from '../datos/estadoUnidad'
+import { textoEstadoUnidad } from '../datos/sinSenal'
 import { vehicleMarkerUrl } from './vehicleMarker'
 
 // Leaflet y Google Maps solo se bajan si de verdad hacen falta (sin token de
@@ -192,7 +193,7 @@ function MapaEsquema({
               onMouseLeave={() => setSobre(null)}
               role="button"
               tabIndex={0}
-              aria-label={`${v.alias}, ${v.placa}, ${estado.texto}`}
+              aria-label={`${v.alias}, ${v.placa}, ${textoEstadoUnidad(v)}`}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()

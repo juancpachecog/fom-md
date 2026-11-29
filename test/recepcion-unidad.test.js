@@ -2,17 +2,18 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { conRecepcionEquipo, conRecepcionFlota } from '../src/panel/datos/recepcionUnidad.js'
 import { estadoUnidad } from '../src/panel/datos/estadoUnidad.js'
-import { textoEstadoSinSenal } from '../src/panel/datos/sinSenal.js'
+import { textoEstadoUnidad } from '../src/panel/datos/sinSenal.js'
 const ahora=Date.parse('2026-11-04T00:40:00Z')
 const unidad={id:'vehiculo',empresaId:'empresa',ultimoReporte:null,lat:null,lng:null,velocidadKmh:null,estadoMarcha:null}
 const equipo={vehicleId:'vehiculo',operatingTenantId:'empresa',installationId:'instalacion',protocolFamily:'meitrack-t399',installedAt:'2026-11-03T12:00:00Z',lastConnectionAt:'2026-11-04T00:39:30Z'}
 test('recepción comprobada explica que el movimiento sigue sin confirmar',()=>{
  const v=conRecepcionEquipo(unidad,equipo,{state:'clock_pending'},ahora)
- assert.equal(v.conectado,true);assert.equal(estadoUnidad(v).texto,'Sin señal')
- assert.equal(textoEstadoSinSenal(v,ahora),'Sin señal · movimiento sin confirmar')
+ assert.equal(v.conectado,true);assert.equal(estadoUnidad(v).clave,null)
+ assert.equal(textoEstadoUnidad(v,ahora),'GPS con señal · movimiento sin confirmar')
  assert.equal(v.ubicacionGps.state,'clock_pending');assert.equal(v.lat,null);assert.equal(v.lng,null)
  assert.equal(v.velocidadKmh,null);assert.equal(v.estadoMarcha,null);assert.equal(v.posicionEn,undefined)
  assert.equal(conRecepcionEquipo(unidad,equipo,null,ahora+300000).conectado,false)
+ assert.equal(estadoUnidad(conRecepcionEquipo(unidad,equipo,null,ahora+300000)).clave,'sin_senal')
 })
 test('no mezcla empresas, equipos, instalación anterior ni fechas futuras',()=>{
  for(const cambio of [{vehicleId:'otro'},{operatingTenantId:'otra'},{installationId:null},{lastConnectionAt:'2026-11-03T11:00:00Z'},{lastConnectionAt:'2026-11-04T00:41:00Z'}])
@@ -20,14 +21,14 @@ test('no mezcla empresas, equipos, instalación anterior ni fechas futuras',()=>
 })
 test('recibir otra trama no rejuvenece la velocidad o marcha de una posición antigua',()=>{
  const v=conRecepcionEquipo({...unidad,ultimoReporte:'2026-11-03T12:01:00Z',lat:1,lng:2,velocidadKmh:80,estadoMarcha:'en_marcha'},equipo,null,ahora)
- assert.equal(estadoUnidad(v).texto,'Sin señal');assert.equal(v.estadoMarcha,null)
+ assert.equal(estadoUnidad(v).clave,null);assert.equal(v.estadoMarcha,null)
  assert.equal(v.lat,1);assert.equal(v.lng,2)
 })
 
 test('flota conserva unidades sin GPS y rechaza instalaciones ambiguas o de otra empresa',()=>{
  const sinGps={id:'sin-gps',lat:null,lng:null,ultimoReporte:null}
  const lista=conRecepcionFlota([unidad,sinGps],[equipo],'empresa',ahora)
- assert.equal(estadoUnidad(lista[0]).texto,'Sin señal')
+ assert.equal(estadoUnidad(lista[0]).clave,null)
  assert.equal(lista[0].lat,null);assert.equal(lista[0].velocidadKmh,null)
  assert.equal(lista[1],sinGps)
  assert.equal(conRecepcionFlota([unidad],[equipo,equipo],'empresa',ahora)[0],unidad)
@@ -38,7 +39,7 @@ test('flota conserva unidades sin GPS y rechaza instalaciones ambiguas o de otra
 test('heartbeat Coban fresco conserva posición histórica sin rejuvenecer movimiento',()=>{
  const posicionEn='2026-11-03T12:01:00Z'
  const v=conRecepcionEquipo({...unidad,ultimoReporte:posicionEn,posicionEn,lat:1,lng:2,velocidadKmh:80,estadoMarcha:'en_marcha',ignition:true},{...equipo,protocolFamily:'coban-gps103'},null,ahora)
- assert.equal(v.conectado,true);assert.equal(estadoUnidad(v).texto,'Sin señal')
+ assert.equal(v.conectado,true);assert.equal(estadoUnidad(v).clave,null)
  assert.equal(v.ultimoReporte,equipo.lastConnectionAt);assert.equal(v.posicionEn,posicionEn)
  assert.equal(v.lat,1);assert.equal(v.lng,2)
  assert.equal(v.velocidadKmh,null);assert.equal(v.estadoMarcha,null);assert.equal(v.ignition,null)

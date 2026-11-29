@@ -42,6 +42,7 @@
 .control-panel-heading button{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:9px;background:#10202f;color:#f3f7fc}
 .control-panel .pnl-fila{cursor:pointer;gap:8px}
 .control-panel .pnl-fila-txt{min-width:0}
+.control-panel .pnl-punto.sin-confirmar{background:transparent;border:1px solid currentColor;color:var(--e-texto-2,#b7c7d9)}
 /* «Sin señal · hace 2 h 15 min» puede bajar a dos líneas en vez de aplastar el nombre. */
 .control-panel .pnl-fila em{font-size:11px;white-space:normal;text-align:right;max-width:46%}
 .control-panel .pnl-fila-txt span{font-size:12px}

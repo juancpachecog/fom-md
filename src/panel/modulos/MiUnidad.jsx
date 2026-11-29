@@ -10,7 +10,7 @@ import Mapa from '../comp/Mapa'
 import * as f from '../datos/formato'
 import { masNuevoPrimero } from '../datos/orden'
 import { color, etiqueta } from '../datos/catalogos'
-import { conSenalAlDia, tiempoSinSenal, transmitiendo, useMinuto } from '../datos/sinSenal'
+import { conSenalAlDia, textoEstadoUnidad, tiempoSinSenal, transmitiendo, useMinuto } from '../datos/sinSenal'
 import { estadoUnidad } from '../datos/estadoUnidad'
 import { Icono } from '../Iconos'
 import FichaUnidad from '../comp/FichaUnidad'
@@ -176,6 +176,7 @@ export default function MiUnidad() {
   const hoy = f.hoyISO()
   const inspeccionHoy = (unidad?.inspecciones ?? []).find((i) => String(i.fecha ?? '').slice(0, 10) === hoy)
   const estadoOperativo = estadoUnidad(unidad)
+  const textoEstado = estadoOperativo.clave ? estadoOperativo.texto : textoEstadoUnidad(unidad, ahora)
   const tonoEstado = { verde: 'ok', ambar: 'aviso', gris: 'gris' }[estadoOperativo.color]
   const ultimaSenal = unidad?.ultimoReporte ? f.desde(unidad.ultimoReporte) : '—'
   const kmHoy = useMemo(() => kmDeHoy(unidad?.recorrido, hoy), [unidad?.recorrido, hoy])
@@ -243,8 +244,8 @@ export default function MiUnidad() {
               </p>
             </div>
             <div className={`mu-estado ${tonoEstado}`} role="status">
-              <span className="mu-estado-punto" aria-hidden="true" />
-              {estadoOperativo.texto}
+              {estadoOperativo.clave && <span className="mu-estado-punto" aria-hidden="true" />}
+              {textoEstado}
               <span className="mu-estado-sep" aria-hidden="true">·</span>
               <span className="mu-estado-nota">
                 {unidad.conectado === false
@@ -278,7 +279,7 @@ export default function MiUnidad() {
               </div>
             )}
             <div className="pnl-cifras" aria-label="Cifras de la unidad">
-              <Cifra etiqueta="Estado" valor={estadoOperativo.texto} tono={tonoEstado === 'gris' ? undefined : tonoEstado} />
+              <Cifra etiqueta="Estado" valor={textoEstado} tono={tonoEstado === 'gris' ? undefined : tonoEstado} />
               <Cifra
                 etiqueta="Última señal"
                 valor={ultimaSenal}

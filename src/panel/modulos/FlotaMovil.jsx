@@ -4,7 +4,7 @@ import Mapa from '../comp/Mapa'
 import { Buscador, Chips, Modal, Tag } from '../comp/ui'
 import { Icono } from '../Iconos'
 import { estadoUnidad } from '../datos/estadoUnidad'
-import { textoEstadoSinSenal, textoUltimoReporte } from '../datos/sinSenal'
+import { textoEstadoUnidad, textoUltimoReporte } from '../datos/sinSenal'
 import { elegirFoto, useFotosVehiculo } from '../datos/fotoVehiculo'
 import { fotoSinFondo } from '../datos/fotoSinFondo'
 import '../../styles/supervisor-movil.css'
@@ -49,7 +49,7 @@ export function MapaFlotaMovil({ unidades, cargando, novedadDe, nombreConductor,
             <span className="mvs-tocada-txt">
               <b>{elegida.alias}</b>
               <small>{[elegida.placa, nombreConductor(elegida)].filter(Boolean).join(' · ')}</small>
-              <small>{estado.clave === 'sin_senal' ? textoEstadoSinSenal(elegida, ahora) : estado.texto}</small>
+              <small>{textoEstadoUnidad(elegida, ahora)}</small>
               {estado.clave === 'sin_senal' && textoUltimoReporte(elegida.ultimoReporte) && <small className="chico">{textoUltimoReporte(elegida.ultimoReporte)}</small>}
             </span>
             {novedad && <Tag color={novedad.color}>{novedad.t}</Tag>}
@@ -137,10 +137,11 @@ function FotoFila({ unidad }) {
 
 function EstadoAhora({ estado, unidad, ahora }) {
   const marcha = estado.clave === 'en_marcha'
+  if (!estado.clave) return <span className="vm-estado apagado">{textoEstadoUnidad(unidad, ahora)}</span>
   return (
     <span className={`vm-estado ${estado.tono}`}>
       <i className={`vm-punto${marcha ? ' late' : ''}`} aria-hidden="true" />
-      {estado.clave === 'sin_senal' ? <span className="vm-gris">{textoEstadoSinSenal(unidad, ahora)}</span> : estado.texto}
+      {estado.clave === 'sin_senal' ? <span className="vm-gris">{textoEstadoUnidad(unidad, ahora)}</span> : estado.texto}
       {marcha && unidad.velocidadKmh > 0 && <b>{Math.round(unidad.velocidadKmh)} km/h</b>}
     </span>
   )
@@ -152,7 +153,7 @@ export const FilaUnidadMovil = memo(function FilaUnidadMovil({ unidad: v, numero
   const estado = estadoUnidad(v)
   return (
     <button type="button" className="vm-tarjeta" onClick={() => alAbrir(v.id)}
-      aria-label={[numero, placa, estado.texto, aviso?.t].filter(Boolean).join(', ')}>
+      aria-label={[numero, placa, textoEstadoUnidad(v, ahora), aviso?.t].filter(Boolean).join(', ')}>
       <span className="vm-foto-caja"><FotoFila unidad={v} /></span>
       <span className="vm-txt">
         <span className="vm-fila">

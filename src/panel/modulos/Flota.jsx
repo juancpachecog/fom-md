@@ -17,7 +17,7 @@ import { Icono } from '../Iconos'
 import * as f from '../datos/formato'
 import { etiqueta } from '../datos/catalogos'
 import { contarEstadosUnidad, estadoUnidad, ESTADOS_UNIDAD } from '../datos/estadoUnidad'
-import { conSenalAlDia, ordenarSinSenal, textoEstadoSinSenal, useMinuto } from '../datos/sinSenal'
+import { conSenalAlDia, ordenarSinSenal, textoEstadoUnidad, useMinuto } from '../datos/sinSenal'
 import '../../styles/movil-modulos.css'
 import { useVistaTelefono } from '../comp/movil-navegacion'
 import { BuscadorFiltrosMovil, FilaUnidadMovil, ListaVirtualMovil, MapaFlotaMovil, PastillasRapidasMovil } from './FlotaMovil'
@@ -45,8 +45,9 @@ function nombreConductor(v) {
 
 function EstadoFila({ unidad, ahora }) {
   const estado = estadoUnidad(unidad)
+  const texto = textoEstadoUnidad(unidad, ahora)
   return <>
-    <Tag color={estado.color}>{estado.clave === 'sin_senal' ? textoEstadoSinSenal(unidad, ahora) : estado.texto}</Tag>
+    {estado.clave ? <Tag color={estado.color}>{texto}</Tag> : <span>{texto}</span>}
     {estado.clave === 'en_marcha' && unidad.velocidadKmh > 0 && <span>{f.velocidad(unidad.velocidadKmh)}</span>}
   </>
 }
@@ -184,17 +185,19 @@ function exportarCSV(filas) {
   const celda = (valor) => `"${String(valor ?? '').replace(/"/g, '""')}"`
   const lineas = [
     cabeceras.map(celda).join(';'),
-    ...filas.map((v) =>
-      [
+    ...filas.map((v) => {
+      const estado = estadoUnidad(v)
+      return [
         v.alias, v.numero, v.placa, v.marca, v.modelo, v.anio,
         etiqueta('vehiculo_tipo', v.tipo), v.areaNombre, nombreConductor(v),
-        estadoUnidad(v).texto, estadoUnidad(v).clave === 'sin_senal' ? null : v.velocidadKmh,
+        estado.clave ? estado.texto : null,
+        estado.clave === 'en_marcha' || estado.clave === 'parada' ? v.velocidadKmh : null,
         Math.round(v.km), v.indiceSeguro, v.docsVencidos, v.docsPorVencer,
         v.ubicacionTexto, f.fechaHora(v.ultimoReporte),
       ]
         .map(celda)
         .join(';')
-    ),
+    }),
   ]
   // El BOM hace que Excel en español abra las tildes correctamente.
   const blob = new Blob([`\ufeff${lineas.join('\r\n')}`], { type: 'text/csv;charset=utf-8;' })
@@ -377,10 +380,11 @@ export default function Flota() {
         {estado === 'ok' && (
           <>
             <TiraMovil total={porArea.length} conteo={conteoArea} />
+            {conteoArea.sinConfirmar > 0 && <p className="mv-solo-movil">{conteoArea.sinConfirmar} con movimiento sin confirmar</p>}
             <div className="pnl-grid k4 mv-solo-escritorio">
               <Kpi titulo="Total de unidades" valor={lista.length} icono="camion" />
               <Kpi titulo="En marcha" valor={conteo.en_marcha} icono="velocidad" tono="ok"
-                nota={`${f.cantidad(conteo.parada, 'detenida', 'detenidas')} · ${conteo.sin_senal} sin señal`} />
+                nota={`${f.cantidad(conteo.parada, 'detenida', 'detenidas')} · ${conteo.sin_senal} sin señal${conteo.sinConfirmar ? ` · ${conteo.sinConfirmar} con movimiento sin confirmar` : ''}`} />
               <Kpi
                 titulo="Requieren atención"
                 valor={atencion}

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import FichaUnidad, { estadoUnidad } from './FichaUnidad'
+import { textoEstadoUnidad } from '../datos/sinSenal'
 import { vehicleMarkerSvg, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
 import { pintarCola, pintarRuta } from './rutaLeaflet'
 import '../../styles/fleet-map.css'
@@ -262,7 +263,7 @@ export default function MapaLibre({
             icon: iconoUnidad(v, sel),
             title: `${v.alias} · ${v.placa}`,
             keyboard: true,
-            alt: `${v.alias || v.placa}, ${estadoUnidad(v).texto}`,
+            alt: `${v.alias || v.placa}, ${textoEstadoUnidad(v)}`,
           })
           m.addTo(mapa.current)
           marcadores.current.set(v.id, m)
@@ -278,7 +279,7 @@ export default function MapaLibre({
         m.setZIndexOffset(sel ? 1000 : 0)
         const elemento = m.getElement()
         if (elemento) {
-          elemento.setAttribute('aria-label', `${v.placa || v.alias || 'Sin placa'}, ${estadoUnidad(v).texto}`)
+          elemento.setAttribute('aria-label', `${v.placa || v.alias || 'Sin placa'}, ${textoEstadoUnidad(v)}`)
           elemento.setAttribute('aria-pressed', String(sel))
         }
       })
@@ -408,7 +409,7 @@ export default function MapaLibre({
   }, [vehiculos, seleccionado, viajes, paradas])
 
   const v = vehiculos.find((x) => x.id === seleccionado)
-  const estados = [...new Map(vehiculos.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()]
+  const estados = [...new Map(vehiculos.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()].filter(e => e.clave)
 
   return (
     <div className={`pnl-mapa fleet-map${esquema === 'oscuro' ? ' oscuro' : ''}`} style={{ height: alto }}>

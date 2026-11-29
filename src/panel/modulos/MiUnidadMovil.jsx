@@ -8,7 +8,7 @@ import { useMovil } from '../comp/movil-navegacion'
 import { Cargando } from '../comp/ui'
 import { DIAS_MANEJO, calificacionManejo } from '../datos/manejo'
 import { estadoUnidad } from '../datos/estadoUnidad'
-import { conSenalAlDia, textoEstadoSinSenal, transmitiendo } from '../datos/sinSenal'
+import { conSenalAlDia, textoEstadoUnidad, transmitiendo } from '../datos/sinSenal'
 import { colaReciente } from '../datos/recorrido'
 import { horasDeHoy, partesTiempo, resumenDeHoy, textoKm, textoTiempo } from '../datos/recorridoHoy'
 import { fotoSinFondo } from '../datos/fotoSinFondo'
@@ -58,14 +58,6 @@ const etiquetaCorta = (u) => (conValor(u.numero)?.toUpperCase() ?? conValor(u.pl
 const identidad = (u) => [conValor(u.numero)?.toUpperCase(), conValor(u.placa)].filter(Boolean).join(' · ')
 /** «Toyota Hilux». */
 const marcaModelo = (u) => `${conValor(u.marca) ?? ''} ${conValor(u.modelo) ?? ''}`.trim()
-
-/** Los tres estados de la app: verde rodando, ámbar parada y transmitiendo, gris callada. */
-function estadoApp(u) {
-  const clave = estadoUnidad(u).clave
-  if (clave === 'sin_senal') return 'sin-senal'
-  if (clave === 'en_marcha') return 'marcha'
-  return 'parada'
-}
 
 /** Color de la velocidad: parada gris, normal verde, rápido ámbar, excesivo rojo. */
 function tonoVelocidad(kmh) {
@@ -548,7 +540,6 @@ function Casilla({ icono, valor, unidad, etiqueta, tono = '' }) {
 function Resumen({ unidad, estado, ahora, indice, pendientes, inspeccion }) {
   const coordenadas = Number.isFinite(unidad.lat) && Number.isFinite(unidad.lng) ? `${unidad.lat.toFixed(5)}, ${unidad.lng.toFixed(5)}` : null
   const detalle = [coordenadas, unidad.ultimoReporte ? horaCorta(unidad.ultimoReporte) : null].filter(Boolean).join(' · ')
-  const tonoEstado = estado === 'marcha' ? 'exito' : estado === 'sin-senal' ? 'apagado' : 'aviso'
   const hecha = inspeccion?.hecha ?? false
   return (
     <div className="mvu-resumen">
@@ -559,10 +550,12 @@ function Resumen({ unidad, estado, ahora, indice, pendientes, inspeccion }) {
           <b>{conValor(unidad.areaNombre) && unidad.areaNombre !== 'Sin área' ? unidad.areaNombre : 'Última ubicación'}</b>
           <small>{detalle || 'Sin posición todavía'}</small>
         </span>
-        <span className={`mvu-chip ${tonoEstado}`}>
-          <Punto tono={tonoEstado} activo={estado === 'marcha'} />
-          <span className="mvu-chip-txt">{estado === 'sin-senal' ? textoEstadoSinSenal(unidad, ahora) : estadoUnidad(unidad).texto}</span>
-        </span>
+        {estado.clave
+          ? <span className={`mvu-chip ${estado.tono}`}>
+              <Punto tono={estado.tono} activo={estado.clave === 'en_marcha'} />
+              <span className="mvu-chip-txt">{textoEstadoUnidad(unidad, ahora)}</span>
+            </span>
+          : <small>{textoEstadoUnidad(unidad, ahora)}</small>}
       </div>
       <div className="mvu-casillas">
         <Casilla icono="odo" valor={unidad.km == null ? '—' : f.numero(Math.round(unidad.km))} unidad={unidad.km == null ? '' : 'km'} etiqueta="Odómetro" />
@@ -884,9 +877,9 @@ export default function MiUnidadMovil({ perfil, unidad: asignada, enMapa: enMapa
   const ENCABEZADO = 64
   const corrimiento = borde != null && altoMapa > 0 ? Math.min(0, Math.round((ENCABEZADO + borde) / 2 - altoMapa / 2)) : 0
 
-  const estado = unidad ? estadoApp(unidad) : null
-  const enMarcha = estado === 'marcha'
-  const sinSenal = estado === 'sin-senal'
+  const estado = estadoUnidad(unidad)
+  const enMarcha = estado.clave === 'en_marcha'
+  const sinSenal = estado.clave === 'sin_senal'
   const hayLectura = Boolean(unidad?.ultimoReporte)
   const velocidad = unidad?.velocidadKmh ?? null
   const vivo = hayLectura && lecturaVieja

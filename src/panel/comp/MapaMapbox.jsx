@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { vehicleMarkerSvg, vehicleRotation, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
 import { AZUL_ESTELA_FOM, pintarCola, pintarRuta } from './rutaMapbox'
-import { textoEstadoSinSenal } from '../datos/sinSenal'
+import { textoEstadoUnidad } from '../datos/sinSenal'
 import CapasMapa from './CapasMapa'
 import HerramientasRuta from './HerramientasRuta'
 import { limitesDe, mensajeLlegada, pintarEventosManejo, pintarLlegada } from './herramientasMapbox'
@@ -117,8 +117,7 @@ function orientarUnidad(el, bearing) {
 
 function pintarUnidad(el, v, sel, bearing) {
   const estado = estadoUnidad(v)
-  const sinSenal = estado.clave === 'sin_senal'
-  const texto = sinSenal ? textoEstadoSinSenal(v) : estado.texto
+  const texto = textoEstadoUnidad(v)
   const firma = [sel ? 1 : 0, v.placa ?? '', v.alias ?? '', v.rumbo ?? '', estado.clave, texto].join('|')
   if (el.dataset.firma === firma) return
   el.dataset.firma = firma
@@ -128,7 +127,7 @@ function pintarUnidad(el, v, sel, bearing) {
   orientarUnidad(el, bearing)
   el.classList.toggle('selected', sel)
   el.style.zIndex = sel ? '1000' : '0'
-  el.title = `${v.alias} · ${v.placa}${sinSenal ? ` · ${texto}` : ''}`
+  el.title = `${v.alias} · ${v.placa} · ${texto}`
   el.setAttribute('aria-label', `${v.placa || v.alias || 'Sin placa'}, ${texto}`)
   el.setAttribute('aria-pressed', String(sel))
 }
@@ -1066,7 +1065,7 @@ export default function MapaMapbox({
   }, [listo])
 
   const v = vehiculos.find((x) => x.id === seleccionado)
-  const estados = [...new Map(vehiculos.map((u) => { const e = estadoUnidad(u); return [e.clave, e] })).values()]
+  const estados = [...new Map(vehiculos.map((u) => { const e = estadoUnidad(u); return [e.clave, e] })).values()].filter(e => e.clave)
 
   return (
     <div className={`pnl-mapa fleet-map oscuro con-mapbox luz-${luzActual}${herr.eligiendo ? ' eligiendo-destino' : ''}`} style={{ height: alto }}>
