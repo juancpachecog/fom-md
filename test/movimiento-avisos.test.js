@@ -40,7 +40,7 @@ test('conSenalAlDia pone la marcha por posición y estadoUnidad la dice; sin rep
   olvidarAvisosGps()
   const ultimo = (min) => new Date(T0 + min * MIN).toISOString()
   const leida = u({ ultimoReporte: ultimo(0), estadoMarcha: null })
-  assert.equal(estadoUnidad(conSenalAlDia(leida, T0 + MIN)).clave, 'reportando')
+  assert.equal(estadoUnidad(conSenalAlDia(leida, T0 + MIN)).clave, 'sin_senal')
   const quieta = conSenalAlDia({ ...leida, ultimoReporte: ultimo(4) }, T0 + 4 * MIN)
   assert.equal(estadoUnidad(quieta).clave, 'parada')
   assert.equal(estadoUnidad(quieta).texto, 'Detenido')

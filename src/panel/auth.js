@@ -550,6 +550,10 @@ function activarVigilancia() {
   relojActividad.comprobar()
 }
 
+export function suspenderInactividadEnMonitor() {
+  return relojActividad?.suspenderEnMonitor()
+}
+
 alCambiarComunicacion(comprobarComunicacion)
 if (globalThis.document && globalThis.addEventListener) {
   if (globalThis.BroadcastChannel) {

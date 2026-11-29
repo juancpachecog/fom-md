@@ -8,7 +8,7 @@ import { useFotoSinFondo } from '../datos/fotoVehiculo'
 import { fotoSinFondo } from '../datos/fotoSinFondo'
 import { colaReciente } from '../datos/recorrido'
 import { horasDeHoy, partesTiempo, resumenDeHoy, textoKm, textoTiempo } from '../datos/recorridoHoy'
-import { conSenalAlDia, textoSinSenal, transmitiendo } from '../datos/sinSenal'
+import { conSenalAlDia, textoEstadoSinSenal, transmitiendo } from '../datos/sinSenal'
 import { etiqueta } from '../datos/catalogos'
 import * as f from '../datos/formato'
 import repo from '../datos/repo'
@@ -138,7 +138,7 @@ export function UbicacionUnidadMovil({ unidad: u, cola, puntosDia, verRecorrido,
           {estado && (
             <span className={`fum-chip ${tonoEstado}`}>
               <i className={`vm-punto${estado === 'marcha' ? ' late' : ''}`} aria-hidden="true" />
-              <span>{estado === 'sin-senal' ? textoSinSenal(u.ultimoReporte, ahora) : estado === 'marcha' ? 'En marcha' : 'Detenida'}</span>
+              <span>{estado === 'sin-senal' ? textoEstadoSinSenal(u, ahora) : estadoUnidad(u).texto}</span>
             </span>
           )}
         </div>

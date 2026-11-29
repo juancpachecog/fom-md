@@ -8,7 +8,7 @@ import { useMovil } from '../comp/movil-navegacion'
 import { Cargando } from '../comp/ui'
 import { DIAS_MANEJO, calificacionManejo } from '../datos/manejo'
 import { estadoUnidad } from '../datos/estadoUnidad'
-import { conSenalAlDia, textoSinSenal, transmitiendo } from '../datos/sinSenal'
+import { conSenalAlDia, textoEstadoSinSenal, transmitiendo } from '../datos/sinSenal'
 import { colaReciente } from '../datos/recorrido'
 import { horasDeHoy, partesTiempo, resumenDeHoy, textoKm, textoTiempo } from '../datos/recorridoHoy'
 import { fotoSinFondo } from '../datos/fotoSinFondo'
@@ -561,7 +561,7 @@ function Resumen({ unidad, estado, ahora, indice, pendientes, inspeccion }) {
         </span>
         <span className={`mvu-chip ${tonoEstado}`}>
           <Punto tono={tonoEstado} activo={estado === 'marcha'} />
-          <span className="mvu-chip-txt">{estado === 'sin-senal' ? textoSinSenal(unidad.ultimoReporte, ahora) : estado === 'marcha' ? 'En marcha' : 'Detenido'}</span>
+          <span className="mvu-chip-txt">{estado === 'sin-senal' ? textoEstadoSinSenal(unidad, ahora) : estadoUnidad(unidad).texto}</span>
         </span>
       </div>
       <div className="mvu-casillas">

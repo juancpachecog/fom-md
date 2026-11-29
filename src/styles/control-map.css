@@ -32,8 +32,8 @@
 .fom-dark .control-filters select.pnl-input:hover{color:#f3f7fc;border-color:#3a5570}
 .fom-dark .control-filters select.pnl-input:focus-visible{outline:2px solid #68baff;outline-offset:2px}
 .fom-dark .control-filters select.pnl-input option{background:#0b1927;color:#f3f7fc}
-.control-panel{position:absolute;left:20px;top:160px;width:352px;max-height:calc(100% - 214px);overflow:auto;overscroll-behavior:contain;border:1px solid #263b4d;background:#0b1927f5;border-radius:14px;z-index:3;padding:18px;scrollbar-width:thin;scrollbar-color:#39566e #0b1927}
-.control-unit{display:flex;flex-direction:column;overflow:hidden;height:calc(100% - 214px)}
+.control-panel{position:absolute;left:20px;top:160px;width:352px;max-height:calc(100% - 235px);overflow:auto;overscroll-behavior:contain;border:1px solid #263b4d;background:#0b1927f5;border-radius:14px;z-index:3;padding:18px;scrollbar-width:thin;scrollbar-color:#39566e #0b1927}
+.control-unit{display:flex;flex-direction:column;overflow:hidden;height:calc(100% - 235px)}
 .control-unit .fleet-card{min-height:0;flex:1}
 .control-unit .fleet-card-heading{flex:none}
 .control-panel-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -50,6 +50,17 @@
 .control-live{position:absolute;z-index:2;bottom:25px;left:20px;display:flex;align-items:center;gap:9px;padding:8px 12px;border:1px solid #263b4d;background:#0b1927ed;border-radius:10px;font-size:11px;color:#b7c7d9}
 .control-live i{height:7px;width:7px;border-radius:50%;background:#35e888}
 .control-live span{display:none}
+.control-live.con-monitor{gap:8px;padding:0 4px 0 12px;white-space:nowrap}
+.control-live.con-monitor > span{display:flex;align-items:center;gap:7px}
+.control-live .sin-actualizar i{background:#ffbf43}
+.control-monitor{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.control-monitor:hover{background:var(--e-sup-alta,#173553);color:var(--e-texto,#f3f7fc)}
+.control-monitor:focus-visible{outline:2px solid var(--e-foco,#68baff);outline-offset:-2px}
+.control-live .control-monitor > span{display:block;box-sizing:border-box;width:25px;height:14px;padding:2px;border-radius:8px;background:var(--e-borde,#39566e)}
+.control-monitor > span::after{content:'';display:block;height:10px;width:10px;background:#bdcad8;border-radius:50%}
+.control-monitor[aria-checked="true"]{color:var(--e-texto,#f3f7fc)}
+.control-live .control-monitor[aria-checked="true"] > span{background:#176eb0}
+.control-monitor[aria-checked="true"] > span::after{transform:translateX(11px);background:#fff}
 .control-map .fleet-map-legend{z-index:2;bottom:25px;left:auto;right:78px;transform:none}
 .control-map .leaflet-bottom.leaflet-right .leaflet-control-zoom{margin:0 18px 32px 0}
 .control-map .leaflet-control-attribution{max-width:calc(100vw - 24px)}
@@ -69,16 +80,17 @@
  .control-search .pnl-buscar{width:100%}
  .fom-dark .control-search .pnl-btn{font-size:0;width:44px;padding:8px}
  .control-search .pnl-btn svg{width:20px}
- /* A 390 px los tres chips y el selector de área no caben en una fila: el selector baja a la
-    segunda, entero, en vez de quedar cortado («Todas las área»). */
+ /* Los filtros se ajustan al ancho disponible antes de mostrar el selector de área. */
  .control-filters{top:146px;left:12px;right:12px;flex-wrap:wrap;gap:8px 6px}
- .control-filters .pnl-chips{flex-shrink:1;min-width:0;max-width:100%}
+ .control-filters .pnl-chips{flex-shrink:1;min-width:0;max-width:100%;flex-wrap:wrap}
  .fom-dark .control-filters .pnl-chip{font-size:12px;min-height:40px;padding:8px 10px}
  .fom-dark .control-filters select.pnl-input{min-width:150px;max-width:100%;font-size:12px;height:40px;min-height:40px}
  .control-panel{left:12px;right:12px;top:auto;bottom:62px;width:auto;max-height:44dvh;padding:16px}
+ .control-map:has(.con-monitor) > .control-panel{bottom:111px}
  .control-feedback{top:246px;bottom:auto;max-height:40dvh}
  .control-live{display:none}
- .control-map .fleet-map-legend{right:auto;left:12px;bottom:25px}
+ .control-live.con-monitor{display:flex;left:12px;bottom:24px}
+ .control-map .fleet-map-legend{right:auto;left:12px;bottom:75px}
  .control-map .leaflet-bottom.leaflet-right .leaflet-control-zoom{margin:0 12px 25px 0}
  .control-unit{height:44dvh}
  .control-unit .fleet-card-content{position:relative}
@@ -95,7 +107,7 @@
 }
 
 /* Recorrido: viajes con inicio y fin, paradas y hora de cada punto */
-.control-unit.con-ruta{display:block;overflow:auto;height:auto;max-height:calc(100% - 190px)}
+.control-unit.con-ruta{display:block;overflow:auto;height:auto;max-height:calc(100% - 235px)}
 .control-unit.con-ruta .fleet-card{min-height:0}
 .control-unit.con-ruta .fleet-vehicle-image,.control-unit.con-ruta .fleet-facts,.control-unit.con-ruta .fleet-metrics,.control-unit.con-ruta .fleet-extra,.control-unit.con-ruta .fleet-description{display:none}
 .ruta-pin em small{display:block;font:500 10px/1.3 system-ui,sans-serif;color:#9fb4c9;margin-top:3px}

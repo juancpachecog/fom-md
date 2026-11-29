@@ -22,7 +22,8 @@ import AsignacionesUnidad from './AsignacionesUnidad'
 import UsuariosUnidad from './UsuariosUnidad'
 import EtiquetasVehiculo from './EtiquetasVehiculo'
 import { FranjaFichaMovil, UbicacionUnidadMovil, textoRecorridoHoy, useHoyDeUnidad } from './FichaUnidadMovil'
-import { useMinuto } from '../datos/sinSenal'
+import { conSenalAlDia, textoEstadoSinSenal, useMinuto } from '../datos/sinSenal'
+import { estadoUnidad } from '../datos/estadoUnidad'
 import * as f from '../datos/formato'
 import { masNuevoPrimero } from '../datos/orden'
 import { enlaceEventoEnMapa } from '../datos/eventosManejo'
@@ -520,6 +521,11 @@ export default function ExpedienteVehiculo() {
   const ver = (clave) => movil || pestana === clave
   const abiertas = (v?.odts ?? []).filter((o) => o.estado === 'abierta').length
   const enRevision = (v?.odts ?? []).filter((o) => o.estado === 'en_revision').length
+  const unidadActual = conSenalAlDia(v, ahora)
+  const estadoOperativo = estadoUnidad(unidadActual)
+  const textoEstado = unidadActual && estadoOperativo.clave === 'sin_senal'
+    ? textoEstadoSinSenal(unidadActual, ahora)
+    : estadoOperativo.texto
 
   return (
     <>
@@ -537,9 +543,7 @@ export default function ExpedienteVehiculo() {
       >
         {v && !movil && (
           <>
-            <Tag color={color('marcha_estado', v.estadoMarcha)}>
-              {etiqueta('marcha_estado', v.estadoMarcha)}
-            </Tag>
+            <Tag color={estadoOperativo.color}>{textoEstado}</Tag>
             {esGestor(sesion?.perfil) && (
               <button type="button" className="pnl-btn" onClick={() => setArchivando(true)}>
                 <Icono nombre="cerrar" tam={16} />
@@ -657,7 +661,7 @@ export default function ExpedienteVehiculo() {
                     items={[
                       { etiqueta: 'Temperatura del motor', valor: v.tempMotorC == null ? 'Sin dato' : `${v.tempMotorC} °C` },
                       { etiqueta: 'Velocidad actual', valor: v.velocidadKmh == null ? 'Sin dato' : f.velocidad(v.velocidadKmh) },
-                      { etiqueta: 'Estado', valor: etiqueta('marcha_estado', v.estadoMarcha) },
+                      { etiqueta: 'Estado', valor: textoEstado },
                       { etiqueta: 'Kilometraje', valor: f.km(v.km) },
                       { etiqueta: 'Ubicación', valor: v.ubicacionTexto || (Number.isFinite(v.lat) && Number.isFinite(v.lng) ? `${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}` : 'Sin posición') },
                       { etiqueta: 'Último reporte', valor: f.desde(v.ultimoReporte) },

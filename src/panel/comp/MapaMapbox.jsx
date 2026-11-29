@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { vehicleMarkerSvg, vehicleRotation, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
 import { AZUL_ESTELA_FOM, pintarCola, pintarRuta } from './rutaMapbox'
-import { textoSinSenal } from '../datos/sinSenal'
+import { textoEstadoSinSenal } from '../datos/sinSenal'
 import CapasMapa from './CapasMapa'
 import HerramientasRuta from './HerramientasRuta'
 import { limitesDe, mensajeLlegada, pintarEventosManejo, pintarLlegada } from './herramientasMapbox'
@@ -117,9 +117,8 @@ function orientarUnidad(el, bearing) {
 
 function pintarUnidad(el, v, sel, bearing) {
   const estado = estadoUnidad(v)
-  // Sin señal, el texto accesible y el globo del cursor dicen cuánto lleva callada.
   const sinSenal = estado.clave === 'sin_senal'
-  const texto = sinSenal ? textoSinSenal(v.ultimoReporte) : estado.texto
+  const texto = sinSenal ? textoEstadoSinSenal(v) : estado.texto
   const firma = [sel ? 1 : 0, v.placa ?? '', v.alias ?? '', v.rumbo ?? '', estado.clave, texto].join('|')
   if (el.dataset.firma === firma) return
   el.dataset.firma = firma

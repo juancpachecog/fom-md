@@ -27,7 +27,7 @@ import './admin-vehiculos.css'
 
 const SENALES = [
   { v: 'todas', t: 'Todas' },
-  { v: 'reportando', t: 'Reportando' },
+  { v: 'reportando', t: 'Señal reciente' },
   { v: 'sin_senal', t: 'Sin señal' },
 ]
 const POR_PAGINA = 60
@@ -99,7 +99,7 @@ export default function AdminVehiculos() {
       <div className="pnl-grid k4 av-kpis">
         <Kpi titulo="Unidades" valor={f.numero(todos.length)} icono="camion" nota="En toda la plataforma" />
         <Kpi titulo="Empresas con unidades" valor={`${conEmpresas} de ${empresas.length}`} icono="empresa" />
-        <Kpi titulo="Reportando" valor={f.numero(vivas)} icono="pin" tono="ok" nota="Señal en los últimos 5 min" />
+        <Kpi titulo="Señal reciente" valor={f.numero(vivas)} icono="pin" tono="ok" nota="Señal en los últimos 5 min" />
         <Kpi titulo="Sin señal" valor={f.numero(todos.length - vivas)} icono="alerta" tono="aviso" nota="Más de 5 min o nunca" />
       </div>
 
@@ -173,7 +173,7 @@ export default function AdminVehiculos() {
               <div>
                 <b>{seleccion.alias}</b>
                 <span>{seleccion.empresaNombre}</span>
-                {reportando(seleccion, ahora) ? <Tag color="verde">Reportando · {f.desde(seleccion.ultimoReporte)}</Tag> : <Tag color="gris">{textoSinSenal(seleccion.ultimoReporte, ahora)}</Tag>}
+                {reportando(seleccion, ahora) ? <Tag color="verde">Última señal · {f.desde(seleccion.ultimoReporte)}</Tag> : <Tag color="gris">{textoSinSenal(seleccion.ultimoReporte, ahora)}</Tag>}
                 {!reportando(seleccion, ahora) && textoUltimoReporte(seleccion.ultimoReporte) && <small className="av-ultimo">{textoUltimoReporte(seleccion.ultimoReporte)}</small>}
               </div>
             </div>

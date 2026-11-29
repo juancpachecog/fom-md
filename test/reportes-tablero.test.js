@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { armarModelo, crearPeriodo, nombrarPeriodo } from '../src/panel/modulos/reportes-datos.js'
-import { chipsDe, graficosDe, marchaAhora, rangoIndice, serieDiaria, seriesDe, tableroDe, textoCifras } from '../src/panel/modulos/reportes-tablero-datos.js'
+import { chipsDe, graficosDe, rangoIndice, serieDiaria, seriesDe, tableroDe, textoCifras } from '../src/panel/modulos/reportes-tablero-datos.js'
 
 const ahora = new Date(2026, 9, 20, 9, 40)
 const dia = (d, mes = 9) => new Date(2026, mes, d, 10).toISOString()
@@ -73,14 +73,12 @@ test('líneas solo en las cifras con fecha por registro; sin datos, sin línea',
 })
 
 test('vehículos: ODT por estado y unidades ahora (sin señal manda sobre la marcha)', () => {
-  assert.equal(marchaAhora({ conectado: false, estadoMarcha: 'en_marcha' }), 'sin_senal')
-  assert.equal(marchaAhora({ estadoMarcha: null }), 'sin_dato')
   const [odt, unidades] = graficosDe('vehiculos', modelo('vehiculos'), nombre)
   assert.deepEqual(odt.partes.map(x => [x.etiqueta, x.valor, x.tono]), [['Abiertas', 1, 'warn'], ['En revisión', 1, 'azul'], ['Resueltas', 2, 'ok']])
   assert.equal(odt.vacio, null)
   assert.equal(odt.pie, '4 ODT creadas del 1–20 oct 2026')
   assert.equal(unidades.ahora, true)
-  assert.deepEqual(unidades.partes.map(x => [x.clave, x.valor]), [['en_marcha', 1], ['parada', 1], ['sin_senal', 1], ['sin_dato', 1]])
+  assert.deepEqual(unidades.partes.map(x => [x.clave, x.valor]), [['en_marcha', 1], ['parada', 1], ['sin_senal', 2]])
   assert.equal(unidades.total, 4)
   const [vacio] = graficosDe('vehiculos', modelo('vehiculos', { odts: [] }), nombre)
   assert.equal(vacio.vacio, 'No se crearon ODT en este período.')
