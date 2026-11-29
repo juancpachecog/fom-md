@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { estadoUnidad } from '../src/panel/datos/estadoUnidad.js'
+import { contarEstadosUnidad, estadoUnidad } from '../src/panel/datos/estadoUnidad.js'
 import { vehicleMarkerSvg, vehicleRotation, validPosition } from '../src/panel/comp/vehicleMarker.js'
 import { firmaFlota } from '../src/panel/datos/firmaFlota.js'
 
@@ -27,9 +27,25 @@ test('un cambio sólo de rumbo invalida la flota estable, incluido norte cero y 
 
 test('GPS sin señal prevalece sobre la última velocidad y el encendido', () => {
   assert.equal(estadoUnidad({ conectado: false, ignition: true, velocidadKmh: 54 }).clave, 'sin_senal')
-  assert.equal(estadoUnidad({ conectado: true }).clave, 'reportando')
+  assert.equal(estadoUnidad({ conectado: true }).clave, 'sin_senal')
+  assert.equal(estadoUnidad({ conectado: true, ignition: true }).clave, 'sin_senal')
+  assert.equal(estadoUnidad({ conectado: true, ignition: false }).clave, 'sin_senal')
   assert.equal(estadoUnidad({ conectado: true, velocidadKmh: 0 }).color, 'ambar')
   assert.equal(estadoUnidad({ conectado: true, velocidadKmh: 54 }).clave, 'en_marcha')
+  assert.match(vehicleMarkerSvg({ conectado: true, soloRecepcion: true }), /movimiento sin confirmar/)
+})
+
+test('cada unidad cuenta en un solo estado operativo', () => {
+  const unidades = [
+    { conectado: true, estadoMarcha: 'en_marcha' },
+    { conectado: false, estadoMarcha: 'parada' },
+    { conectado: true, estadoMarcha: 'parada' },
+    { conectado: true, velocidadKmh: 0 },
+    { conectado: true, soloRecepcion: true, velocidadKmh: 80 },
+    { conectado: true, ignition: true },
+    {},
+  ]
+  assert.deepEqual(contarEstadosUnidad(unidades), { en_marcha: 1, parada: 2, sin_senal: 4 })
 })
 
 test('marcadores no ejecutan placas como HTML y no inventan rumbo', () => {

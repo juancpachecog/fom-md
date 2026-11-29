@@ -4,17 +4,18 @@ import repo from '../datos/repo'
 import { EmpresaActiva } from '../comp/EmpresaActiva'
 import { lecturaKmSeleccionado } from '../datos/kmHoy.js'
 import { useSesion } from '../useSesion'
-import { esAdminFom } from '../auth'
+import { esAdminFom, suspenderInactividadEnMonitor } from '../auth'
 import { firmaFlota } from '../datos/firmaFlota.js'
 import { useDatos } from '../useDatos'
 import {
   Buscador, Cargando, Chips, ErrorCarga, Vacio,
 } from '../comp/ui'
 import Mapa from '../comp/Mapa'
-import FichaUnidad, { estadoUnidad } from '../comp/FichaUnidad'
+import FichaUnidad from '../comp/FichaUnidad'
+import { contarEstadosUnidad, estadoUnidad, ESTADOS_UNIDAD } from '../datos/estadoUnidad'
 import PanelRecorrido from '../comp/PanelRecorrido'
 import { analizar, COLA_MIN, colaReciente } from '../datos/recorrido'
-import { ordenarSinSenal, textoSinSenal, useMinuto, useUnidadesAlDia } from '../datos/sinSenal'
+import { ordenarSinSenal, textoEstadoSinSenal, useMinuto, useUnidadesAlDia } from '../datos/sinSenal'
 import { leerEnlaceEvento } from '../datos/eventosManejo'
 import { BloqueManejoBrusco, useManejoBrusco } from '../comp/ManejoBrusco'
 import * as f from '../datos/formato'
@@ -24,9 +25,45 @@ import '../../styles/control-map.css'
 
 const ESTADOS = [
   { v: '', t: 'Todas' },
-  { v: 'en_marcha', t: 'En marcha' },
-  { v: 'parada', t: 'Detenidas' },
+  ...ESTADOS_UNIDAD.map(({ clave, texto }) => ({ v: clave, t: texto })),
 ]
+
+function ActualizacionEnVivo({ sinActualizar }) {
+  const [monitor, setMonitor] = useState(false)
+  const reanudar = useRef(null)
+  useEffect(() => {
+    const alGuardarPagina = (evento) => {
+      if (!evento.persisted || !reanudar.current) return
+      reanudar.current()
+      reanudar.current = null
+      setMonitor(false)
+    }
+    window.addEventListener('pagehide', alGuardarPagina)
+    return () => {
+      window.removeEventListener('pagehide', alGuardarPagina)
+      reanudar.current?.()
+    }
+  }, [])
+
+  function alternarMonitor() {
+    if (reanudar.current) {
+      const desactivar = reanudar.current
+      reanudar.current = null
+      desactivar()
+      setMonitor(false)
+    } else {
+      reanudar.current = suspenderInactividadEnMonitor()
+      setMonitor(Boolean(reanudar.current))
+    }
+  }
+
+  return <div className="control-live con-monitor">
+    <span className={sinActualizar ? 'sin-actualizar' : undefined}><i aria-hidden="true" />{sinActualizar ? 'Sin actualizar' : 'Actualización cada 15 s'}</span>
+    <button className="control-monitor" type="button" role="switch" aria-checked={monitor}
+      title="Mantiene esta vista abierta durante la sesión"
+      onClick={alternarMonitor}><span aria-hidden="true" />Modo monitor</button>
+  </div>
+}
 
 /**
  * Conserva el MISMO objeto mientras su contenido no cambie. Cada refresco trae objetos nuevos aunque
@@ -131,13 +168,15 @@ function MapaEmpresa({ perfil, empresaDetalle, admin, abrirSelector, selectorAbi
   // la pantalla solo se vuelve a pintar si alguna unidad cambió de estado (los «hace …» se
   // renuevan solos en la lista y en la ficha, que llevan su propio reloj).
   const alDia = useUnidadesAlDia(datosFlota)
-  const lista = useMemo(
-    // Primero la señal y la marcha al día (por posición), y con eso el filtro.
-    () => alDia.filter((v) =>
-      (!areaId || v.areaId === areaId) && (!estadoMarcha || (v.estadoMarcha === estadoMarcha && v.conectado !== false)) && coincide(v, texto)),
-    [alDia, areaId, estadoMarcha, texto]
+  const visibles = useMemo(
+    () => alDia.filter((v) => (!areaId || v.areaId === areaId) && coincide(v, texto)),
+    [alDia, areaId, texto]
   )
-  const enMarcha = lista.filter((v) => v.estadoMarcha === 'en_marcha').length
+  const lista = useMemo(
+    () => estadoMarcha ? visibles.filter((v) => estadoUnidad(v).clave === estadoMarcha) : visibles,
+    [visibles, estadoMarcha]
+  )
+  const conteo = useMemo(() => contarEstadosUnidad(visibles), [visibles])
 
   // Enlace de un evento de manejo (perfil, Alertas, Eventos y SOS, expediente):
   // `?unidad=…&evento=…` elige la unidad en cuanto llega la flota y se limpia de la dirección.
@@ -195,14 +234,9 @@ function MapaEmpresa({ perfil, empresaDetalle, admin, abrirSelector, selectorAbi
     setAreaId('')
   }
 
-  // Sin velocidad en la base no se puede contar cuántas van en marcha; lo que
-  // sí consta es cuántos equipos están reportando.
-  const sabeMarcha = lista.some((v) => v.estadoMarcha != null)
-  const reportando = lista.filter((v) => v.conectado).length
   const bajada =
     flota.estado === 'ok'
-      ? `${f.numero(lista.length)} ${lista.length === 1 ? 'unidad' : 'unidades'} · ` +
-        (sabeMarcha ? `${enMarcha} en marcha · ${reportando} reportando` : `${reportando} reportando`)
+      ? `${f.cantidad(visibles.length, 'unidad', 'unidades')} · ${conteo.en_marcha} en marcha · ${f.cantidad(conteo.parada, 'detenida', 'detenidas')} · ${conteo.sin_senal} sin señal`
       : 'Dónde está cada unidad, en tiempo real.'
   // La flota pasó del tope de lectura: se dice, para que nadie cuente de menos sin saberlo.
   const incompleta = flota.estado === 'ok' && Boolean(datosFlota?.incompleta)
@@ -213,7 +247,6 @@ function MapaEmpresa({ perfil, empresaDetalle, admin, abrirSelector, selectorAbi
   // La lista va encima: sus datos son de hace menos de 15 s; los del expediente, de cuando se eligió.
   const unidad = unidadLista ? { ...unidadDetalle, ...unidadLista, ubicacionGps: unidadDetalle?.ubicacionGps ?? unidadLista.ubicacionGps } : null
   const sinPunto = lista.filter(v => !Number.isFinite(v.lat) || !Number.isFinite(v.lng)).length
-  const estadosVisibles = [...new Map(lista.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()]
 
   // En el teléfono la ficha y la lista son hojas a lo ancho que tapan el pie del mapa. Se mide
   // cuánto tapan (`--hoja-alto`) para subir encima el logo de Mapbox, que su licencia exige ver.
@@ -304,8 +337,8 @@ function MapaEmpresa({ perfil, empresaDetalle, admin, abrirSelector, selectorAbi
         {viendoRecorrido && dia.estado === 'error' && <p className="control-detail-note">No se pudo cargar el recorrido. <button onClick={dia.recargar}>Reintentar</button></p>}
         {detalle.estado === 'error' && <p className="control-detail-note">No se pudo cargar la ficha de la unidad. <button onClick={detalle.recargar}>Reintentar</button></p>}
       </aside>}
-      {estadosVisibles.length > 0 && <div className="fleet-map-legend" aria-label="Estados de los vehículos">{estadosVisibles.map(e => <span className={e.color} key={e.clave}><i />{e.texto}</span>)}</div>}
-      <div className="control-live"><i />Actualización cada 15 s<span>Selecciona una unidad en el mapa o en Unidades</span></div>
+      <div className="fleet-map-legend" aria-label="Estados de los vehículos">{ESTADOS_UNIDAD.map(e => <span className={e.color} key={e.clave}><i />{e.texto}</span>)}</div>
+      <ActualizacionEnVivo sinActualizar={flota.estado === 'error'} />
     </section>
   )
 }
@@ -347,17 +380,12 @@ function ListaUnidades({ vehiculos, seleccionado, alSeleccionar }) {
               </span>
               {(!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) && <span>Sin posición publicada · selecciona para ver el diagnóstico</span>}
             </div>
-            {/* Sin señal, cuánto lleva callada. Con velocidad en la base se muestra; sin ella, lo
-                único que consta es cuándo reportó el equipo por última vez. */}
             <em>
               {estado.clave === 'sin_senal'
-                ? textoSinSenal(v.ultimoReporte, ahora)
-                : v.soloRecepcion ? 'Reportando'
-                : v.velocidadKmh != null
-                ? f.velocidad(v.velocidadKmh)
-                : v.estadoMarcha === 'parada'
-                  ? 'Detenida'
-                  : f.desde(v.ultimoReporte)}
+                ? textoEstadoSinSenal(v, ahora)
+                : estado.clave === 'en_marcha' && Number.isFinite(v.velocidadKmh) && v.velocidadKmh > 0
+                  ? `${estado.texto} · ${f.velocidad(v.velocidadKmh)}`
+                  : estado.texto}
             </em>
           </div>
         )

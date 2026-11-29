@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom'
 import Mapa from '../comp/Mapa'
 import { Buscador, Chips, Modal, Tag } from '../comp/ui'
 import { Icono } from '../Iconos'
-import { textoSinSenal, textoUltimoReporte } from '../datos/sinSenal'
+import { estadoUnidad } from '../datos/estadoUnidad'
+import { textoEstadoSinSenal, textoUltimoReporte } from '../datos/sinSenal'
 import { elegirFoto, useFotosVehiculo } from '../datos/fotoVehiculo'
 import { fotoSinFondo } from '../datos/fotoSinFondo'
 import '../../styles/supervisor-movil.css'
@@ -27,7 +28,7 @@ export function MapaFlotaMovil({ unidades, cargando, novedadDe, nombreConductor,
   const conPunto = useMemo(() => unidades.filter((v) => Number.isFinite(v.lat) && Number.isFinite(v.lng)), [unidades])
   const elegida = conPunto.find((v) => v.id === tocada) ?? null
   const novedad = elegida ? novedadDe(elegida) : null
-  const callada = elegida && elegida.conectado === false
+  const estado = elegida && estadoUnidad(elegida)
   return (
     <section className="mvs-mapa vm-mapa-corto" aria-label="Mapa de la flota">
       <Mapa vehiculos={conPunto} alto="100%" leyenda={false} ficha={false} pildoraVista
@@ -48,8 +49,8 @@ export function MapaFlotaMovil({ unidades, cargando, novedadDe, nombreConductor,
             <span className="mvs-tocada-txt">
               <b>{elegida.alias}</b>
               <small>{[elegida.placa, nombreConductor(elegida)].filter(Boolean).join(' · ')}</small>
-              {callada && <small>{textoSinSenal(elegida.ultimoReporte, ahora)}</small>}
-              {callada && textoUltimoReporte(elegida.ultimoReporte) && <small className="chico">{textoUltimoReporte(elegida.ultimoReporte)}</small>}
+              <small>{estado.clave === 'sin_senal' ? textoEstadoSinSenal(elegida, ahora) : estado.texto}</small>
+              {estado.clave === 'sin_senal' && textoUltimoReporte(elegida.ultimoReporte) && <small className="chico">{textoUltimoReporte(elegida.ultimoReporte)}</small>}
             </span>
             {novedad && <Tag color={novedad.color}>{novedad.t}</Tag>}
             <button type="button" className="mvs-tocada-cerrar" aria-label="Cerrar" onClick={() => setTocada(null)}>
@@ -134,33 +135,31 @@ function FotoFila({ unidad }) {
   )
 }
 
-/** «● En marcha  61 km/h», «● Detenida» o «● Sin señal · hace 2 h». */
-function EstadoAhora({ estado, velocidad, ultimoReporte, ahora }) {
-  if (!estado) return <span className="vm-estado apagado">Buscando su posición…</span>
-  const tono = estado === 'marcha' || estado === 'reportando' ? 'exito' : estado === 'detenido' ? 'aviso' : 'apagado'
+function EstadoAhora({ estado, unidad, ahora }) {
+  const marcha = estado.clave === 'en_marcha'
   return (
-    <span className={`vm-estado ${tono}`}>
-      <i className={`vm-punto${estado === 'marcha' ? ' late' : ''}`} aria-hidden="true" />
-      {estado === 'sin-senal' ? <span className="vm-gris">{textoSinSenal(ultimoReporte, ahora)}</span>
-        : estado === 'marcha' ? <>En marcha <b>{Math.round(velocidad ?? 0)} km/h</b></>
-          : estado === 'reportando' ? 'Reportando' : 'Detenida'}
+    <span className={`vm-estado ${estado.tono}`}>
+      <i className={`vm-punto${marcha ? ' late' : ''}`} aria-hidden="true" />
+      {estado.clave === 'sin_senal' ? <span className="vm-gris">{textoEstadoSinSenal(unidad, ahora)}</span> : estado.texto}
+      {marcha && unidad.velocidadKmh > 0 && <b>{Math.round(unidad.velocidadKmh)} km/h</b>}
     </span>
   )
 }
 
 /** UNA UNIDAD en su tarjeta (TarjetaUnidad de la app). */
-export const FilaUnidadMovil = memo(function FilaUnidadMovil({ unidad: v, numero, estado, aviso, conductor, ahora, alAbrir }) {
+export const FilaUnidadMovil = memo(function FilaUnidadMovil({ unidad: v, numero, aviso, conductor, ahora, alAbrir }) {
   const placa = v.placa && v.placa !== numero ? v.placa : ''
+  const estado = estadoUnidad(v)
   return (
     <button type="button" className="vm-tarjeta" onClick={() => alAbrir(v.id)}
-      aria-label={[numero, placa, aviso?.t].filter(Boolean).join(', ')}>
+      aria-label={[numero, placa, estado.texto, aviso?.t].filter(Boolean).join(', ')}>
       <span className="vm-foto-caja"><FotoFila unidad={v} /></span>
       <span className="vm-txt">
         <span className="vm-fila">
           <b className="vm-numero">{numero}</b>
           {placa && <span className="vm-placa">{placa}</span>}
         </span>
-        <EstadoAhora estado={estado} velocidad={v.velocidadKmh} ultimoReporte={v.ultimoReporte} ahora={ahora} />
+        <EstadoAhora estado={estado} unidad={v} ahora={ahora} />
         <span className="vm-fila vm-gente">
           <Icono nombre="gente" tam={13} />
           <span className={`vm-detalle${v.conductorPrincipalId ? '' : ' tenue'}`}>{conductor}</span>

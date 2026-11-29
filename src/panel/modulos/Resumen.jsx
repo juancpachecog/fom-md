@@ -9,6 +9,7 @@ import FichaUnidad from '../comp/FichaUnidad'
 import * as f from '../datos/formato'
 import { etiqueta } from '../datos/catalogos'
 import { conSenalAlDia, msSinReportar, SIN_SENAL_MS, textoSinSenal, useMinuto } from '../datos/sinSenal'
+import { contarEstadosUnidad } from '../datos/estadoUnidad'
 import { Icono } from '../Iconos'
 import RankingManejo from '../comp/RankingManejo'
 import { masNuevoPrimero } from '../datos/orden'
@@ -28,7 +29,6 @@ import { IconoMovil } from '../comp/movil-piezas'
 // de la pantalla para decir «no sé»; cuando haya dato, se pone.
 // ============================================================
 
-/** Una unidad cuenta como «reportando» si mandó algo en los últimos 5 min: la regla de la app. */
 const VIVO_MS = SIN_SENAL_MS
 
 // Cada dato a su ritmo. Antes todo se pedía junto cada 30 s (~8 pedidos más
@@ -209,7 +209,7 @@ function Tablero({ resumen: r, vehiculos, odts, alertas, inspecciones, seleccion
           a.alias.localeCompare(b.alias)),
     [vehiculos, ahora],
   )
-  const reportando = unidades.filter((u) => u.senal.viva).length
+  const conteo = useMemo(() => contarEstadosUnidad(unidades), [unidades])
   const total = unidades.length
 
   // Contadores del servidor. `null` es «no se sabe» y se muestra como guion,
@@ -225,9 +225,6 @@ function Tablero({ resumen: r, vehiculos, odts, alertas, inspecciones, seleccion
   )
 
   const seleccion = unidades.find(u => u.id === seleccionado) ?? unidades.find(u => u.lat != null) ?? unidades[0]
-  const sabeMarcha = unidades.some(u => u.estadoMarcha != null)
-  const enMarcha = unidades.filter(u => u.estadoMarcha === 'en_marcha').length
-  const activas = sabeMarcha ? enMarcha : reportando
 
   return (
     <div className="pnl-resumen">
@@ -236,10 +233,10 @@ function Tablero({ resumen: r, vehiculos, odts, alertas, inspecciones, seleccion
           <span className="pnl-metrica-icono"><Icono nombre="camion" tam={28} /></span>
           <div><h2>Flota de vehículos</h2><strong>{total}</strong><small>vehículos</small></div>
           <div className="pnl-flota-desglose">
-            <div className="pnl-flota-barra"><i style={{ '--proporcion': `${total ? activas / total * 100 : 0}%` }} /></div>
+            <div className="pnl-flota-barra"><i style={{ '--proporcion': `${total ? conteo.en_marcha / total * 100 : 0}%` }} /></div>
             <div className="pnl-flota-leyenda">
-              <span>{activas} {sabeMarcha ? 'en marcha' : 'reportando'}</span>
-              <span>{sabeMarcha ? `${unidades.filter(u => u.estadoMarcha === 'parada' && u.senal.viva).length} detenidos · ${reportando} reportando` : `${total - reportando} sin señal`}</span>
+              <span>{conteo.en_marcha} en marcha</span>
+              <span>{f.cantidad(conteo.parada, 'detenido', 'detenidos')} · {conteo.sin_senal} sin señal</span>
             </div>
           </div>
         </Link>

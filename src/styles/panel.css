@@ -1977,6 +1977,7 @@ button.pnl-kpi:focus-visible,
 }
 .mu-estado.ok { color: var(--e-exito); background: var(--e-exito-sup); border-color: color-mix(in srgb, var(--e-exito) 25%, transparent); }
 .mu-estado.aviso { color: var(--e-aviso); background: var(--e-aviso-sup); border-color: color-mix(in srgb, var(--e-aviso) 25%, transparent); }
+.mu-estado.gris { color: var(--e-texto-2); background: var(--e-sup); border-color: var(--e-borde); }
 .mu-estado-punto {
   width: 8px;
   height: 8px;

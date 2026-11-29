@@ -5,10 +5,12 @@ export function crearRelojInactividad({ ahora = Date.now, monotono = () => perfo
   programar = setTimeout, cancelar = clearTimeout, alVencer, plazo = INACTIVIDAD_SESION_MS,
   ultimaActividad = ahora(), autoIniciar = true } = {}) {
   let ultimo = ultimaActividad, ultimoMonotono = monotono() - Math.max(0, ahora() - ultimaActividad), timer, terminado = false
+  let enMonitor = false
   const transcurrido = () => Math.max(0, ahora() - ultimo, monotono() - ultimoMonotono)
   function comprobar() {
     if (terminado) return true
     cancelar(timer)
+    if (enMonitor) return false
     const restante = plazo - transcurrido()
     if (restante <= 0) { terminado = true; alVencer(); return true }
     timer = programar(comprobar, restante)
@@ -22,5 +24,18 @@ export function crearRelojInactividad({ ahora = Date.now, monotono = () => perfo
     return true
   }
   if (autoIniciar) comprobar()
-  return { comprobar, actividad, detener() { terminado = true; cancelar(timer) } }
+  return {
+    comprobar,
+    actividad,
+    suspenderEnMonitor() {
+      if (enMonitor || comprobar()) return undefined
+      enMonitor = true
+      cancelar(timer)
+      return () => {
+        enMonitor = false
+        comprobar()
+      }
+    },
+    detener() { terminado = true; cancelar(timer) },
+  }
 }

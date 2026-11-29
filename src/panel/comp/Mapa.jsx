@@ -1,6 +1,7 @@
 import { lazy, Suspense, useMemo, useState } from 'react'
 import MapaMapbox, { HAY_MAPBOX } from './MapaMapbox'
 import FichaUnidad from './FichaUnidad'
+import { estadoUnidad } from '../datos/estadoUnidad'
 import { vehicleMarkerUrl } from './vehicleMarker'
 
 // Leaflet y Google Maps solo se bajan si de verdad hacen falta (sin token de
@@ -75,11 +76,6 @@ const VIAS = (() => {
   }
 })()
 
-function colorEstado(v) {
-  if (v.estadoMarcha === 'en_marcha') return 'marcha'
-  return 'parada'
-}
-
 /**
  * Elige el proveedor del mapa. Los módulos siempre importan este componente
  * y no se enteran de cuál está detrás.
@@ -126,7 +122,7 @@ function MapaEsquema({
       .join(' ')
   }, [recorrido])
 
-  const enMarcha = pines.filter((v) => v.estadoMarcha === 'en_marcha').length
+  const enMarcha = pines.filter((v) => estadoUnidad(v).clave === 'en_marcha').length
   const activo = sobre ?? seleccionado
 
   return (
@@ -185,17 +181,18 @@ function MapaEsquema({
         {/* Unidades */}
         {pines.map((v) => {
           const sel = seleccionado === v.id
+          const estado = estadoUnidad(v)
           return (
             <g
               key={v.id}
-              className={`pnl-pin ${colorEstado(v)}${sel ? ' sel' : ''}`}
+              className={`pnl-pin${estado.clave === 'en_marcha' ? ' marcha' : ''}${sel ? ' sel' : ''}`}
               transform={`translate(${v.x} ${v.y})`}
               onClick={() => alSeleccionar?.(sel ? null : v.id)}
               onMouseEnter={() => setSobre(v.id)}
               onMouseLeave={() => setSobre(null)}
               role="button"
               tabIndex={0}
-              aria-label={`${v.alias}, ${v.placa}, ${v.estadoMarcha === 'en_marcha' ? 'en marcha' : 'detenida'}`}
+              aria-label={`${v.alias}, ${v.placa}, ${estado.texto}`}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
                   e.preventDefault()

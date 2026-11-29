@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import * as f from '../datos/formato'
 import { Icono } from '../Iconos'
 import { estadoUnidad } from '../datos/estadoUnidad'
-import { conSenalAlDia, textoSinSenal, textoUltimoReporte, useMinuto } from '../datos/sinSenal'
+import { conSenalAlDia, textoEstadoSinSenal, textoSinSenal, textoUltimoReporte, useMinuto } from '../datos/sinSenal'
 import FotoUnidad from './FotoUnidad'
 import FuncionesGpsUnidad from './FuncionesGpsUnidad'
 import { KmHoy } from './KmHoy'
@@ -69,9 +69,13 @@ export default function FichaUnidad({ unidad, kmHoy, instalacionGpsId, variante 
       {alCerrar && <button type="button" className="fleet-card-close" aria-label="Cerrar ficha del vehículo" onClick={alCerrar}><Icono nombre="cerrar" tam={20} /></button>}
     </header>}
     <div className="fleet-card-content">
-    <span className={`fleet-status ${estado.color}`}><i />{sinSenal ? textoSinSenal(v.ultimoReporte, ahora) : estado.texto}</span>
+    <span className={`fleet-status ${estado.color}`}><i />{sinSenal ? textoEstadoSinSenal(v, ahora) : estado.texto}</span>
     {ultimo && <small className="fleet-status-nota">{ultimo}</small>}
-    {v.soloRecepcion && v.conectado && v.posicionEn && Number.isFinite(v.lat) && Number.isFinite(v.lng) && <p role="status" className="fleet-status-nota">El GPS está reportando. La posición del mapa es histórica: recibida el {f.fechaHora(v.posicionEn)}. No hay una posición reciente para confirmar el movimiento.</p>}
+    {sinSenal && v.conectado && <p role="status" className="fleet-status-nota">
+      El GPS transmite. {v.soloRecepcion && v.posicionEn && Number.isFinite(v.lat) && Number.isFinite(v.lng)
+        ? `El mapa muestra la posición del ${f.fechaHora(v.posicionEn)}.`
+        : 'Faltan datos recientes para confirmar el movimiento.'}
+    </p>}
     {ubicacionGps && !ubicacionGps.available && <div role="status" className="fleet-status-nota"><strong>{ubicacionGps.title}</strong><p>{ubicacionGps.detail}</p></div>}
     <div className="fleet-plate-dia"><h3 className="fleet-plate">{v.placa || 'Sin placa'}</h3>{kmHoy && <KmHoy lectura={kmHoy}/>}</div>
     {descripcion && <p className="fleet-description">{descripcion}</p>}

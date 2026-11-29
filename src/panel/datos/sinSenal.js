@@ -88,6 +88,17 @@ export function textoSinSenal(ultimoReporte, ahora = Date.now()) {
   return `Sin señal · ${tiempoSinSenal(ultimoReporte, ahora)}`
 }
 
+/** Distingue recepción reciente de silencio en las unidades sin estado operativo. */
+export function detalleEstadoSinSenal(v, ahora = Date.now()) {
+  return v.conectado === true || (v.conectado == null && transmitiendo(v.ultimoReporte, ahora))
+    ? 'movimiento sin confirmar'
+    : tiempoSinSenal(v.ultimoReporte, ahora)
+}
+
+export function textoEstadoSinSenal(v, ahora = Date.now()) {
+  return `Sin señal · ${detalleEstadoSinSenal(v, ahora)}`
+}
+
 /** La línea chica de la ficha: «Último reporte: 21 oct, 9:42 a. m.»; `null` si nunca reportó. */
 export function textoUltimoReporte(ultimoReporte) {
   if (!ultimoReporte || !Number.isFinite(new Date(ultimoReporte).getTime())) return null

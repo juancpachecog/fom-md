@@ -11,6 +11,7 @@ import * as f from '../datos/formato'
 import { masNuevoPrimero } from '../datos/orden'
 import { color, etiqueta } from '../datos/catalogos'
 import { conSenalAlDia, tiempoSinSenal, transmitiendo, useMinuto } from '../datos/sinSenal'
+import { estadoUnidad } from '../datos/estadoUnidad'
 import { Icono } from '../Iconos'
 import FichaUnidad from '../comp/FichaUnidad'
 import ManejoConductor from '../comp/ManejoConductor'
@@ -174,7 +175,9 @@ export default function MiUnidad() {
   const abiertas = masNuevoPrimero(unidad?.odts, 'creadaEn').filter((o) => o.estado === 'abierta' || o.estado === 'en_revision')
   const hoy = f.hoyISO()
   const inspeccionHoy = (unidad?.inspecciones ?? []).find((i) => String(i.fecha ?? '').slice(0, 10) === hoy)
-  const reportando = unidad?.conexion === 'reportando'
+  const estadoOperativo = estadoUnidad(unidad)
+  const tonoEstado = { verde: 'ok', ambar: 'aviso', gris: 'gris' }[estadoOperativo.color]
+  const ultimaSenal = unidad?.ultimoReporte ? f.desde(unidad.ultimoReporte) : '—'
   const kmHoy = useMemo(() => kmDeHoy(unidad?.recorrido, hoy), [unidad?.recorrido, hoy])
   const posicion = enMapa[0] ? `${enMapa[0].lat.toFixed(4)}, ${enMapa[0].lng.toFixed(4)}` : null
 
@@ -239,14 +242,14 @@ export default function MiUnidad() {
                 {' · '}asignada desde el {f.fecha(asignacion.desde)}
               </p>
             </div>
-            <div className={`mu-estado${reportando ? ' ok' : ' aviso'}`} role="status">
+            <div className={`mu-estado ${tonoEstado}`} role="status">
               <span className="mu-estado-punto" aria-hidden="true" />
-              {reportando ? 'Reportando' : 'Sin señal'}
+              {estadoOperativo.texto}
               <span className="mu-estado-sep" aria-hidden="true">·</span>
               <span className="mu-estado-nota">
-                {reportando
-                  ? `última señal ${f.desde(unidad.ultimoReporte)}`
-                  : tiempoSinSenal(unidad.ultimoReporte, ahora)}
+                {unidad.conectado === false
+                  ? tiempoSinSenal(unidad.ultimoReporte, ahora)
+                  : `última señal ${ultimaSenal}`}
               </span>
             </div>
           </section>
@@ -275,10 +278,10 @@ export default function MiUnidad() {
               </div>
             )}
             <div className="pnl-cifras" aria-label="Cifras de la unidad">
-              <Cifra etiqueta="Estado" valor={reportando ? 'Reportando' : 'Sin señal'} tono={reportando ? 'ok' : 'aviso'} />
+              <Cifra etiqueta="Estado" valor={estadoOperativo.texto} tono={tonoEstado === 'gris' ? undefined : tonoEstado} />
               <Cifra
                 etiqueta="Última señal"
-                valor={reportando ? (unidad.ultimoReporte ? f.desde(unidad.ultimoReporte) : '—') : tiempoSinSenal(unidad.ultimoReporte, ahora)}
+                valor={ultimaSenal}
               />
               <Cifra etiqueta="Recorrido hoy" valor={kmHoy != null ? `${kmHoy.toFixed(kmHoy < 10 ? 1 : 0).replace('.', ',')} km` : '—'} />
               <Cifra etiqueta="Posición" valor={posicion ?? '—'} />
