@@ -22,7 +22,7 @@ import AsignacionesUnidad from './AsignacionesUnidad'
 import UsuariosUnidad from './UsuariosUnidad'
 import EtiquetasVehiculo from './EtiquetasVehiculo'
 import { FranjaFichaMovil, UbicacionUnidadMovil, textoRecorridoHoy, useHoyDeUnidad } from './FichaUnidadMovil'
-import { conSenalAlDia, textoEstadoSinSenal, useMinuto } from '../datos/sinSenal'
+import { conSenalAlDia, textoEstadoUnidad, useMinuto } from '../datos/sinSenal'
 import { estadoUnidad } from '../datos/estadoUnidad'
 import * as f from '../datos/formato'
 import { masNuevoPrimero } from '../datos/orden'
@@ -523,9 +523,7 @@ export default function ExpedienteVehiculo() {
   const enRevision = (v?.odts ?? []).filter((o) => o.estado === 'en_revision').length
   const unidadActual = conSenalAlDia(v, ahora)
   const estadoOperativo = estadoUnidad(unidadActual)
-  const textoEstado = unidadActual && estadoOperativo.clave === 'sin_senal'
-    ? textoEstadoSinSenal(unidadActual, ahora)
-    : estadoOperativo.texto
+  const textoEstado = textoEstadoUnidad(unidadActual, ahora)
 
   return (
     <>
@@ -543,7 +541,7 @@ export default function ExpedienteVehiculo() {
       >
         {v && !movil && (
           <>
-            <Tag color={estadoOperativo.color}>{textoEstado}</Tag>
+            {estadoOperativo.clave ? <Tag color={estadoOperativo.color}>{textoEstado}</Tag> : <span>{textoEstado}</span>}
             {esGestor(sesion?.perfil) && (
               <button type="button" className="pnl-btn" onClick={() => setArchivando(true)}>
                 <Icono nombre="cerrar" tam={16} />

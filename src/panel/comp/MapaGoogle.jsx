@@ -3,6 +3,7 @@ import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { vehicleMarkerUrl, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
 import * as f from '../datos/formato'
 import { puntoEnRuta } from '../datos/recorrido'
+import { textoEstadoUnidad } from '../datos/sinSenal'
 
 // ============================================================
 // MAPA REAL DE GOOGLE MAPS
@@ -150,12 +151,12 @@ export default function MapaGoogle({
           m = new maps.Marker({
             map: mapa.current,
             position: { lat: v.lat, lng: v.lng },
-            title: `${v.placa || v.alias} · ${estadoUnidad(v).texto}`,
+            title: `${v.placa || v.alias} · ${textoEstadoUnidad(v)}`,
             icon: icono,
           })
           marcadores.current.set(v.id, m)
         } else {
-          m.setTitle(`${v.placa || v.alias} · ${estadoUnidad(v).texto}`)
+          m.setTitle(`${v.placa || v.alias} · ${textoEstadoUnidad(v)}`)
           m.setPosition({ lat: v.lat, lng: v.lng })
           m.setIcon(icono)
         }
@@ -280,7 +281,7 @@ export default function MapaGoogle({
 
   const activo = seleccionado
   const vehiculoActivo = vehiculos.find((v) => v.id === activo)
-  const estadosVisibles = [...new Map(vehiculos.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()]
+  const estadosVisibles = [...new Map(vehiculos.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()].filter(e => e.clave)
 
   return (
     <div className="pnl-mapa fleet-map" style={{ height: alto }}>

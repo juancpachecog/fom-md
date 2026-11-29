@@ -27,15 +27,18 @@ test('un cambio sólo de rumbo invalida la flota estable, incluido norte cero y 
 
 test('GPS sin señal prevalece sobre la última velocidad y el encendido', () => {
   assert.equal(estadoUnidad({ conectado: false, ignition: true, velocidadKmh: 54 }).clave, 'sin_senal')
-  assert.equal(estadoUnidad({ conectado: true }).clave, 'sin_senal')
-  assert.equal(estadoUnidad({ conectado: true, ignition: true }).clave, 'sin_senal')
-  assert.equal(estadoUnidad({ conectado: true, ignition: false }).clave, 'sin_senal')
+  assert.equal(estadoUnidad({ conectado: true }).clave, null)
+  assert.equal(estadoUnidad({ conectado: true, ignition: true }).clave, null)
+  assert.equal(estadoUnidad({ conectado: true, ignition: false }).clave, null)
   assert.equal(estadoUnidad({ conectado: true, velocidadKmh: 0 }).color, 'ambar')
   assert.equal(estadoUnidad({ conectado: true, velocidadKmh: 54 }).clave, 'en_marcha')
-  assert.match(vehicleMarkerSvg({ conectado: true, soloRecepcion: true }), /movimiento sin confirmar/)
+  const diagnostico = vehicleMarkerSvg({ conectado: true, soloRecepcion: true })
+  assert.match(diagnostico, /GPS con señal/)
+  assert.match(diagnostico, /movimiento sin confirmar/)
+  assert.doesNotMatch(diagnostico, />Sin señal</)
 })
 
-test('cada unidad cuenta en un solo estado operativo', () => {
+test('la señal reciente con movimiento indeterminado queda fuera de los tres estados operativos', () => {
   const unidades = [
     { conectado: true, estadoMarcha: 'en_marcha' },
     { conectado: false, estadoMarcha: 'parada' },
@@ -45,7 +48,7 @@ test('cada unidad cuenta en un solo estado operativo', () => {
     { conectado: true, ignition: true },
     {},
   ]
-  assert.deepEqual(contarEstadosUnidad(unidades), { en_marcha: 1, parada: 2, sin_senal: 4 })
+  assert.deepEqual(contarEstadosUnidad(unidades), { en_marcha: 1, parada: 2, sin_senal: 2, sinConfirmar: 2 })
 })
 
 test('marcadores no ejecutan placas como HTML y no inventan rumbo', () => {

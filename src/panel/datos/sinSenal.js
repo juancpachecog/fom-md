@@ -2,6 +2,7 @@ import { useRef, useSyncExternalStore } from 'react'
 import { fechaCorta, fechaHora } from './formato.js'
 import { marchaPorPosicion } from './movimiento.js'
 import { registrarCorte } from './avisosSinSenal.js'
+import { estadoUnidad } from './estadoUnidad.js'
 
 // ============================================================
 // SIN SEÑAL — cuánto lleva callado el GPS de una unidad
@@ -88,15 +89,10 @@ export function textoSinSenal(ultimoReporte, ahora = Date.now()) {
   return `Sin señal · ${tiempoSinSenal(ultimoReporte, ahora)}`
 }
 
-/** Distingue recepción reciente de silencio en las unidades sin estado operativo. */
-export function detalleEstadoSinSenal(v, ahora = Date.now()) {
-  return v.conectado === true || (v.conectado == null && transmitiendo(v.ultimoReporte, ahora))
-    ? 'movimiento sin confirmar'
-    : tiempoSinSenal(v.ultimoReporte, ahora)
-}
-
-export function textoEstadoSinSenal(v, ahora = Date.now()) {
-  return `Sin señal · ${detalleEstadoSinSenal(v, ahora)}`
+export function textoEstadoUnidad(v, ahora = Date.now()) {
+  const estado = estadoUnidad(v)
+  if (estado.clave === 'sin_senal') return textoSinSenal(v?.ultimoReporte, ahora)
+  return estado.detalle ? `${estado.texto} · ${estado.detalle}` : estado.texto
 }
 
 /** La línea chica de la ficha: «Último reporte: 21 oct, 9:42 a. m.»; `null` si nunca reportó. */

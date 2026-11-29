@@ -12,7 +12,7 @@ function datos(extra = {}) {
       { id: 'v1', alias: 'Unidad 01', estadoMarcha: 'en_marcha', indiceSeguro: 90, conductorPrincipalId: 'p1', docsVencidos: 0, docsPorVencer: 0 },
       { id: 'v2', alias: 'Unidad 02', estadoMarcha: 'parada', indiceSeguro: 60, conductorPrincipalId: null, docsVencidos: 1, docsPorVencer: 0 },
       { id: 'v3', alias: 'Unidad 03', estadoMarcha: 'en_marcha', conectado: false, indiceSeguro: 70, conductorPrincipalId: 'p2', docsVencidos: 0, docsPorVencer: 0 },
-      { id: 'v4', alias: 'Unidad 04', estadoMarcha: null, indiceSeguro: 85, conductorPrincipalId: null, docsVencidos: 0, docsPorVencer: 1 },
+      { id: 'v4', alias: 'Unidad 04', conectado: true, estadoMarcha: null, indiceSeguro: 85, conductorPrincipalId: null, docsVencidos: 0, docsPorVencer: 1 },
     ],
     conductores: [
       { id: 'p1', nombre: 'Pedro', unidad: 'v1', licenciaEstado: 'vigente', indiceSeguro: 92 },
@@ -78,8 +78,9 @@ test('vehículos: ODT por estado y unidades ahora (sin señal manda sobre la mar
   assert.equal(odt.vacio, null)
   assert.equal(odt.pie, '4 ODT creadas del 1–20 oct 2026')
   assert.equal(unidades.ahora, true)
-  assert.deepEqual(unidades.partes.map(x => [x.clave, x.valor]), [['en_marcha', 1], ['parada', 1], ['sin_senal', 2]])
-  assert.equal(unidades.total, 4)
+  assert.deepEqual(unidades.partes.map(x => [x.clave, x.valor]), [['en_marcha', 1], ['parada', 1], ['sin_senal', 1]])
+  assert.equal(unidades.total, 3)
+  assert.equal(unidades.pie, '4 unidades · 1 con movimiento sin confirmar')
   const [vacio] = graficosDe('vehiculos', modelo('vehiculos', { odts: [] }), nombre)
   assert.equal(vacio.vacio, 'No se crearon ODT en este período.')
 })

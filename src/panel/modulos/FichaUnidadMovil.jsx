@@ -8,7 +8,7 @@ import { useFotoSinFondo } from '../datos/fotoVehiculo'
 import { fotoSinFondo } from '../datos/fotoSinFondo'
 import { colaReciente } from '../datos/recorrido'
 import { horasDeHoy, partesTiempo, resumenDeHoy, textoKm, textoTiempo } from '../datos/recorridoHoy'
-import { conSenalAlDia, textoEstadoSinSenal, transmitiendo } from '../datos/sinSenal'
+import { conSenalAlDia, textoEstadoUnidad, transmitiendo } from '../datos/sinSenal'
 import { etiqueta } from '../datos/catalogos'
 import * as f from '../datos/formato'
 import repo from '../datos/repo'
@@ -42,14 +42,6 @@ function tonoVelocidad(kmh) {
   if (kmh >= 100) return 'peligro'
   if (kmh >= 80) return 'aviso'
   return 'exito'
-}
-
-/** Los tres estados de la app: en marcha, detenida (transmite) o sin señal. */
-function estadoApp(u) {
-  const clave = estadoUnidad(u).clave
-  if (clave === 'sin_senal') return 'sin-senal'
-  if (clave === 'en_marcha') return 'marcha'
-  return 'detenido'
 }
 
 const TRAZOS = {
@@ -111,11 +103,9 @@ export function useHoyDeUnidad(v, ahora, activo) {
  */
 export function UbicacionUnidadMovil({ unidad: u, cola, puntosDia, verRecorrido, alVerRecorrido, ahora }) {
   const conPos = Number.isFinite(u.lat) && Number.isFinite(u.lng)
-  const estado = conPos ? estadoApp(u) : null
-  const vel = u.velocidadKmh ?? 0
+  const estado = estadoUnidad(u)
   const coordenadas = conPos ? `${u.lat.toFixed(5)}, ${u.lng.toFixed(5)}` : null
   const detalle = [coordenadas, u.ultimoReporte ? horaCorta(u.ultimoReporte) : null].filter(Boolean).join(' · ')
-  const tonoEstado = estado === 'marcha' ? 'exito' : estado === 'detenido' ? 'aviso' : 'apagado'
   const zona = conValor(u.areaNombre) && u.areaNombre !== 'Sin área' ? u.areaNombre : null
   const enMapa = conPos ? [u] : []
   const enlaceMapa = `/panel/mapa?unidad=${encodeURIComponent(u.id)}`
@@ -135,12 +125,12 @@ export function UbicacionUnidadMovil({ unidad: u, cola, puntosDia, verRecorrido,
             <b>{zona ?? 'Última ubicación'}</b>
             <small>{detalle || 'Sin posición todavía'}</small>
           </span>
-          {estado && (
-            <span className={`fum-chip ${tonoEstado}`}>
-              <i className={`vm-punto${estado === 'marcha' ? ' late' : ''}`} aria-hidden="true" />
-              <span>{estado === 'sin-senal' ? textoEstadoSinSenal(u, ahora) : estadoUnidad(u).texto}</span>
-            </span>
-          )}
+          {estado.clave
+            ? <span className={`fum-chip ${estado.tono}`}>
+                <i className={`vm-punto${estado.clave === 'en_marcha' ? ' late' : ''}`} aria-hidden="true" />
+                <span>{textoEstadoUnidad(u, ahora)}</span>
+              </span>
+            : <small>{textoEstadoUnidad(u, ahora)}</small>}
         </div>
         <div className="fum-acciones">
           <button type="button" className={`fum-boton ${verRecorrido ? 'borde on' : 'primario'}`} aria-pressed={verRecorrido} onClick={alVerRecorrido}>
@@ -165,16 +155,16 @@ export function UbicacionUnidadMovil({ unidad: u, cola, puntosDia, verRecorrido,
  * cifras de la web (`children`), con sus enlaces y «Corregir el odómetro».
  */
 export function FranjaFichaMovil({ unidad: u, hoy, children }) {
-  const conPos = Number.isFinite(u.lat) && Number.isFinite(u.lng)
-  const estado = conPos ? estadoApp(u) : null
-  const vel = estado === 'marcha' ? u.velocidadKmh ?? 0 : 0
+  const estado = estadoUnidad(u)
+  const vel = estado.clave === 'parada' ? 0 : estado.clave === 'en_marcha' ? u.velocidadKmh : null
   const tiempo = partesTiempo(hoy.minutos)
   const titulo = [`${conValor(u.marca) ?? ''} ${conValor(u.modelo) ?? ''}`.trim(), u.anio].filter(Boolean).join(' · ')
   const numero = conValor(u.numero)?.toUpperCase()
   const identidad = [numero, conValor(u.placa) !== numero ? conValor(u.placa) : null, etiqueta('vehiculo_tipo', u.tipo)].filter(Boolean).join(' · ')
   const foto = useFotoSinFondo(u, fotoSinFondo, { ancho: 630 })
   const nombre = `${conValor(u.marca) ?? ''} ${conValor(u.modelo) ?? ''}`.trim() || 'la unidad'
-  const marca = estado === 'sin-senal' ? { t: 'Sin señal', tono: 'apagado' } : estado ? { t: 'En vivo', tono: 'exito' } : null
+  const marca = estado.clave === 'sin_senal' ? { t: estado.texto, tono: estado.tono }
+    : estado.clave ? { t: 'En vivo', tono: 'exito' } : null
   return (
     <section className="fum-unidad mvu-tonos" aria-label={titulo || u.alias}>
       <div className="fum-franja">
@@ -187,7 +177,7 @@ export function FranjaFichaMovil({ unidad: u, hoy, children }) {
             </span>
           </span>
           <span className="mvu-f-vel">
-            <span className={tonoVelocidad(vel)}><b>{estado ? f.numero(Math.round(vel)) : '—'}</b><small>km/h</small></span>
+            <span className={tonoVelocidad(vel)}><b>{Number.isFinite(vel) ? f.numero(Math.round(vel)) : '—'}</b><small>km/h</small></span>
             {marca && <span className={`mvu-vivo ${marca.tono}`}><i className={`vm-punto${marca.tono === 'exito' ? ' late' : ''}`} aria-hidden="true" />{marca.t}</span>}
           </span>
         </span>
