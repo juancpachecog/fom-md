@@ -550,12 +550,10 @@ function Resumen({ unidad, estado, ahora, indice, pendientes, inspeccion }) {
           <b>{conValor(unidad.areaNombre) && unidad.areaNombre !== 'Sin área' ? unidad.areaNombre : 'Última ubicación'}</b>
           <small>{detalle || 'Sin posición todavía'}</small>
         </span>
-        {estado.clave
-          ? <span className={`mvu-chip ${estado.tono}`}>
-              <Punto tono={estado.tono} activo={estado.clave === 'en_marcha'} />
-              <span className="mvu-chip-txt">{textoEstadoUnidad(unidad, ahora)}</span>
-            </span>
-          : <small>{textoEstadoUnidad(unidad, ahora)}</small>}
+        <span className={`mvu-chip ${estado.tono}`}>
+          <Punto tono={estado.tono} activo={estado.clave === 'en_marcha'} />
+          <span className="mvu-chip-txt">{textoEstadoUnidad(unidad, ahora)}</span>
+        </span>
       </div>
       <div className="mvu-casillas">
         <Casilla icono="odo" valor={unidad.km == null ? '—' : f.numero(Math.round(unidad.km))} unidad={unidad.km == null ? '' : 'km'} etiqueta="Odómetro" />

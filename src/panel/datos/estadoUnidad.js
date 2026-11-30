@@ -5,25 +5,19 @@ export const ESTADOS_UNIDAD = [
 ]
 
 const [EN_MARCHA, DETENIDO, SIN_SENAL] = ESTADOS_UNIDAD
-const SIN_EVIDENCIA_DE_MOVIMIENTO = {
-  clave: null, texto: 'GPS con señal', detalle: 'movimiento sin confirmar', color: 'gris', tono: 'apagado',
-}
-
-/** Estado operativo de la unidad con la telemetría disponible. */
+/** Clasificación visual. Con señal reciente, «Detenido» es el valor por defecto. */
 export function estadoUnidad(v) {
   if (!v || v.conectado === false || (v.conectado == null && v.conexion === 'sin_senal'))
     return SIN_SENAL
   const hayRecepcion = v.conectado === true || v.conexion === 'reportando'
-  if (v.soloRecepcion) return hayRecepcion ? SIN_EVIDENCIA_DE_MOVIMIENTO : SIN_SENAL
+  if (v.soloRecepcion) return hayRecepcion ? DETENIDO : SIN_SENAL
   if (v.estadoMarcha === 'en_marcha' || (Number.isFinite(v.velocidadKmh) && v.velocidadKmh > 0))
     return EN_MARCHA
-  if (v.estadoMarcha === 'parada' || v.velocidadKmh === 0)
-    return DETENIDO
-  return hayRecepcion ? SIN_EVIDENCIA_DE_MOVIMIENTO : SIN_SENAL
+  return hayRecepcion || v.estadoMarcha === 'parada' || v.velocidadKmh === 0 ? DETENIDO : SIN_SENAL
 }
 
 export function contarEstadosUnidad(unidades) {
-  const estados = { en_marcha: 0, parada: 0, sin_senal: 0, sinConfirmar: 0 }
-  for (const unidad of unidades) estados[estadoUnidad(unidad).clave ?? 'sinConfirmar']++
+  const estados = { en_marcha: 0, parada: 0, sin_senal: 0 }
+  for (const unidad of unidades) estados[estadoUnidad(unidad).clave]++
   return estados
 }

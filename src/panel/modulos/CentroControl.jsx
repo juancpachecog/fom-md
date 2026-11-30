@@ -238,9 +238,6 @@ function MapaEmpresa({ perfil, empresaDetalle, admin, abrirSelector, selectorAbi
     flota.estado === 'ok'
       ? `${f.cantidad(visibles.length, 'unidad', 'unidades')} · ${conteo.en_marcha} en marcha · ${f.cantidad(conteo.parada, 'detenida', 'detenidas')} · ${conteo.sin_senal} sin señal`
       : 'Dónde está cada unidad, en tiempo real.'
-  const pendientes = flota.estado === 'ok' && conteo.sinConfirmar > 0
-    ? ` · ${f.numero(conteo.sinConfirmar)} con movimiento sin confirmar`
-    : ''
   // La flota pasó del tope de lectura: se dice, para que nadie cuente de menos sin saberlo.
   const incompleta = flota.estado === 'ok' && Boolean(datosFlota?.incompleta)
 
@@ -297,7 +294,7 @@ function MapaEmpresa({ perfil, empresaDetalle, admin, abrirSelector, selectorAbi
           alto="100%" ficha={false} leyenda={false} espacioFicha herramientas />
       </div>
       <div className="control-search">
-        <div className="control-search-heading"><div><div className="control-titulo-empresa"><h1>Centro de control</h1><EmpresaActiva perfil={perfil} admin={admin} alPulsar={abrirSelector} abierto={selectorAbierto} /></div><p>{bajada}{pendientes}{sinPunto > 0 && <> · <button type="button" className="control-sin-posicion" onClick={() => { setListaAbierta(true); setSeleccionado(null) }}>{sinPunto} sin posición · Ver unidades</button></>}</p>{incompleta && <p role="status">Lista incompleta: la flota es más grande de lo que se pudo leer.</p>}</div>
+        <div className="control-search-heading"><div><div className="control-titulo-empresa"><h1>Centro de control</h1><EmpresaActiva perfil={perfil} admin={admin} alPulsar={abrirSelector} abierto={selectorAbierto} /></div><p>{bajada}{sinPunto > 0 && <> · <button type="button" className="control-sin-posicion" onClick={() => { setListaAbierta(true); setSeleccionado(null) }}>{sinPunto} sin posición · Ver unidades</button></>}</p>{incompleta && <p role="status">Lista incompleta: la flota es más grande de lo que se pudo leer.</p>}</div>
           <div className="control-acciones">
             <button className="pnl-btn" type="button" aria-label="Unidades" aria-expanded={listaAbierta} aria-controls="control-unidades" onClick={() => { setListaAbierta(v => !v); setSeleccionado(null) }}><Icono nombre="camion" tam={18} />Unidades</button>
           </div>
@@ -374,9 +371,7 @@ function ListaUnidades({ vehiculos, seleccionado, alSeleccionar }) {
               }
             }}
           >
-            {estado.clave
-              ? <i className={`pnl-punto ${clasePunto[estado.color]}`} role="img" aria-label={estado.texto} />
-              : <i className="pnl-punto sin-confirmar" aria-hidden="true" />}
+            <i className={`pnl-punto ${clasePunto[estado.color]}`} role="img" aria-label={estado.texto} />
             <div className="pnl-fila-txt">
               <b>{v.alias}</b>
               <span>

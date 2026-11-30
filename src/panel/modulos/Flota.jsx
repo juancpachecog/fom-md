@@ -47,7 +47,7 @@ function EstadoFila({ unidad, ahora }) {
   const estado = estadoUnidad(unidad)
   const texto = textoEstadoUnidad(unidad, ahora)
   return <>
-    {estado.clave ? <Tag color={estado.color}>{texto}</Tag> : <span>{texto}</span>}
+    <Tag color={estado.color}>{texto}</Tag>
     {estado.clave === 'en_marcha' && unidad.velocidadKmh > 0 && <span>{f.velocidad(unidad.velocidadKmh)}</span>}
   </>
 }
@@ -190,7 +190,7 @@ function exportarCSV(filas) {
       return [
         v.alias, v.numero, v.placa, v.marca, v.modelo, v.anio,
         etiqueta('vehiculo_tipo', v.tipo), v.areaNombre, nombreConductor(v),
-        estado.clave ? estado.texto : null,
+        estado.texto,
         estado.clave === 'en_marcha' || estado.clave === 'parada' ? v.velocidadKmh : null,
         Math.round(v.km), v.indiceSeguro, v.docsVencidos, v.docsPorVencer,
         v.ubicacionTexto, f.fechaHora(v.ultimoReporte),
@@ -380,11 +380,10 @@ export default function Flota() {
         {estado === 'ok' && (
           <>
             <TiraMovil total={porArea.length} conteo={conteoArea} />
-            {conteoArea.sinConfirmar > 0 && <p className="mv-solo-movil">{conteoArea.sinConfirmar} con movimiento sin confirmar</p>}
             <div className="pnl-grid k4 mv-solo-escritorio">
               <Kpi titulo="Total de unidades" valor={lista.length} icono="camion" />
               <Kpi titulo="En marcha" valor={conteo.en_marcha} icono="velocidad" tono="ok"
-                nota={`${f.cantidad(conteo.parada, 'detenida', 'detenidas')} · ${conteo.sin_senal} sin señal${conteo.sinConfirmar ? ` · ${conteo.sinConfirmar} con movimiento sin confirmar` : ''}`} />
+                nota={`${f.cantidad(conteo.parada, 'detenida', 'detenidas')} · ${conteo.sin_senal} sin señal`} />
               <Kpi
                 titulo="Requieren atención"
                 valor={atencion}

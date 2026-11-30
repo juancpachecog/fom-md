@@ -134,7 +134,6 @@ export function graficosDe(formato, m, nombre) {
   }
   const totalUnidades = alcance.unidades.length
   const estados = contarEstadosUnidad(alcance.unidades)
-  const unidadesClasificadas = totalUnidades - estados.sinConfirmar
   const tonos = { verde: 'ok', ambar: 'warn', gris: 'gris' }
   const otrasOdt = act.odts.length - act.abiertas - act.revision - act.resueltas
   return [
@@ -147,8 +146,8 @@ export function graficosDe(formato, m, nombre) {
     grafico({
       clave: 'unidades', titulo: 'Unidades ahora', tipo: 'apilada', ahora: true,
       partes: ESTADOS_UNIDAD.map(({ clave, texto, color }) => parte(clave, texto, estados[clave], tonos[color])),
-      vacio: unidadesClasificadas ? null : totalUnidades ? 'Movimiento sin confirmar para las unidades con señal.' : 'No hay unidades en este alcance.',
-      pie: plural(totalUnidades, 'unidad', 'unidades') + (estados.sinConfirmar ? ` · ${numeroVE(estados.sinConfirmar)} con movimiento sin confirmar` : ''),
+      vacio: totalUnidades ? null : 'No hay unidades en este alcance.',
+      pie: plural(totalUnidades, 'unidad', 'unidades'),
     }),
   ]
 }

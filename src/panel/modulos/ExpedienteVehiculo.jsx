@@ -541,7 +541,7 @@ export default function ExpedienteVehiculo() {
       >
         {v && !movil && (
           <>
-            {estadoOperativo.clave ? <Tag color={estadoOperativo.color}>{textoEstado}</Tag> : <span>{textoEstado}</span>}
+            <Tag color={estadoOperativo.color}>{textoEstado}</Tag>
             {esGestor(sesion?.perfil) && (
               <button type="button" className="pnl-btn" onClick={() => setArchivando(true)}>
                 <Icono nombre="cerrar" tam={16} />

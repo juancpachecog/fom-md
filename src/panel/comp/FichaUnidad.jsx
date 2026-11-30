@@ -69,11 +69,9 @@ export default function FichaUnidad({ unidad, kmHoy, instalacionGpsId, variante 
       {alCerrar && <button type="button" className="fleet-card-close" aria-label="Cerrar ficha del vehículo" onClick={alCerrar}><Icono nombre="cerrar" tam={20} /></button>}
     </header>}
     <div className="fleet-card-content">
-    {estado.clave
-      ? <span className={`fleet-status ${estado.color}`}><i />{textoEstadoUnidad(v, ahora)}</span>
-      : <p className="fleet-status-nota">{textoEstadoUnidad(v, ahora)}</p>}
+    <span className={`fleet-status ${estado.color}`}><i />{textoEstadoUnidad(v, ahora)}</span>
     {ultimo && <small className="fleet-status-nota">{ultimo}</small>}
-    {!estado.clave && v.soloRecepcion && v.posicionEn && Number.isFinite(v.lat) && Number.isFinite(v.lng) &&
+    {!sinSenal && v.soloRecepcion && v.posicionEn && Number.isFinite(v.lat) && Number.isFinite(v.lng) &&
       <p className="fleet-status-nota">El mapa muestra la posición del {f.fechaHora(v.posicionEn)}.</p>}
     {ubicacionGps && !ubicacionGps.available && <div role="status" className="fleet-status-nota"><strong>{ubicacionGps.title}</strong><p>{ubicacionGps.detail}</p></div>}
     <div className="fleet-plate-dia"><h3 className="fleet-plate">{v.placa || 'Sin placa'}</h3>{kmHoy && <KmHoy lectura={kmHoy}/>}</div>

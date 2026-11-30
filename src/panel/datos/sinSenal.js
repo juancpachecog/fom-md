@@ -92,7 +92,7 @@ export function textoSinSenal(ultimoReporte, ahora = Date.now()) {
 export function textoEstadoUnidad(v, ahora = Date.now()) {
   const estado = estadoUnidad(v)
   if (estado.clave === 'sin_senal') return textoSinSenal(v?.ultimoReporte, ahora)
-  return estado.detalle ? `${estado.texto} · ${estado.detalle}` : estado.texto
+  return estado.texto
 }
 
 /** La línea chica de la ficha: «Último reporte: 21 oct, 9:42 a. m.»; `null` si nunca reportó. */
