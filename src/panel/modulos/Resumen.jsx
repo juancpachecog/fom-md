@@ -237,7 +237,6 @@ function Tablero({ resumen: r, vehiculos, odts, alertas, inspecciones, seleccion
             <div className="pnl-flota-leyenda">
               <span>{conteo.en_marcha} en marcha</span>
               <span>{f.cantidad(conteo.parada, 'detenido', 'detenidos')} · {conteo.sin_senal} sin señal</span>
-              {conteo.sinConfirmar > 0 && <span>{conteo.sinConfirmar} con movimiento sin confirmar</span>}
             </div>
           </div>
         </Link>

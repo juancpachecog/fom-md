@@ -16,7 +16,7 @@ export function vehicleMarkerSvg(vehicle, selected = false, ahora = Date.now()) 
   const status = estadoUnidad(vehicle)
   // Sin señal, el detalle va en una segunda línea chica debajo (como en la app): el cartel
   // no se ensancha, las tres líneas se aprietan dentro del mismo alto.
-  const detalle = status.detalle ?? (status.clave === 'sin_senal' ? tiempoSinSenal(vehicle.ultimoReporte, ahora) : '')
+  const detalle = status.clave === 'sin_senal' ? tiempoSinSenal(vehicle.ultimoReporte, ahora) : ''
   const color = COLORS[status.color]
   const accent = selected ? '#168fff' : color
   const heading = vehicleRotation(vehicle.rumbo)
@@ -29,7 +29,7 @@ export function vehicleMarkerSvg(vehicle, selected = false, ahora = Date.now()) 
       <rect x="45" y="5" width="127" height="49" rx="13" fill="#000" fill-opacity=".14"/>
       <rect x="46" y="5.5" width="125" height="46.5" rx="12" fill="#000" fill-opacity=".2"/>
       <rect x="46" y="3" width="125" height="46" rx="12" fill="#0b1927" stroke="${accent}" stroke-width="${selected ? 2.5 : 1}"/>
-      <circle cx="58" cy="${detalle ? 14 : 18}" r="4" fill="${status.clave ? color : 'none'}" stroke="${color}"/>
+      <circle cx="58" cy="${detalle ? 14 : 18}" r="4" fill="${color}"/>
       <text x="69" y="${detalle ? 19 : 23}" fill="#f5f8fc" font-family="Arial,sans-serif" font-size="${labelSize}" font-weight="700">${plate}</text>
       <text x="69" y="${detalle ? 32 : 39}" fill="${color}" font-family="Arial,sans-serif" font-size="11">${status.texto}</text>
       ${detalle ? `<text x="69" y="44" fill="#b7c7d9" font-family="Arial,sans-serif" font-size="9">${escapeXml(detalle)}</text>` : ''}

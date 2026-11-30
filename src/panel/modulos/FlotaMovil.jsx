@@ -137,7 +137,6 @@ function FotoFila({ unidad }) {
 
 function EstadoAhora({ estado, unidad, ahora }) {
   const marcha = estado.clave === 'en_marcha'
-  if (!estado.clave) return <span className="vm-estado apagado">{textoEstadoUnidad(unidad, ahora)}</span>
   return (
     <span className={`vm-estado ${estado.tono}`}>
       <i className={`vm-punto${marcha ? ' late' : ''}`} aria-hidden="true" />

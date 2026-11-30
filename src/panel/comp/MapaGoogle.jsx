@@ -281,7 +281,7 @@ export default function MapaGoogle({
 
   const activo = seleccionado
   const vehiculoActivo = vehiculos.find((v) => v.id === activo)
-  const estadosVisibles = [...new Map(vehiculos.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()].filter(e => e.clave)
+  const estadosVisibles = [...new Map(vehiculos.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()]
 
   return (
     <div className="pnl-mapa fleet-map" style={{ height: alto }}>

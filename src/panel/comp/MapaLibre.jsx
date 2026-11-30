@@ -409,7 +409,7 @@ export default function MapaLibre({
   }, [vehiculos, seleccionado, viajes, paradas])
 
   const v = vehiculos.find((x) => x.id === seleccionado)
-  const estados = [...new Map(vehiculos.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()].filter(e => e.clave)
+  const estados = [...new Map(vehiculos.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()]
 
   return (
     <div className={`pnl-mapa fleet-map${esquema === 'oscuro' ? ' oscuro' : ''}`} style={{ height: alto }}>

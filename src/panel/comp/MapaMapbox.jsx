@@ -1065,7 +1065,7 @@ export default function MapaMapbox({
   }, [listo])
 
   const v = vehiculos.find((x) => x.id === seleccionado)
-  const estados = [...new Map(vehiculos.map((u) => { const e = estadoUnidad(u); return [e.clave, e] })).values()].filter(e => e.clave)
+  const estados = [...new Map(vehiculos.map((u) => { const e = estadoUnidad(u); return [e.clave, e] })).values()]
 
   return (
     <div className={`pnl-mapa fleet-map oscuro con-mapbox luz-${luzActual}${herr.eligiendo ? ' eligiendo-destino' : ''}`} style={{ height: alto }}>

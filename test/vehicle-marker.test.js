@@ -27,18 +27,18 @@ test('un cambio sólo de rumbo invalida la flota estable, incluido norte cero y 
 
 test('GPS sin señal prevalece sobre la última velocidad y el encendido', () => {
   assert.equal(estadoUnidad({ conectado: false, ignition: true, velocidadKmh: 54 }).clave, 'sin_senal')
-  assert.equal(estadoUnidad({ conectado: true }).clave, null)
-  assert.equal(estadoUnidad({ conectado: true, ignition: true }).clave, null)
-  assert.equal(estadoUnidad({ conectado: true, ignition: false }).clave, null)
+  assert.equal(estadoUnidad({ conectado: true }).clave, 'parada')
+  assert.equal(estadoUnidad({ conexion: 'reportando' }).clave, 'parada')
+  assert.equal(estadoUnidad({ conectado: true, ignition: true }).clave, 'parada')
+  assert.equal(estadoUnidad({ conectado: true, ignition: false }).clave, 'parada')
   assert.equal(estadoUnidad({ conectado: true, velocidadKmh: 0 }).color, 'ambar')
   assert.equal(estadoUnidad({ conectado: true, velocidadKmh: 54 }).clave, 'en_marcha')
-  const diagnostico = vehicleMarkerSvg({ conectado: true, soloRecepcion: true })
-  assert.match(diagnostico, /GPS con señal/)
-  assert.match(diagnostico, /movimiento sin confirmar/)
-  assert.doesNotMatch(diagnostico, />Sin señal</)
+  const marcador = vehicleMarkerSvg({ conectado: true, soloRecepcion: true, velocidadKmh: 54 })
+  assert.match(marcador, />Detenido</)
+  assert.doesNotMatch(marcador, /GPS con señal|movimiento sin confirmar|>En marcha<|>Sin señal</)
 })
 
-test('la señal reciente con movimiento indeterminado queda fuera de los tres estados operativos', () => {
+test('la señal reciente sin movimiento detectado entra en el conteo de detenidos', () => {
   const unidades = [
     { conectado: true, estadoMarcha: 'en_marcha' },
     { conectado: false, estadoMarcha: 'parada' },
@@ -48,7 +48,7 @@ test('la señal reciente con movimiento indeterminado queda fuera de los tres es
     { conectado: true, ignition: true },
     {},
   ]
-  assert.deepEqual(contarEstadosUnidad(unidades), { en_marcha: 1, parada: 2, sin_senal: 2, sinConfirmar: 2 })
+  assert.deepEqual(contarEstadosUnidad(unidades), { en_marcha: 1, parada: 4, sin_senal: 2 })
 })
 
 test('marcadores no ejecutan placas como HTML y no inventan rumbo', () => {
