@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
+import useGruposVehiculos from './useGruposVehiculos'
+import { aplicarGrupoAlMarcador, ZOOM_MAXIMO_GRUPOS } from './gruposVehiculos'
 import 'leaflet/dist/leaflet.css'
 import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { textoEstadoUnidad } from '../datos/sinSenal'
@@ -127,6 +129,7 @@ export default function MapaLibre({
   alElegirViaje,
   alVerRecorrido,
   espacioFicha = false,
+  agruparVehiculos = false,
   alto = 'clamp(320px, 52vh, 560px)',
 }) {
   const contenedor = useRef(null)
@@ -143,6 +146,8 @@ export default function MapaLibre({
   paradasRef.current = paradas
   const vehiculosRef = useRef(vehiculos)
   vehiculosRef.current = vehiculos
+  const alSeleccionarRef = useRef(alSeleccionar)
+  alSeleccionarRef.current = alSeleccionar
   const rutaCapa = useRef(null)
   const resaltarRef = useRef(null)
   const viajeActivoRef = useRef(viajeActivo)
@@ -307,6 +312,36 @@ export default function MapaLibre({
     }
   }, [vehiculos, seleccionado, alSeleccionar, esquema])
 
+  useGruposVehiculos(agruparVehiculos, true, vehiculos, seleccionado, () => {
+    const m = mapa.current
+    if (!m) return null
+    return {
+      vista: () => ({ zoom: m.getZoom(), latitud: m.getCenter().lat, escalaTesela: 2 }),
+      escuchar: (actualizar) => {
+        m.on('moveend', actualizar)
+        return () => m.off('moveend', actualizar)
+      },
+      montar: (elemento, grupo) => {
+        L.DomEvent.disableClickPropagation(elemento)
+        L.DomEvent.disableScrollPropagation(elemento)
+        const icon = L.divIcon({ className: 'fleet-group-anchor', html: elemento, iconSize: [0, 0] })
+        const marcador = L.marker([grupo.lat, grupo.lng], { icon, keyboard: false, zIndexOffset: 500 }).addTo(m)
+        return {
+          mover: ({ lat, lng }) => marcador.setLatLng([lat, lng]),
+          quitar: () => marcador.remove(),
+        }
+      },
+      ocultar: (id, oculto) => {
+        const marcador = marcadores.current.get(id)
+        if (marcador) aplicarGrupoAlMarcador(marcador, oculto)
+      },
+      acercar: ({ lat, lng }) => m.setView([lat, lng], Math.min(ZOOM_MAXIMO_GRUPOS, m.getZoom() + 3), {
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      }),
+      elegir: (id) => alSeleccionarRef.current?.(id),
+    }
+  })
+
   // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom). Los refrescos de la flota
   // no mueven nada: la vista solo la mueve quien la usa.
   useEffect(() => {
@@ -393,7 +428,7 @@ export default function MapaLibre({
       const orden = [...vehiculos].sort((a, b) => Number(b.id === seleccionado) - Number(a.id === seleccionado))
       orden.filter(validPosition).forEach(v => {
         const elemento = marcadores.current.get(v.id)?.getElement()
-        if (!elemento) return
+        if (!elemento || elemento.classList.contains('en-grupo-vehiculos')) return
         const p = m.latLngToContainerPoint([v.lat, v.lng])
         const caja = { x: p.x + 20, y: p.y - 37, w: 125, h: 48 }
         const choque = cajas.some(c => caja.x < c.x + c.w && caja.x + caja.w > c.x && caja.y < c.y + c.h && caja.y + caja.h > c.y)

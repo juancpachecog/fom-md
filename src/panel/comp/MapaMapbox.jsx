@@ -5,6 +5,8 @@ import { AZUL_ESTELA_FOM, pintarCola, pintarRuta } from './rutaMapbox'
 import { textoEstadoUnidad } from '../datos/sinSenal'
 import CapasMapa from './CapasMapa'
 import HerramientasRuta from './HerramientasRuta'
+import useGruposVehiculos from './useGruposVehiculos'
+import { aplicarGrupoAlMarcador, ZOOM_MAXIMO_GRUPOS } from './gruposVehiculos'
 import { limitesDe, mensajeLlegada, pintarEventosManejo, pintarLlegada } from './herramientasMapbox'
 import { RADIO_GRUPO_PX, TIPOS_EVENTO, geojsonEventos, metrosPorPixel, partesEvento, tipoEvento, tituloGrupo, unidadEvento, velocidadesEvento } from '../datos/eventosManejo'
 import * as fmt from '../datos/formato'
@@ -166,7 +168,7 @@ function ordenarEtiquetas(m, vehiculos, marcadores, seleccionado, enRuta) {
   if (i > 0) lista.unshift(...lista.splice(i, 1))
   for (const v of lista) {
     const el = marcadores.get(v.id)?.getElement()
-    if (!el) continue
+    if (!el || el.classList.contains('en-grupo-vehiculos')) continue
     const elegida = v.id === seleccionado
     // Con un recorrido en pantalla solo la elegida lleva etiqueta: no hace falta medir nada.
     if (enRuta) {
@@ -251,6 +253,7 @@ export default function MapaMapbox({
   // «Llegada» solo donde se opera la flota (Centro de control); en el
   // Resumen o Mi unidad el mapa es de consulta y no la muestra.
   herramientas = false,
+  agruparVehiculos = false,
   // Eventos de manejo (ya filtrados, ver datos/eventosManejo.js) como capa de símbolos.
   // `eventoActivo` / `alElegirEvento`: el elegido lo puede llevar el padre (lista debajo);
   // si no lo lleva, el mapa lo recuerda solo. `encuadrarEventos`: encuadrarlos al cambiar.
@@ -780,6 +783,38 @@ export default function MapaMapbox({
     ordenarLuego()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehiculos, seleccionado, listo])
+
+  useGruposVehiculos(agruparVehiculos && !herr.eligiendo, listo, vehiculos, seleccionado, () => {
+    const m = mapa.current
+    const mapboxgl = gl.current
+    if (!m || !mapboxgl) return null
+    return {
+      vista: () => ({ zoom: m.getZoom(), latitud: m.getCenter().lat }),
+      escuchar: (actualizar) => {
+        m.on('moveend', actualizar)
+        return () => m.off('moveend', actualizar)
+      },
+      montar: (elemento, grupo) => {
+        const marcador = new mapboxgl.Marker({ element: elemento })
+          .setLngLat([grupo.lng, grupo.lat]).addTo(m)
+        return {
+          mover: ({ lng, lat }) => marcador.setLngLat([lng, lat]),
+          quitar: () => marcador.remove(),
+        }
+      },
+      ocultar: (id, oculto) => {
+        const marcador = marcadores.current.get(id)
+        if (marcador) aplicarGrupoAlMarcador(marcador, oculto)
+      },
+      acercar: ({ lng, lat }) => m.easeTo({
+        center: [lng, lat],
+        offset: desplazamientoLibre(m),
+        zoom: Math.min(ZOOM_MAXIMO_GRUPOS, m.getZoom() + 2.5),
+        duration: sinMovimiento() ? 0 : 450,
+      }),
+      elegir: (id) => alSeleccionarRef.current?.(id),
+    }
+  })
 
   // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom).
   useEffect(() => {

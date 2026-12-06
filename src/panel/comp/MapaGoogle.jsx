@@ -4,6 +4,8 @@ import { vehicleMarkerUrl, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './v
 import * as f from '../datos/formato'
 import { puntoEnRuta } from '../datos/recorrido'
 import { textoEstadoUnidad } from '../datos/sinSenal'
+import useGruposVehiculos from './useGruposVehiculos'
+import { ZOOM_MAXIMO_GRUPOS } from './gruposVehiculos'
 
 // ============================================================
 // MAPA REAL DE GOOGLE MAPS
@@ -77,6 +79,7 @@ export default function MapaGoogle({
   cola = null,
   foco = null,
   espacioFicha = false,
+  agruparVehiculos = false,
   alVerRecorrido,
   alto = 'clamp(320px, 52vh, 560px)',
 }) {
@@ -86,6 +89,8 @@ export default function MapaGoogle({
   const linea = useRef(null)
   const vehiculosRef = useRef(vehiculos)
   vehiculosRef.current = vehiculos
+  const alSeleccionarRef = useRef(alSeleccionar)
+  alSeleccionarRef.current = alSeleccionar
   const capasRuta = useRef([])
   const [estado, setEstado] = useState('cargando') // cargando | listo | error
 
@@ -112,6 +117,7 @@ export default function MapaGoogle({
         mapa.current = new maps.Map(contenedor.current, {
           center: CENTRO,
           zoom: 9,
+          ...(agruparVehiculos ? { maxZoom: ZOOM_MAXIMO_GRUPOS } : {}),
           disableDefaultUI: true,
           zoomControl: true,
           fullscreenControl: true,
@@ -177,10 +183,54 @@ export default function MapaGoogle({
     if (!mapa.current.__encuadrado && vistos.size) {
       const limites = new maps.LatLngBounds()
       vehiculos.filter(validPosition).forEach((v) => limites.extend({ lat: v.lat, lng: v.lng }))
-      mapa.current.fitBounds(limites, 48)
+      if (agruparVehiculos && vistos.size > 1 && limites.getNorthEast().equals(limites.getSouthWest())) {
+        mapa.current.setCenter(limites.getCenter())
+        mapa.current.setZoom(12)
+      } else {
+        mapa.current.fitBounds(limites, 48)
+      }
       mapa.current.__encuadrado = true
     }
-  }, [vehiculos, seleccionado, estado, tokens, alSeleccionar])
+  }, [vehiculos, seleccionado, estado, tokens, alSeleccionar, agruparVehiculos])
+
+  useGruposVehiculos(agruparVehiculos, estado === 'listo', vehiculos, seleccionado, () => {
+    const m = mapa.current
+    const { OverlayView } = window.google.maps
+    return {
+      vista: () => ({ zoom: m.getZoom(), latitud: m.getCenter().lat(), escalaTesela: 2 }),
+      escuchar: (actualizar) => {
+        const evento = m.addListener('idle', actualizar)
+        return () => evento.remove()
+      },
+      montar: (elemento, grupo) => {
+        let posicion = grupo
+        const capa = new OverlayView()
+        capa.onAdd = () => {
+          capa.getPanes().overlayMouseTarget.append(elemento)
+          OverlayView.preventMapHitsAndGesturesFrom(elemento)
+        }
+        capa.draw = () => {
+          const { lat, lng } = posicion
+          const pixel = capa.getProjection()?.fromLatLngToDivPixel({ lat, lng })
+          if (!pixel) return
+          elemento.style.left = `${pixel.x}px`
+          elemento.style.top = `${pixel.y}px`
+        }
+        capa.onRemove = () => elemento.remove()
+        capa.setMap(m)
+        return {
+          mover: (punto) => { posicion = punto; capa.draw() },
+          quitar: () => capa.setMap(null),
+        }
+      },
+      ocultar: (id, oculto) => marcadores.current.get(id)?.setVisible(!oculto),
+      acercar: ({ lat, lng }) => {
+        m.panTo({ lat, lng })
+        m.setZoom(Math.min(ZOOM_MAXIMO_GRUPOS, m.getZoom() + 3))
+      },
+      elegir: (id) => alSeleccionarRef.current?.(id),
+    }
+  })
 
   // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom). Los refrescos no mueven nada.
   useEffect(() => {
