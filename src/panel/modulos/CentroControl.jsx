@@ -291,7 +291,7 @@ function MapaEmpresa({ perfil, empresaDetalle, admin, abrirSelector, selectorAbi
           cola={seleccionado && !viendoRecorrido ? colaPuntos : null} viajes={analisis?.viajes} paradas={analisis?.paradas} foco={foco} viajeActivo={viajeActivo} alElegirViaje={(n) => setViajeActivo((a) => (a === n ? null : n))}
           eventosManejo={viendoManejo ? manejo.visibles : null}
           eventoActivo={manejo.elegido} alElegirEvento={manejo.elegir} encuadrarEventos={false}
-          alto="100%" ficha={false} leyenda={false} espacioFicha herramientas />
+          alto="100%" ficha={false} leyenda={false} espacioFicha herramientas agruparVehiculos />
       </div>
       <div className="control-search">
         <div className="control-search-heading"><div><div className="control-titulo-empresa"><h1>Centro de control</h1><EmpresaActiva perfil={perfil} admin={admin} alPulsar={abrirSelector} abierto={selectorAbierto} /></div><p>{bajada}{sinPunto > 0 && <> · <button type="button" className="control-sin-posicion" onClick={() => { setListaAbierta(true); setSeleccionado(null) }}>{sinPunto} sin posición · Ver unidades</button></>}</p>{incompleta && <p role="status">Lista incompleta: la flota es más grande de lo que se pudo leer.</p>}</div>
