@@ -157,7 +157,7 @@ export function filasFuncionesGps(instalacionId, snapshot) {
       else valor = valorFuncion(observacion, item.semanticKey)
     }
     return {
-      id: item.functionId, etiqueta: distinguirInstancia ? `${etiqueta} ${item.instance}` : etiqueta,
+      id: item.functionId, tipo: item.semanticKey, etiqueta: distinguirInstancia ? `${etiqueta} ${item.instance}` : etiqueta,
       valor, instante: Number.isFinite(Date.parse(instante)) ? instante : null,
       vigencia: item.freshness === 'stale' ? 'Lectura anterior' : item.freshness === 'unknown' ? 'Vigencia sin confirmar' : null,
     }

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  CLAVES_EVENTO, EXCESO_KMH, TIPOS_EVENTO, comoEventoManejo, contarPorTipo, diasServidor, eventosParaMapa,
+  CLAVES_EVENTO, EXCESO_KMH, TIPOS_EVENTO, comoEventoManejo, contarPorTipo, diasServidor, eventosDeUnidad, eventosParaMapa,
   excesosBajoUmbral, filtrarPorTipos, geojsonEventos, resumenEventos, textoEvento, vaEnMapa, velocidadesEvento,
 } from '../src/panel/datos/eventosManejo.js'
 
@@ -42,6 +42,17 @@ test('un exceso solo va al mapa si pasa de 120 km/h; 120 justos no', () => {
   assert.equal(vaEnMapa(ev({ lat: null })), false)
   assert.equal(vaEnMapa(ev({ lat: 0, lng: 0 })), false)
   assert.equal(vaEnMapa(ev({ type: 'harsh_turn' })), false)
+})
+
+test('el expediente conserva excesos bajo el umbral del mapa y eventos sin ubicación', () => {
+  const eventos = [
+    ev({ id: 'exceso', type: 'speeding', speedBeforeKph: 100 }),
+    ev({ id: 'sin-posicion', lat: null }),
+    ev({ id: 'otra-unidad', vehicleId: 'v2' }),
+    ev({ id: 'fuera-del-periodo', occurredAt: new Date(AHORA - 29 * 86400000).toISOString() }),
+  ]
+  assert.deepEqual(eventosDeUnidad(eventos, 'v1', 28, AHORA).map(e => e.id), ['exceso', 'sin-posicion'])
+  assert.deepEqual(eventosParaMapa(eventos, { vehiculoId: 'v1', dias: 28, ahora: AHORA }), [])
 })
 
 test('los eventos del mapa: del período, de la unidad y el más nuevo primero', () => {

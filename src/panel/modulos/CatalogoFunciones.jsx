@@ -70,7 +70,7 @@ export default function CatalogoFunciones({ categoria }) {
     {error && <p role="alert" className="cf-error">{error}</p>}{success && <p role="status">{success}</p>}
     {data.estado === 'cargando' && <Cargando />}
     {data.error && <ErrorCarga error={data.error} onReintentar={data.recargar} />}
-    {data.datos && <><ul className="cf-registros">{data.datos.items.map(item => (
+    {data.estado === 'ok' && data.datos && <><ul className="cf-registros">{data.datos.items.map(item => (
       <li key={item.id} className="pnl-card cf-registro">
         <header><Tag color={item.status === 'active' ? 'verde' : 'gris'}>{item.status === 'active' ? 'Activa' : 'Retirada'}</Tag><small>Revisión {item.version}</small></header>
         <div><h2>{item.name}</h2><span>{item.key} · {item.category === 'tag' ? 'Etiqueta' : ({ boolean: 'Sí / no', numeric: 'Número', enum: 'Opciones' })[item.definition?.kind]}</span></div>
@@ -78,7 +78,14 @@ export default function CatalogoFunciones({ categoria }) {
           <button type="button" className="pnl-btn sutil" disabled={busy} onClick={() => showHistory(item)}>Historial</button></footer>
       </li>
     ))}</ul>
-      {!data.datos.items.length && <Vacio compacto icono="buscar" titulo="No hay definiciones con este filtro" texto="Puedes cambiar el estado o crear una definición." />}
+      {!data.datos.items.length && (status !== 'all' || offset > 0 ? (
+        <Vacio compacto icono="buscar" titulo="No hay definiciones con este filtro" texto="Elige Todos para ver las definiciones activas y retiradas." />
+      ) : (
+        <Vacio compacto icono={etiquetas ? 'documento' : 'ajustes'}
+          titulo={etiquetas ? 'Sin etiquetas de flota' : 'Sin variables personalizadas'}
+          texto={etiquetas ? 'Crea una etiqueta para identificar unidades de la flota.' : 'Este catálogo guarda las variables personalizadas de la empresa. Los sensores de fábrica, como puertas y contacto, se consultan en la ficha de cada GPS.'}
+          accion={!etiquetas && admin && <Link className="pnl-btn" to="/panel/admin/gps">Abrir inventario GPS</Link>} />
+      ))}
       {(offset > 0 || data.datos.total > 25) && <div className="cf-toolbar">
         <button className="pnl-btn" disabled={offset === 0 || busy} onClick={() => setOffset(n => Math.max(0, n - 25))}>Anterior</button>
         <span>{data.datos.total} definiciones</span>

@@ -16,7 +16,7 @@ import PanelRecorrido from '../comp/PanelRecorrido'
 import { analizar, COLA_MIN, colaReciente } from '../datos/recorrido'
 import { useUnidadesAlDia } from '../datos/sinSenal'
 import { leerEnlaceEvento } from '../datos/eventosManejo'
-import { BloqueManejoBrusco, useManejoBrusco } from '../comp/ManejoBrusco'
+import { BloqueManejoBrusco, useConductoresDeUnidad, useManejoBrusco } from '../comp/ManejoBrusco'
 import * as f from '../datos/formato'
 import { Icono } from '../Iconos'
 import MarcaEmpresa from '../comp/MarcaEmpresa'
@@ -140,8 +140,11 @@ function equiposGps(contexto) {
       return equipos
     })
     .catch((e) => {
+      if (e?.estado === 403) {
+        if (inventarioGps?.promesa === promesa) inventarioGps = { contexto, en: Date.now(), equipos: null }
+        return null
+      }
       if (inventarioGps?.promesa === promesa) inventarioGps = null
-      if (e?.estado === 403) { inventarioGps = { en: Date.now(), equipos: null }; return null }
       throw e
     })
   inventarioGps = { contexto, promesa }
@@ -199,7 +202,9 @@ export default function CentroControl({ flotaCompartida: flota }) {
           const e = candidatos.length === 1 ? candidatos[0] : null
           const ubicacionGps = e?.protocolo === 'meitrack-t399'
             ? await repo.admin.gps.telemetria(e.id, { limite: 1 }).then(r => r.ubicacion).catch(() => ({ state: 'unavailable' })) : null
-          return { id: seleccionado, contexto: contextoGps, ubicacionGps, instalacionGpsId: e?.instalacionId ?? null,
+          const avisoInstalacionGps = equipos === null ? 'Tu cuenta no tiene acceso al inventario GPS de esta empresa.'
+            : candidatos.length > 1 ? 'Hay varios equipos asociados a esta unidad. No se pudo identificar una sola instalación.' : null
+          return { id: seleccionado, contexto: contextoGps, ubicacionGps, instalacionGpsId: e?.instalacionId ?? null, avisoInstalacionGps,
             gps: e ? { modelo: e.modelo ?? 'Equipo GPS', imei: e.imei, linea: e.linea, verificado: e.verificado, conectado: e.conectado } : null }
         })
       : Promise.resolve(null)),
@@ -258,23 +263,17 @@ export default function CentroControl({ flotaCompartida: flota }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [parametros, flota.estado])
 
-  // Manejo brusco de la unidad elegida. El servidor no los da por unidad, solo por conductor: se
-  // piden los de TODOS sus conductores asignados (principal y secundarios; o el que dice el
-  // enlace) y se dejan los de esta unidad. Los de un conductor que ya no la tiene asignada no
-  // llegan (falta una lectura por unidad en el servidor). Solo se piden con el modo abierto.
+  // El servicio entrega los eventos por conductor. Se consultan asignaciones y jornadas,
+  // además de quien indique el enlace, y se conservan los eventos de esta unidad.
   const conductorEnlace = pedidoEvento?.unidad === seleccionado ? pedidoEvento.conductor : null
   const conductorId = conductorEnlace ?? lista.find((v) => v.id === seleccionado)?.conductorPrincipalId ?? null
-  const asignados = useDatos(
-    async () => (viendoManejo ? { id: seleccionado, lista: await repo.vehiculos.usuariosAsignados(seleccionado) } : null),
-    [viendoManejo, seleccionado]
-  )
-  const asignadosAlDia = asignados.datos?.id === seleccionado ? asignados.datos.lista : []
+  const asignados = useConductoresDeUnidad(viendoManejo ? seleccionado : null, contextoGps)
   const manejo = useManejoBrusco({
     vehiculoId: seleccionado,
     userId: viendoManejo ? conductorId : null,
-    userIds: viendoManejo ? asignadosAlDia.map((u) => u.id) : null,
-    asignacionesCargando: viendoManejo && asignados.estado === 'cargando',
-    asignacionesNoDisponibles: viendoManejo && (asignados.estado === 'error' || Boolean(asignados.errorRefresco)),
+    userIds: asignados.ids,
+    asignacionesCargando: viendoManejo && asignados.cargando,
+    asignacionesNoDisponibles: viendoManejo && asignados.parcial,
     reintentarAsignaciones: asignados.recargar,
     pedido: pedidoEvento,
     // Se vuela al evento del enlace después de que el mapa encuadre la cola de la unidad.
@@ -315,6 +314,8 @@ export default function CentroControl({ flotaCompartida: flota }) {
   // Si el filtro ya no la incluye pero la ficha sigue abierta, los datos vivos salen de la flota entera.
   const unidadLista = lista.find(v => v.id === seleccionado) ?? alDia.find(v => v.id === seleccionado)
   const unidadDetalle = detalle.datos?.id === seleccionado && detalle.datos?.contexto === contextoGps ? detalle.datos : null
+  const avisoInstalacionGps = unidadDetalle ? unidadDetalle.avisoInstalacionGps
+    : detalle.estado === 'error' ? 'No se pudo consultar el inventario GPS.' : 'Buscando la instalación GPS…'
   // La lista va encima: sus datos son de hace menos de 15 s; los del expediente, de cuando se eligió.
   const unidad = unidadLista ? { ...unidadDetalle, ...unidadLista, ubicacionGps: unidadDetalle?.ubicacionGps ?? unidadLista.ubicacionGps } : null
   const sinPunto = lista.filter(v => !Number.isFinite(v.lat) || !Number.isFinite(v.lng)).length
@@ -456,7 +457,7 @@ export default function CentroControl({ flotaCompartida: flota }) {
         <ListaFlotaMapa vehiculos={lista} seleccionado={seleccionado} alSeleccionar={elegirUnidad} />
       </aside>}
       {seleccionado && <aside className={`control-panel control-unit${enModo ? ' con-ruta' : ''}`} aria-label="Detalle de la unidad">
-        <FichaUnidad variante="panel cc-ficha" unidad={unidad} kmHoy={kmHoy} instalacionGpsId={unidadDetalle?.instalacionGpsId} alCerrar={() => setSeleccionado(null)} alVerRecorrido={alternarRecorrido} viendoRecorrido={viendoRecorrido}
+        <FichaUnidad variante="panel cc-ficha" unidad={unidad} kmHoy={kmHoy} instalacionGpsId={unidadDetalle?.instalacionGpsId} avisoInstalacionGps={avisoInstalacionGps} alCerrar={() => setSeleccionado(null)} alVerRecorrido={alternarRecorrido} viendoRecorrido={viendoRecorrido}
           alVerManejo={alternarManejo} viendoManejo={viendoManejo} />
         {viendoManejo && <BloqueManejoBrusco m={manejo} />}
         {!enModo && colaPuntos.length > 1 && <p className="control-detail-note ruta-cola-nota" role="status">{colaInfo?.ampliada ? 'Último trayecto antes de detenerse.' : `Últimos ${COLA_MIN} min de recorrido.`}</p>}

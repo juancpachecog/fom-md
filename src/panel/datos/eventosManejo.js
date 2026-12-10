@@ -103,6 +103,16 @@ function msDe(iso) {
 /** La hora de un evento en ms: la ya leída (`t`) o, si no la trae, la de su texto. */
 const msEvento = (e) => (Number.isFinite(e?.t) ? e.t : msDe(e?.hora))
 
+/** Historial de una unidad. Incluye excesos por debajo de 120 km/h y eventos sin coordenadas. */
+export function eventosDeUnidad(lista, vehiculoId, dias, ahora = Date.now()) {
+  const desde = ahora - dias * 86400000
+  if (!vehiculoId) return []
+  return (lista ?? []).filter(e => {
+    const instante = msEvento(e)
+    return e.vehiculoId === vehiculoId && tipoEvento(e.tipo) && instante !== null && instante >= desde && instante <= ahora
+  })
+}
+
 /**
  * Los eventos que se pintan, del más nuevo al más viejo.
  * - `dias`: solo los de los últimos N días (el servidor pudo traer un período más largo).

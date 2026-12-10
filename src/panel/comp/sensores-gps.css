@@ -1,0 +1,74 @@
+.pnl .sensores-gps-acceso {
+  min-height: 44px;
+  max-width: 100%;
+}
+
+.ex-auto > .sensores-gps-acceso,
+.pf-expediente > .sensores-gps-acceso {
+  align-self: flex-start;
+  margin-block: 4px 10px;
+}
+
+.sensores-gps-lecturas {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.sensores-gps-lecturas > div,
+.sensores-gps-estado {
+  border: 1px solid var(--e-borde);
+  border-radius: 16px;
+  background: var(--e-sup-baja);
+  padding: 14px;
+}
+
+.sensores-gps-lecturas dt {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--e-texto-2);
+  font-size: 13px;
+}
+
+.sensores-gps-icono {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--e-info-sup);
+  color: var(--e-info);
+}
+
+.sensores-gps-lecturas dd {
+  margin: 9px 0 0;
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.sensores-gps-lecturas small,
+.sensores-gps-estado p,
+.sensores-gps-nota {
+  color: var(--e-texto-2);
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.sensores-gps-lecturas small {
+  display: block;
+  margin-top: 4px;
+}
+
+.sensores-gps-estado {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 12px;
+}
+
+.sensores-gps-estado p { margin: 5px 0 0; }
+.sensores-gps-estado button { grid-column: 2; justify-self: start; }
+.sensores-gps-nota { margin: 0 0 12px; }

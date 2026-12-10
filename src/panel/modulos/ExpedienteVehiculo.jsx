@@ -22,14 +22,15 @@ import { ArchivosDeDocumento, ModalNuevoDocumento } from './Documentos'
 import FichaDatosUnidad from './FichaDatosUnidad'
 import AsignacionesUnidad from './AsignacionesUnidad'
 import EditarVehiculo from './EditarVehiculo'
-import FuncionesGpsUnidad from '../comp/FuncionesGpsUnidad'
+import { AccesoSensoresGps } from '../comp/FuncionesGpsUnidad'
 import UsuariosUnidad from './UsuariosUnidad'
 import EtiquetasVehiculo from './EtiquetasVehiculo'
 import { FranjaFichaMovil, UbicacionUnidadMovil, textoRecorridoHoy, useHoyDeUnidad } from './FichaUnidadMovil'
 import { estadoSenal, useMinuto } from '../datos/sinSenal'
 import * as f from '../datos/formato'
 import { masNuevoPrimero } from '../datos/orden'
-import { enlaceEventoEnMapa } from '../datos/eventosManejo'
+import { enlaceEventoEnMapa, tipoEvento } from '../datos/eventosManejo'
+import { useEventosDeUnidad } from '../comp/ManejoBrusco'
 import { TIPO_FALLA, color, etiqueta } from '../datos/catalogos'
 import { contarOdt, grupoOdt } from '../datos/odtGrupos'
 import './expediente-unidad.css'
@@ -406,11 +407,16 @@ export default function ExpedienteVehiculo() {
     reloj.current = setTimeout(() => setGuardado(''), 2000)
   }
 
+  const perfilEventos = sesion?.perfil
+  const contextoEventos = `${perfilEventos?.id ?? ''}:${perfilEventos?.empresaGestion?.id ?? perfilEventos?.empresaId ?? ''}`
+  const eventosUnidad = useEventosDeUnidad(CONECTADO && esGestor(perfilEventos) && v?.id === id ? id : null,
+    contextoEventos, v?.id === id ? v.conductorPrincipalId : null, DIAS_EVENTOS)
+  const notaEventos = CONECTADO ? (esGestor(perfilEventos) ? eventosUnidad.nota : 'El historial requiere acceso de gestión.') : null
   const eventosRecientes = useMemo(() => {
-    if (!v?.eventos) return []
+    if (CONECTADO) return eventosUnidad.eventos.map(e => ({ ...e, creadaEn: e.hora, nombre: tipoEvento(e.tipo).nombre }))
     const corte = Date.now() - DIAS_EVENTOS * 86400000
-    return v.eventos.filter((e) => new Date(e.creadaEn).getTime() >= corte)
-  }, [v])
+    return (v?.eventos ?? []).filter(e => Date.parse(e.creadaEn) >= corte)
+  }, [v, eventosUnidad.eventos])
 
   const porCategoria = useMemo(() => {
     if (!v?.costos?.length) return []
@@ -558,13 +564,13 @@ export default function ExpedienteVehiculo() {
               editarDatos={CONECTADO ? () => setEditando(true) : undefined} volverA={volverA} textoVolver={textoVolver} />
             {ver('resumen') && (
               <Parte clave="resumen" movil={false}>
-                <PortadaUnidad key={v.id} v={v} ir={setPestana} eventos={eventosRecientes}
+                <PortadaUnidad key={v.id} v={v} ir={setPestana} eventos={eventosRecientes} notaEventos={notaEventos}
                   editar={esGestor(sesion?.perfil)} ModalKm={ModalOdometro} recargar={recargar} />
               </Parte>
             )}
             {pestana!=='resumen'&&<ContenidoUnidad key={v.id+pestana} actual={pestana} v={v} ir={setPestana}
               areas={areas} cambiarArea={cambiarArea} guardandoArea={guardandoArea} errorArea={errorArea} guardado={guardado}
-              editar={esGestor(sesion?.perfil)} eventos={eventosRecientes} conductores={conductores} elegido={conductorElegido}
+              editar={esGestor(sesion?.perfil)} eventos={eventosRecientes} notaEventos={notaEventos} conductores={conductores} elegido={conductorElegido}
               elegir={valor=>{setConductorElegido(valor);setErrorForma('')}} asignar={cambiarConductor} asignando={asignandoConductor}
               errorForma={errorForma} nueva={abrirModalOdt} registrar={()=>setRegistrandoDoc(true)} archivos={setArchivosDe}
               cambiarVencimiento={cambiarVencimiento} alGuardar={recargar}
@@ -590,10 +596,10 @@ export default function ExpedienteVehiculo() {
               />
               <Kpi
                 titulo="Eventos de manejo"
-                valor={eventosRecientes.length}
+                valor={notaEventos && !eventosRecientes.length ? null : eventosRecientes.length}
                 icono="alerta"
                 tono={eventosRecientes.length > 6 ? 'malo' : ''}
-                nota={`Últimos ${DIAS_EVENTOS} días`}
+                nota={notaEventos || `Últimos ${DIAS_EVENTOS} días`}
                 a={enlaceEventoEnMapa({ vehiculoId: v.id })}
               />
             </div>
@@ -602,6 +608,7 @@ export default function ExpedienteVehiculo() {
               return (
                 <div className="fum pf-expediente">
                   <FranjaFichaMovil unidad={vivo.unidad} hoy={vivo.hoy} ahora={ahora} alVerUsuarios={() => irAParte('usuarios')} />
+                  <AccesoSensoresGps unidad={v} instalacionId={v.gps?.instalacionId} />
                   <PartesMovil activa={pestana} alElegir={irAParte} />
                   {ver('resumen') && <>
                     <UbicacionUnidadMovil unidad={vivo.unidad} cola={vivo.cola} puntosDia={vivo.puntos} ahora={ahora}
@@ -622,7 +629,7 @@ export default function ExpedienteVehiculo() {
                     <p className="fum-nota">{textoRecorridoHoy(vivo.hoy, vivo.unidad, ahora)}</p>
                   </Tarjeta>
                 ) : (
-                  <div className="pnl-expediente-hero"><Tarjeta titulo="Vehículo"><FichaUnidad unidad={v} conEnlace={false} instalacionGpsId={v.id === id ? v.gps?.instalacionId : null} /></Tarjeta><Tarjeta titulo="Recorrido del día" sinCuerpo><Mapa vehiculos={[v]} seleccionado={pinSeleccionado} alSeleccionar={setPinSeleccionado} recorrido={v.recorrido} alto="470px" ficha={false} /></Tarjeta></div>
+                  <div className="pnl-expediente-hero"><Tarjeta titulo="Vehículo"><FichaUnidad unidad={v} conEnlace={false} /></Tarjeta><Tarjeta titulo="Recorrido del día" sinCuerpo><Mapa vehiculos={[v]} seleccionado={pinSeleccionado} alSeleccionar={setPinSeleccionado} recorrido={v.recorrido} alto="470px" ficha={false} /></Tarjeta></div>
                 )}
                 <div className="eu-resumen-grid">
                   <ResumenDocumentos documentos={v.documentos} verTodo={() => irAParte('documentos')} />
@@ -668,7 +675,8 @@ export default function ExpedienteVehiculo() {
 
                 {movil && (
                   <Tarjeta titulo="Manejo brusco" accion={<Link className="pnl-link eu-ver" to={enlaceEventoEnMapa({ vehiculoId: v.id })}>Ver en el mapa →</Link>}>
-                    {!manejoPorTipo.length ? <p className="fum-nota">{`Sin eventos de manejo en los últimos ${DIAS_EVENTOS} días.`}</p> : (
+                    {notaEventos && <p className="fum-nota" role="status">{notaEventos}</p>}
+                    {!manejoPorTipo.length ? !notaEventos && <p className="fum-nota">{`Sin eventos de manejo en los últimos ${DIAS_EVENTOS} días.`}</p> : (
                       <Datos items={manejoPorTipo.map(([nombre, n]) => ({ etiqueta: nombre, valor: String(n) }))} />
                     )}
                   </Tarjeta>
@@ -697,7 +705,7 @@ export default function ExpedienteVehiculo() {
                       </div>
                     </div>
                   </div>
-                  {CONECTADO && v.gps?.instalacionId && <FuncionesGpsUnidad instalacionId={v.gps.instalacionId} />}
+                  <AccesoSensoresGps unidad={v} instalacionId={v.gps?.instalacionId} />
                 </Tarjeta>
                 {CONECTADO && esGestor(sesion?.perfil) && <AsignacionesUnidad key={v.id} unidad={v} alCambiar={recargar} />}
               </Parte>

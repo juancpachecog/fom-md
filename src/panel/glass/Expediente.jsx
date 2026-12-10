@@ -4,6 +4,7 @@ import {Link} from 'react-router-dom'
 import {Icono} from '../Iconos'
 import Mapa from '../comp/Mapa'
 import FotoUnidad from '../comp/FotoUnidad'
+import {AccesoSensoresGps} from '../comp/FuncionesGpsUnidad'
 import {enlaceEventoEnMapa} from '../datos/eventosManejo'
 import {etiqueta} from '../datos/catalogos'
 import * as f from '../datos/formato'
@@ -83,7 +84,7 @@ function OrdenesUnidad({v,ir}){
  <p className="ex-ok">{icon('check')} Sin órdenes pendientes</p>}
  </section>
 }
-function Manejo({v,eventos}){
+function Manejo({v,eventos,notaEventos}){
  const score=v.indiceSeguro
  const color=score==null?'#8996a8':score>=85?'#49e2af':score>=70?'#ffc564':'#ff9089'
  const tipos=new Map()
@@ -92,11 +93,11 @@ function Manejo({v,eventos}){
  <div className="ex-manejo-cuerpo"><div className="ex-ring" aria-label={score==null?'Sin índice':score+' de 100'}>
  <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="44" fill="none" stroke="#ffffff14" strokeWidth="7"/><circle cx="50" cy="50" r="44" fill="none" stroke={color} strokeWidth="7" strokeLinecap="round" pathLength="100" strokeDasharray={(score||0)+' 100'} transform="rotate(-90 50 50)"/></svg>
  <strong>{score??'—'}</strong><span>de 100</span></div>
- <div className="ex-eventos"><Link to={enlaceEventoEnMapa({vehiculoId:v.id})} title="Ver eventos en el mapa">{eventos.length===1?'1 evento':eventos.length+' eventos'} ↗</Link>
+ <div className="ex-eventos"><Link to={enlaceEventoEnMapa({vehiculoId:v.id})} title="Ver eventos en el mapa">{notaEventos&&!eventos.length?'Ver eventos en el mapa':eventos.length===1?'1 evento':eventos.length+' eventos'} ↗</Link>
  {[...tipos].sort((a,b)=>b[1]-a[1]).map(([nombre,n])=><div key={nombre}><span>{nombre}</span><b>{n}</b></div>)}
- {!eventos.length&&<span>Sin incidentes registrados</span>}</div></div></section>
+ {notaEventos?<span role="status">{notaEventos}</span>:!eventos.length&&<span>Sin incidentes registrados</span>}</div></div></section>
 }
-export function PortadaUnidad({v,ir,editar,eventos,ModalKm,recargar}){
+export function PortadaUnidad({v,ir,editar,eventos,notaEventos,ModalKm,recargar}){
  const [km,abrirKm]=useState(false)
  const iniciales=v.conductorNombre==='Sin asignar'?'':v.conductorNombre?.split(' ').slice(0,2).map(p=>p[0]).join('')
  return <div className="ex-grid">
@@ -104,6 +105,7 @@ export function PortadaUnidad({v,ir,editar,eventos,ModalKm,recargar}){
    <div className="ex-linea"><div><h1>{identificacion(v)}</h1><p>{[v.marca+' '+v.modelo,v.anio,v.alias].filter(Boolean).join(' · ')}</p></div>
    <span className={'ex-estado '+(v.estadoMarcha==='en_marcha'?'rodando':'')}>{etiqueta('marcha_estado',v.estadoMarcha)}</span></div>
    <FotoUnidad unidad={v} puedeEditar={editar}/>
+   <AccesoSensoresGps unidad={v} instalacionId={v.gps?.instalacionId}/>
    <div className="ex-persona">
    <button onClick={()=>ir('usuarios')}><i>{iniciales||icon('gente')}</i><div><span>Conductor · {v.areaNombre}</span><strong>{v.conductorNombre}</strong></div></button>
    <button onClick={()=>abrirKm(true)} disabled={!editar} title={editar?'Actualizar odómetro':undefined}><div><span>Odómetro</span><strong>{f.km(v.km)} {editar&&icon('editar',14)}</strong></div></button>
@@ -111,7 +113,7 @@ export function PortadaUnidad({v,ir,editar,eventos,ModalKm,recargar}){
   </section>
   <Ubicacion v={v} ir={ir}/>
   <OrdenesUnidad v={v} ir={ir}/>
-  <Manejo v={v} eventos={eventos}/>
+  <Manejo v={v} eventos={eventos} notaEventos={notaEventos}/>
   {km&&<ModalKm unidad={v} abierto alCerrar={()=>abrirKm(false)} alGuardar={()=>{abrirKm(false);recargar()}}/>}
  </div>
 }

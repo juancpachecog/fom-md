@@ -59,6 +59,11 @@
   text-decoration: none; text-align: center; cursor: pointer;
 }
 .ficha-control .fc-acciones svg { color: var(--fc-azul); }
+.ficha-control .fc-acciones > .fleet-sensores-acceso {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  min-height: 44px;
+}
 .ficha-control .fc-acciones > :first-child { background: var(--e-activo-sup); border-color: var(--e-activo-borde); }
 .ficha-control :is(.fc-acciones > *, .fc-titulo button):hover { background: #ffffff1c; }
 .ficha-control :is(button,a,summary):focus-visible { outline: 2px solid var(--fc-azul); outline-offset: 2px; }

@@ -11,7 +11,7 @@ import {enlaceEventoEnMapa} from '../datos/eventosManejo'
 import repo, { CONECTADO } from '../datos/repo'
 import * as f from '../datos/formato'
 import FotoUnidad from '../comp/FotoUnidad'
-import FuncionesGpsUnidad from '../comp/FuncionesGpsUnidad'
+import {AccesoSensoresGps} from '../comp/FuncionesGpsUnidad'
 import AsignacionesUnidad from '../modulos/AsignacionesUnidad'
 import EtiquetasVehiculo from '../modulos/EtiquetasVehiculo'
 import './pestanas.css'
@@ -35,7 +35,7 @@ function Gps({v}){
  const g=v.gps
  return <Panel titulo="Equipo GPS" accion={g&&tag(g.verificado?'Verificado':'Instalado',g.verificado?'verde':'azul')}>
  {g?<Campos datos={[[ 'Modelo',g.modelo],['IMEI',g.imei],['Línea',g.linea],['Seguridad',g.pinSupport?'Con PIN':'Sin PIN']]}/>:vacio('No hay un GPS registrado.')}
- {CONECTADO && g?.instalacionId && <FuncionesGpsUnidad instalacionId={g.instalacionId}/>}
+ <AccesoSensoresGps unidad={v} instalacionId={g?.instalacionId}/>
  </Panel>
 }
 function Persona({v,ir}){
@@ -71,7 +71,7 @@ function Medidor({titulo,valor,unidad,max,tono,icono}){
  <svg viewBox="0 0 200 162" aria-hidden="true">{[false,true].map(activo=><path key={String(activo)} d="M 31 148 A 84 84 0 1 1 169 148" pathLength="100" strokeDasharray={activo?pct+' 100':undefined} stroke={activo?tono:'#ffffff15'} strokeWidth="9" fill="none" strokeLinecap="round"/>)}</svg>
  <div>{ic(icono,20)}<strong>{valor??'—'}</strong><span>{unidad}</span></div><b>{titulo}</b></div>
 }
-function Telemetria({v,eventos,ir,editar,alGuardar}){
+function Telemetria({v,eventos,notaEventos,ir,editar,alGuardar}){
  const [dias,filtrar]=useState(28)
  const lista=eventos.filter(e=>Date.now()-Date.parse(e.creadaEn)<=dias*86400000).sort((a,b)=>Date.parse(b.creadaEn)-Date.parse(a.creadaEn))
  return <><Panel titulo="Lecturas del vehículo" accion={<small>Último reporte · {f.desde(v.ultimoReporte)}</small>}>
@@ -84,7 +84,8 @@ function Telemetria({v,eventos,ir,editar,alGuardar}){
  <button className="vu-link" onClick={()=>ir('resumen')}>{ic('mapa',16)} Ver ubicación</button></div>
  </div></Panel>
  <div className="vu-par"><Panel titulo="Eventos de manejo" accion={<Segmentar nombre="Período de eventos" opciones={[[7,'7 días'],[28,'28 días']]} valor={dias} cambiar={filtrar}/>}>
- {lista.length?lista.map(e=><div className="vu-fila" key={e.id}><i>{ic('alerta')}</i><span><strong>{e.nombre}</strong><small>{e.ubicacion}</small></span><small>{f.fechaHora(e.creadaEn)}</small></div>):vacio('Sin eventos en este período.')}
+ {notaEventos&&<p className="vu-vacio" role="status">{notaEventos}</p>}
+ {lista.length?lista.map(e=><div className="vu-fila" key={e.id}><i>{ic('alerta')}</i><span><strong>{e.nombre}</strong><small>{e.ubicacion}</small></span><small>{f.fechaHora(e.creadaEn)}</small></div>):!notaEventos&&vacio('Sin eventos en este período.')}
  <Link className="vu-link" to={enlaceEventoEnMapa({vehiculoId:v.id})}>Ver eventos en el mapa ↗</Link></Panel>
  <div className="vu-pila"><Gps v={v}/>
    {editar && CONECTADO && <AsignacionesUnidad key={v.id} unidad={v} alCambiar={alGuardar}/>}

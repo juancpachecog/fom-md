@@ -9,7 +9,7 @@ import { Cargando, ErrorCarga, Tarjeta, Vacio } from './ui'
 import {
   CLAVES_EVENTO, DIAS_PEDIDO, EXCESO_KMH, PASO_EVENTOS, PERIODOS_LISTA, PERIODOS_MAPA, TIPOS_EVENTO,
   alCambiarUnidad, conteoTipo, crearCacheEventos, diasDelPeriodo, eleccionParaEvento, eleccionValida, enlaceEventoEnMapa, eventoDelEnlace,
-  eventosParaMapa, filtrarEventosManejo, juntarDeVarios, mostrarInicial, periodoIncompleto, textoEvento,
+  eventosDeUnidad, eventosParaMapa, filtrarEventosManejo, juntarDeVarios, mostrarInicial, periodoIncompleto, textoEvento,
   tipoEvento, unidadEvento, velocidadesEvento, verMas,
 } from '../datos/eventosManejo'
 import * as f from '../datos/formato'
@@ -62,6 +62,45 @@ function pedirEventos({ userId, propio, dias = DIAS_PEDIDO, fresco = false }) {
 async function pedirDeVarios({ userIds, propio, dias }) {
   if (propio) return pedirEventos({ propio, dias })
   return juntarDeVarios(userIds.map((userId) => pedirEventos({ userId, dias })))
+}
+
+export function useConductoresDeUnidad(vehiculoId, contexto, dias = DIAS_PEDIDO) {
+  const llave = vehiculoId ? `${contexto}:${vehiculoId}:${dias}` : null
+  const carga = useDatos(async () => {
+    if (!llave) return null
+    const [asignados, jornadas] = await Promise.allSettled([
+      repo.vehiculos.usuariosAsignados(vehiculoId), repo.jornadas.listar({ vehiculoId }),
+    ])
+    if (asignados.status === 'rejected' && jornadas.status === 'rejected') throw asignados.reason
+    const corte = Date.now() - dias * 86400000
+    const historicos = (jornadas.value ?? []).filter(j => j.vehiculoId === vehiculoId && (!j.fin || Date.parse(j.fin) >= corte))
+    const ids = [...new Set([...(asignados.value ?? []).map(u => u.id), ...historicos.map(j => j.usuarioId)].filter(Boolean))]
+    const pagina = jornadas.value?.pagina
+    const recortadas = pagina?.total > jornadas.value?.length && historicos.length === jornadas.value?.length
+    return { llave, ids, parcial: asignados.status === 'rejected' || jornadas.status === 'rejected' || recortadas }
+  }, [llave])
+  const actual = carga.datos?.llave === llave ? carga.datos : null
+  return {
+    ids: actual?.ids ?? null,
+    cargando: Boolean(llave && !actual && carga.estado !== 'error'),
+    parcial: Boolean(actual?.parcial || carga.errorRefresco || carga.estado === 'error'),
+    recargar: carga.recargar,
+  }
+}
+
+export function useEventosDeUnidad(vehiculoId, contexto, principalId, dias) {
+  const conductores = useConductoresDeUnidad(vehiculoId, contexto, dias)
+  const ids = vehiculoId ? [...new Set([principalId, ...(conductores.ids ?? [])].filter(Boolean))] : []
+  const llave = vehiculoId ? `${contexto}:${vehiculoId}:${ids.join(',')}:${dias}` : null
+  const carga = useDatos(async () => llave && ids.length ? { llave, lista: await pedirDeVarios({ userIds: ids, dias }) } : null, [llave], 60_000)
+  const crudos = carga.datos?.llave === llave ? carga.datos?.lista : null
+  const pendientes = conductores.cargando || (ids.length > 0 && !crudos && carga.estado !== 'error')
+  const eventos = useMemo(() => eventosDeUnidad(crudos, vehiculoId, dias), [crudos, vehiculoId, dias])
+  const parcial = Boolean(conductores.parcial || carga.errorRefresco || carga.estado === 'error' || crudos?.tope || crudos?.descartados || crudos?.fallidos)
+  const nota = pendientes ? 'Consultando eventos…'
+    : parcial ? 'Historial parcial. Algunas consultas no devolvieron todos los eventos.'
+      : !ids.length ? 'No hay conductores identificados para consultar este período.' : null
+  return { eventos, nota: vehiculoId ? nota : null }
 }
 
 // --- Lo elegido se recuerda mientras dure la sesión -------------------------
