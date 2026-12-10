@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import test from 'node:test'
+import { build } from 'vite'
+
+test('los sensores del montaje vigente conservan puerta cerrada, contacto, unidades y vigencia', async () => {
+  const [bundle] = await build({
+    configFile: false,
+    envFile: false,
+    logLevel: 'silent',
+    build: { write: false, lib: {
+      entry: fileURLToPath(new URL('../src/panel/datos/funcionesInstalacion.js', import.meta.url)),
+      formats: ['es'],
+      fileName: 'funciones-gps',
+    } },
+  })
+  const { filasFuncionesGps } = await import(`data:text/javascript;base64,${Buffer.from(bundle.output[0].code).toString('base64')}`)
+  const instante = '2026-12-10T15:00:00Z'
+  const item = (functionId, semanticKey, lastObservation, datos = {}) => ({
+    functionId, semanticKey, instance: 1, selected: true, direction: 'observation', installationVersion: 3,
+    freshnessBasis: 'received_at', lastObservation: { quality: 'valid', receivedAt: instante, ...lastObservation }, ...datos,
+  })
+  const actual = { assignmentId: 'equipo-actual', isCurrent: true, installationVersion: 3, items: [
+    item('11-1', 'door.open', { valueKind: 'boolean', booleanValue: false }),
+    item('11-2', 'door.open', { valueKind: 'boolean', booleanValue: true }, { instance: 2, freshness: 'stale' }),
+    item('12-1', 'ignition.acc', { valueKind: 'boolean', booleanValue: true }),
+    item('13-1', 'battery.level', { valueKind: 'numeric', numericValue: 72 }, { unit: 'percent' }),
+    item('14-1', 'fuel.level', { valueKind: 'numeric', numericValue: 80, historicalOnly: true }),
+    item('15-1', 'door.open', { valueKind: 'boolean', booleanValue: true }, { installationVersion: 2 }),
+  ] }
+  const filas = filasFuncionesGps(actual.assignmentId, actual)
+  assert.deepEqual(filas.map(({ etiqueta, valor }) => [etiqueta, valor]), [
+    ['Puerta 1', 'Cerrada'], ['Puerta 2', 'Abierta'], ['Contacto (ACC)', 'Contacto activo'], ['Batería', '72%'], ['Combustible', 'Sin lectura'],
+  ])
+  assert.equal(filas[1].vigencia, 'Lectura anterior')
+  assert.equal(filas[1].instante, instante)
+  assert.equal(filas[4].instante, null)
+  assert.deepEqual(filasFuncionesGps('otra-unidad', actual), [])
+  assert.deepEqual(filasFuncionesGps(actual.assignmentId, { ...actual, isCurrent: false }), [])
+})
+
+test('el centro de control carga las funciones de su selección y ambas fichas las muestran', () => {
+  const centro = readFileSync(new URL('../src/panel/modulos/CentroControl.jsx', import.meta.url), 'utf8')
+  const ficha = readFileSync(new URL('../src/panel/comp/FichaUnidad.jsx', import.meta.url), 'utf8')
+  assert.match(centro, /instalacionGpsId=\{unidadDetalle\?\.instalacionGpsId\}/u)
+  assert.match(centro, /detalle\.datos\?\.contexto === contextoGps/u)
+  assert.match(ficha, /CONECTADO && puedeEditar && empresa && instalacionGpsId/u)
+  assert.match(ficha, /\{avisos\}\{sensores\}\{children\}/u)
+  assert.match(ficha, /<FotoUnidad [^\n]+\/>\s*\{sensores\}/u)
+})

@@ -124,27 +124,34 @@ const firmaAnalisis = (a) => `${firmaPuntos(a.puntos)}|${a.viajes.length}|${a.pa
 // una unidad tras otra no pida la lista entera cada vez. Si dos fichas lo piden a la vez, comparten
 // la misma petición.
 const VIGENCIA_INVENTARIO_MS = 5 * 60_000
-let inventarioGps = null // { en, equipos } | { promesa }
+let inventarioGps = null // { contexto, en, equipos } | { contexto, promesa }
 /**
  * Los equipos GPS, o `null` si esta cuenta no tiene permiso para verlos (403): eso no es un error,
  * la ficha sale sin la sección del GPS. Cualquier otro fallo SÍ llega a la pantalla (con «Reintentar»).
  */
-function equiposGps() {
-  if (inventarioGps?.en && Date.now() - inventarioGps.en < VIGENCIA_INVENTARIO_MS) return Promise.resolve(inventarioGps.equipos)
-  if (inventarioGps?.promesa) return inventarioGps.promesa
+function equiposGps(contexto) {
+  if (inventarioGps?.contexto === contexto) {
+    if (inventarioGps.promesa) return inventarioGps.promesa
+    if (Date.now() - inventarioGps.en < VIGENCIA_INVENTARIO_MS) return Promise.resolve(inventarioGps.equipos)
+  }
   const promesa = repo.admin.gps.listar()
-    .then((equipos) => { inventarioGps = { en: Date.now(), equipos }; return equipos })
+    .then((equipos) => {
+      if (inventarioGps?.promesa === promesa) inventarioGps = { contexto, en: Date.now(), equipos }
+      return equipos
+    })
     .catch((e) => {
-      inventarioGps = null
+      if (inventarioGps?.promesa === promesa) inventarioGps = null
       if (e?.estado === 403) { inventarioGps = { en: Date.now(), equipos: null }; return null }
       throw e
     })
-  inventarioGps = { promesa }
+  inventarioGps = { contexto, promesa }
   return promesa
 }
 
 export default function CentroControl({ flotaCompartida: flota }) {
   const perfil = useSesion()?.perfil
+  const empresaDetalle = perfil?.empresaGestion?.id ?? perfil?.empresaId
+  const contextoGps = `${perfil?.id ?? ''}:${empresaDetalle ?? ''}`
   const [selectorAbierto, setSelectorAbierto] = useState(false)
   // El ☰ va dentro de la barra flotante (abre el menú de Consola).
   const movil = useMovil()
@@ -186,16 +193,17 @@ export default function CentroControl({ flotaCompartida: flota }) {
   // flota, y el trazo reciente con `cola`.
   const detalle = useDatos(
     () => (seleccionado
-      ? equiposGps().then(async (equipos) => {
+      ? equiposGps(contextoGps).then(async (equipos) => {
           // Una sola instalación inequívoca: con dos equipos para la misma unidad no se elige uno a ciegas.
-          const candidatos = (equipos ?? []).filter((g) => g.vehiculoId === seleccionado)
+          const candidatos = (equipos ?? []).filter((g) => g.vehiculoId === seleccionado && (!g.empresaId || g.empresaId === empresaDetalle))
           const e = candidatos.length === 1 ? candidatos[0] : null
           const ubicacionGps = e?.protocolo === 'meitrack-t399'
             ? await repo.admin.gps.telemetria(e.id, { limite: 1 }).then(r => r.ubicacion).catch(() => ({ state: 'unavailable' })) : null
-          return { id: seleccionado, ubicacionGps, gps: e ? { modelo: e.modelo ?? 'Equipo GPS', imei: e.imei, linea: e.linea, verificado: e.verificado, conectado: e.conectado } : null }
+          return { id: seleccionado, contexto: contextoGps, ubicacionGps, instalacionGpsId: e?.instalacionId ?? null,
+            gps: e ? { modelo: e.modelo ?? 'Equipo GPS', imei: e.imei, linea: e.linea, verificado: e.verificado, conectado: e.conectado } : null }
         })
       : Promise.resolve(null)),
-    [seleccionado], 30000
+    [seleccionado, contextoGps], 30000
   )
 
   // Sin pedir el recorrido: los últimos minutos de camino de la unidad elegida, para saber de
@@ -306,7 +314,7 @@ export default function CentroControl({ flotaCompartida: flota }) {
 
   // Si el filtro ya no la incluye pero la ficha sigue abierta, los datos vivos salen de la flota entera.
   const unidadLista = lista.find(v => v.id === seleccionado) ?? alDia.find(v => v.id === seleccionado)
-  const unidadDetalle = detalle.datos?.id === seleccionado ? detalle.datos : null
+  const unidadDetalle = detalle.datos?.id === seleccionado && detalle.datos?.contexto === contextoGps ? detalle.datos : null
   // La lista va encima: sus datos son de hace menos de 15 s; los del expediente, de cuando se eligió.
   const unidad = unidadLista ? { ...unidadDetalle, ...unidadLista, ubicacionGps: unidadDetalle?.ubicacionGps ?? unidadLista.ubicacionGps } : null
   const sinPunto = lista.filter(v => !Number.isFinite(v.lat) || !Number.isFinite(v.lng)).length
@@ -448,7 +456,7 @@ export default function CentroControl({ flotaCompartida: flota }) {
         <ListaFlotaMapa vehiculos={lista} seleccionado={seleccionado} alSeleccionar={elegirUnidad} />
       </aside>}
       {seleccionado && <aside className={`control-panel control-unit${enModo ? ' con-ruta' : ''}`} aria-label="Detalle de la unidad">
-        <FichaUnidad variante="panel cc-ficha" unidad={unidad} kmHoy={kmHoy} alCerrar={() => setSeleccionado(null)} alVerRecorrido={alternarRecorrido} viendoRecorrido={viendoRecorrido}
+        <FichaUnidad variante="panel cc-ficha" unidad={unidad} kmHoy={kmHoy} instalacionGpsId={unidadDetalle?.instalacionGpsId} alCerrar={() => setSeleccionado(null)} alVerRecorrido={alternarRecorrido} viendoRecorrido={viendoRecorrido}
           alVerManejo={alternarManejo} viendoManejo={viendoManejo} />
         {viendoManejo && <BloqueManejoBrusco m={manejo} />}
         {!enModo && colaPuntos.length > 1 && <p className="control-detail-note ruta-cola-nota" role="status">{colaInfo?.ampliada ? 'Último trayecto antes de detenerse.' : `Últimos ${COLA_MIN} min de recorrido.`}</p>}

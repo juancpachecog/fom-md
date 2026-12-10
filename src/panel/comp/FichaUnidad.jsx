@@ -6,9 +6,11 @@ import { Icono } from '../Iconos'
 import { estadoUnidad } from '../datos/estadoUnidad'
 import { soloRecepcion, textoMotor, textoUltimoReporte, useMinuto } from '../datos/sinSenal'
 import FotoUnidad from './FotoUnidad'
+import FuncionesGpsUnidad from './FuncionesGpsUnidad'
 import { PastillaConductor } from './ManejoConductor'
 import { useSesion } from '../useSesion'
 import { esGestor } from '../roles'
+import { CONECTADO } from '../datos/repo'
 import { locationStatus } from '../meitrack/location-status.js'
 import '../../styles/fleet-map.css'
 import './ficha-control.css'
@@ -102,10 +104,12 @@ function datosDe(v, s) {
   return filas.filter(([, valor]) => valor != null && valor !== '')
 }
 
-export default function FichaUnidad({ unidad, variante = 'panel', conCabecera = true, alCerrar, conEnlace = true, alVerRecorrido, viendoRecorrido = false, alVerManejo, viendoManejo = false, kmHoy, children }) {
+export default function FichaUnidad({ unidad, variante = 'panel', conCabecera = true, alCerrar, conEnlace = true, alVerRecorrido, viendoRecorrido = false, alVerManejo, viendoManejo = false, kmHoy, instalacionGpsId, children }) {
   const enControl = variante.split(' ').includes('cc-ficha')
   const esEscritorio = useSyncExternalStore(enControl ? observarAncho : sinEscritorioSuscribir, anchoActual, sinEscritorio)
-  const puedeEditar = esGestor(useSesion()?.perfil)
+  const perfil = useSesion()?.perfil
+  const puedeEditar = esGestor(perfil)
+  const empresa = perfil?.empresaGestion?.id ?? perfil?.empresaId
   // Con la ficha abierta, «hace 12 min» avanza solo cada minuto y la unidad pasa sola a
   // «Sin señal» a los 5 min sin reportar, sin esperar otra lectura del servidor.
   const ahora = useMinuto()
@@ -138,10 +142,13 @@ export default function FichaUnidad({ unidad, variante = 'panel', conCabecera = 
     {s.clave === 'sin_ubicacion' && soloRecepcion(v, ahora) && s.posicionEn && Number.isFinite(v.lat) && Number.isFinite(v.lng) && <p role="status" className="fleet-status-nota">El GPS está reportando. La posición del mapa es histórica: recibida el {f.fechaHora(s.posicionEn)}. No hay una posición reciente para confirmar el movimiento.</p>}
     {ubicacionGps && !ubicacionGps.available && <div role="status" className="fleet-status-nota"><strong>{ubicacionGps.title}</strong><p>{ubicacionGps.detail}</p></div>}
   </>
+  const sensores = CONECTADO && puedeEditar && empresa && instalacionGpsId
+    ? <FuncionesGpsUnidad key={`${perfil.id}:${empresa}:${v.id}:${instalacionGpsId}`} instalacionId={instalacionGpsId} />
+    : null
   if (enControl && esEscritorio && !viendoRecorrido && !viendoManejo) {
     return <FichaControl key={v.id} v={v} estado={estado} descripcion={descripcion} ubicacion={ubicacion} conductor={conductor} extras={extras}
       puedeEditar={puedeEditar} alCerrar={alCerrar} conEnlace={conEnlace} alVerRecorrido={alVerRecorrido} alVerManejo={alVerManejo} kmHoy={kmHoy}>
-      {avisos}{children}
+      {avisos}{sensores}{children}
     </FichaControl>
   }
   return <article className={`fleet-card ${variante}`} aria-label={`Vehículo ${nombreUnidad(v)}`}>
@@ -157,6 +164,7 @@ export default function FichaUnidad({ unidad, variante = 'panel', conCabecera = 
     </div>
     {descripcion && <p className="fleet-description">{descripcion}</p>}
     <FotoUnidad key={v.id} unidad={v} puedeEditar={puedeEditar} />
+    {sensores}
     {estado.clave !== 'reportando' && <div className="fleet-speed"><Icono nombre="velocidad" tam={25} /><strong>{s.velocidadKmh == null ? 'Sin velocidad GPS' : f.numero(s.velocidadKmh)}{s.velocidadKmh != null && <small> km/h</small>}</strong></div>}
     <dl className="fleet-facts">{filas.map(([icono, etiqueta, valor]) => <div key={etiqueta}><Icono nombre={icono} tam={19} /><div><dt>{etiqueta}</dt><dd>{valor}</dd></div></div>)}</dl>
     <dl className="fleet-metrics"><div><Icono nombre="mapa" tam={22} /><div><dt>Odómetro</dt><dd>{v.km == null ? 'Sin dato' : f.km(v.km)}</dd></div></div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 8a15 15 0 0 1 18 0M6 12a10 10 0 0 1 12 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg><div><dt>GPS</dt><dd>{s.clave === 'reportando' ? 'Con señal' : s.texto}</dd></div></div></dl>
