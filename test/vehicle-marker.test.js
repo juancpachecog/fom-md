@@ -31,6 +31,16 @@ test('marcadores no ejecutan placas como HTML y no inventan rumbo', () => {
   assert.ok(vehicleMarkerSvg({ rumbo: -90 }).includes('rotate(270 26 40)'))
 })
 
+test('el marcador explica el encendido aunque falte la velocidad, sin usar lecturas antiguas', () => {
+  const ahora = Date.now()
+  const fecha = new Date(ahora).toISOString()
+  const reciente = { placa: 'AB538RM', ultimoReporte: fecha, posicionEn: fecha }
+  assert.match(vehicleMarkerSvg({ ...reciente, ignition: true }, true, ahora), />Encendido<\/text>/u)
+  assert.match(vehicleMarkerSvg({ ...reciente, ignition: false }, true, ahora), />Apagado<\/text>/u)
+  assert.match(vehicleMarkerSvg(reciente, true, ahora), />Motor sin dato<\/text>/u)
+  assert.doesNotMatch(vehicleMarkerSvg({ ...reciente, ignition: false }, true, ahora + 360_000), />Apagado<\/text>/u)
+})
+
 test('mapas aceptan coordenadas cero y rechazan coordenadas inválidas', () => {
   assert.equal(validPosition({ lat: 0, lng: 0 }), true)
   for (const v of [{ lat: null, lng: 0 }, { lat: NaN, lng: 0 }, { lat: 91, lng: 0 }, { lat: 0, lng: 181 }]) assert.equal(validPosition(v), false)

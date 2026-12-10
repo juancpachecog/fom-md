@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { etiquetaUnidad, nombreUnidad } from '../datos/nombreUnidad'
+import { textoMotor } from '../datos/sinSenal'
 import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { vehicleMarkerSvg, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
 import useGruposVehiculos from './useGruposVehiculos'
@@ -203,7 +204,8 @@ function pintarUnidad(el, v, sel) {
   const estado = estadoUnidad(v)
   // Sin señal o sin ubicación, el texto accesible y el globo del cursor dicen cuánto lleva así.
   const sinSenal = estado.clave === 'sin_senal' || estado.clave === 'sin_ubicacion'
-  const texto = sinSenal ? estado.senal.texto : estado.texto
+  const motor = textoMotor(v.ignition, estado.senal)
+  const texto = sinSenal ? estado.senal.texto : [estado.texto, motor].filter(Boolean).join(' · ')
   const firma = [sel ? 1 : 0, v.placa ?? '', nombreUnidad(v), v.rumbo ?? '', v.marca, v.modelo, v.tipo, v.color, estado.clave, texto].join('|')
   if (el.dataset.firma === firma) return
   el.dataset.firma = firma

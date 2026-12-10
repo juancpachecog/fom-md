@@ -116,7 +116,7 @@ function useEstable(valor, firma) {
   return guardado.current.v
 }
 // El conductor entra en la firma: el buscador también filtra por su nombre.
-const firmaFlota = (lista) => lista.map((v) => `${v.id}:${v.placa}:${v.alias}:${v.numero}:${v.areaId}:${v.marca}:${v.modelo}:${v.tipo}:${v.color}:${v.rumbo}:${v.lat}:${v.lng}:${v.ubicacionTexto}:${v.estadoMarcha}:${v.velocidadKmh}:${v.ultimoReporte}:${v.posicionEn}:${v.recepcionGpsAt}:${v.conductorNombre}`).join('|') + (lista.incompleta ? '|incompleta' : '') + (lista.conductoresFallo ? '|sinconductores' : '')
+const firmaFlota = (lista) => lista.map((v) => `${v.id}:${v.placa}:${v.alias}:${v.numero}:${v.areaId}:${v.marca}:${v.modelo}:${v.tipo}:${v.color}:${v.rumbo}:${v.lat}:${v.lng}:${v.ubicacionTexto}:${v.estadoMarcha}:${v.velocidadKmh}:${v.ignition}:${v.ultimoReporte}:${v.posicionEn}:${v.recepcionGpsAt}:${v.conductorNombre}`).join('|') + (lista.incompleta ? '|incompleta' : '') + (lista.conductoresFallo ? '|sinconductores' : '')
 const firmaPuntos = (p) => `${p.length}|${p[0]?.hora}|${p.at(-1)?.hora}|${p.at(-1)?.lat}|${p.at(-1)?.lng}`
 const firmaAnalisis = (a) => `${firmaPuntos(a.puntos)}|${a.viajes.length}|${a.paradas.length}`
 

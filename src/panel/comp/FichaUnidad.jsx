@@ -4,7 +4,7 @@ import { nombreUnidad } from '../datos/nombreUnidad'
 import * as f from '../datos/formato'
 import { Icono } from '../Iconos'
 import { estadoUnidad } from '../datos/estadoUnidad'
-import { soloRecepcion, textoUltimoReporte, useMinuto } from '../datos/sinSenal'
+import { soloRecepcion, textoMotor, textoUltimoReporte, useMinuto } from '../datos/sinSenal'
 import FotoUnidad from './FotoUnidad'
 import { PastillaConductor } from './ManejoConductor'
 import { useSesion } from '../useSesion'
@@ -86,9 +86,6 @@ function datosDe(v, s) {
     ['Combustible', v.combustiblePct == null ? null : `${v.combustiblePct}%`],
     ['Aceite', v.aceitePct == null ? null : `${v.aceitePct}%`],
     ['Última señal', s.ultimoReporte ? s.hace : null],
-    // El encendido es un detalle, no un estado: solo con señal al día y con velocidad, donde
-    // las dos cosas juntas cuentan algo (un motor encendido a 0 km/h es ralentí).
-    ['Motor', v.ignition == null || s.velocidadKmh == null ? null : v.ignition ? 'Encendido' : 'Apagado'],
     ['Velocidad', s.velocidadKmh == null ? null : f.velocidad(s.velocidadKmh)],
     ['Odómetro', v.km == null ? null : f.km(v.km)],
     ['Conductor', v.conductorNombre && v.conductorNombre !== 'Sin asignar' ? v.conductorNombre : null],
@@ -123,7 +120,9 @@ export default function FichaUnidad({ unidad, variante = 'panel', conCabecera = 
   const descripcion = [v.alias, [v.marca, v.modelo, v.anio].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
   const conductor = v.conductorNombre && v.conductorNombre !== 'Sin asignar' ? v.conductorNombre : null
   const ubicacion = v.ubicacionTexto || (Number.isFinite(v.lat) && Number.isFinite(v.lng) ? `${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}` : 'Sin posición disponible')
+  const motor = textoMotor(v.ignition, s, ahora)
   const extras = datosDe(v, s).filter(([k]) => !['Velocidad', 'Última señal', 'Conductor', 'Ubicación', 'Odómetro'].includes(k))
+  extras.unshift(['Motor', motor || 'Sin dato'])
   const filas = [
     ['reloj', 'Última señal', s.hace],
     // El conductor actual con su pastilla de manejo (la del ranking guardado, sin una lectura por unidad).

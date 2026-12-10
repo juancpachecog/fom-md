@@ -121,6 +121,14 @@ export function estadoSenal(v, ahora = Date.now()) {
 /** ¿Se ve la unidad callada o sin equipo? (gris en mapa y listas). */
 export const esCallada = (s) => s?.clave === 'sin_senal' || s?.clave === 'sin_gps'
 
+/** El contacto del motor viene de la última posición válida, independientemente de su velocidad. */
+export function textoMotor(ignition, senal, ahora = Date.now()) {
+  if (senal?.clave !== 'reportando' || msSinReportar(senal.posicionEn, ahora) >= SIN_SENAL_MS) return null
+  if (ignition === true) return 'Encendido'
+  if (ignition === false) return 'Apagado'
+  return null
+}
+
 /**
  * La unidad con su señal al día (`senal`), recalculada a la hora de ahora para que pase sola a
  * «Sin señal» sin esperar otra lectura. Por compatibilidad deja también `conectado` (reportando o
