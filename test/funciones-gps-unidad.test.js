@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import test from 'node:test'
 import { build } from 'vite'
+import { senalesTramaDeUnidad } from '../src/panel/datos/gpsAutodeteccion.js'
 
 test('los sensores del montaje vigente conservan puerta cerrada, contacto, unidades y vigencia', async () => {
   const [bundle] = await build({
@@ -58,4 +59,25 @@ test('los sensores tienen un acceso en el centro de control y en el expediente w
   assert.match(portada, /<AccesoSensoresGps unidad=\{v\}/u)
   assert.match(pestanas, /<AccesoSensoresGps unidad=\{v\}/u)
   assert.match(expediente, /<FranjaFichaMovil[^\n]+\/>\s*<AccesoSensoresGps unidad=\{v\}/u)
+})
+
+test('la trama complementa los sensores configurados con lecturas válidas del montaje vigente', () => {
+  const recibido = '2026-12-10T17:40:46.336Z'
+  const ahora = Date.parse('2026-12-10T17:42:00Z')
+  const valido = { quality: 'valid', interpretation: 'implemented', receivedAt: recibido, freshness: 'fresh' }
+  const snapshot = { privatePosition: true, reviewVersion: 'gps.frame-review.v1', identityMatches: true, signals: [
+    { ...valido, key: 'door.open', value: false },
+    { ...valido, key: 'ignition.acc', value: true },
+    { ...valido, key: 'battery.level', value: 100, receivedAt: '2026-11-15T12:00:00Z' },
+    { ...valido, key: 'fuel.level', value: 45, quality: 'contradictory' },
+    { ...valido, key: 'navigation.speed', value: 0, unit: 'kph', freshness: 'stale' },
+  ] }
+  const tipos = new Set(['ignition.acc'])
+  const filas = senalesTramaDeUnidad(snapshot, '2026-11-27T22:15:30Z', tipos, ahora)
+  assert.deepEqual(filas.map(({ tipo, valor, vigencia }) => [tipo, valor, vigencia]), [
+    ['door.open', 'Cerrada', null], ['navigation.speed', '0 km/h', 'Lectura anterior'],
+  ])
+  assert.equal(filas[0].instante, recibido)
+  assert.deepEqual(senalesTramaDeUnidad({ ...snapshot, identityMatches: false }, recibido, tipos, ahora), [])
+  assert.deepEqual(senalesTramaDeUnidad(snapshot, null, tipos, ahora), [])
 })

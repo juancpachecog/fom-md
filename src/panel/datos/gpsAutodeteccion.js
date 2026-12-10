@@ -32,6 +32,21 @@ export function valorSenal(signal) {
   if (typeof signal.value === 'boolean') return signal.key === 'door.open' ? (signal.value ? 'Abierta' : 'Cerrada') : signal.value ? 'ON' : 'OFF'
   return `${signal.value}${({percent:' %',meter:' m',degree:'°',kph:' km/h',unknown:' · unidad pendiente'})[signal.unit] || ''}`
 }
+
+/** Señales de diagnóstico recibidas durante el montaje vigente que aún no tienen función asignada. */
+export function senalesTramaDeUnidad(snapshot, instaladoEn, tiposConfigurados, ahora = Date.now()) {
+  const desdeInstalacion = Date.parse(instaladoEn)
+  if (!Number.isFinite(desdeInstalacion) || snapshot?.privatePosition !== true
+    || snapshot.reviewVersion !== 'gps.frame-review.v1' || snapshot.identityMatches !== true
+    || !Array.isArray(snapshot.signals)) return []
+  return snapshot.signals.filter(s => s && !tiposConfigurados.has(s.key)
+    && s.quality === 'valid' && s.interpretation === 'implemented'
+    && (typeof s.value === 'boolean' || Number.isFinite(s.value))
+    && Date.parse(s.receivedAt) >= desdeInstalacion && Date.parse(s.receivedAt) <= ahora)
+    .map(s => ({ id: s.key, tipo: s.key, etiqueta: nombreSenal(s.key), valor: valorSenal(s), instante: s.receivedAt,
+      vigencia: s.freshness === 'fresh' ? null : 'Lectura anterior' }))
+}
+
 export const funcionElegible = (profile, fn) => fn.direction === 'observation' && fn.interpretationSupport === 'implemented' && profile.nativeChannels.some(c => c.semanticKey === fn.semanticKey && c.definitionVersion === fn.definitionVersion)
 export function propuestaDesdePerfil(profile, prior = null) {
   return { profileId: profile.profileId, profileVersion: profile.profileVersion, choices: profile.functions.filter(fn => funcionElegible(profile, fn)).map(fn => ({semanticKey:fn.semanticKey,definitionVersion:fn.definitionVersion,instance:1,

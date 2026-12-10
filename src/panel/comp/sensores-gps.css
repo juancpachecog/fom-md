@@ -72,3 +72,10 @@
 .sensores-gps-estado p { margin: 5px 0 0; }
 .sensores-gps-estado button { grid-column: 2; justify-self: start; }
 .sensores-gps-nota { margin: 0 0 12px; }
+
+.sensores-gps-trama h3 { margin: 0 0 5px; font-size: 15px; }
+.sensores-gps-lecturas + .sensores-gps-trama {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--e-borde);
+}

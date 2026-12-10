@@ -865,6 +865,9 @@ export const repoApi = {
         asignacionesError,
         gps: equipo
           ? {
+              id: equipo.id,
+              protocolo: equipo.protocolFamily,
+              instaladoEn: equipo.installedAt ?? null,
               modelo: equipo.model ?? 'Equipo GPS',
               imei: equipo.imei,
               linea: equipo.simPhone ?? null,

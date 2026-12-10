@@ -205,7 +205,8 @@ export default function CentroControl({ flotaCompartida: flota }) {
           const avisoInstalacionGps = equipos === null ? 'Tu cuenta no tiene acceso al inventario GPS de esta empresa.'
             : candidatos.length > 1 ? 'Hay varios equipos asociados a esta unidad. No se pudo identificar una sola instalación.' : null
           return { id: seleccionado, contexto: contextoGps, ubicacionGps, instalacionGpsId: e?.instalacionId ?? null, avisoInstalacionGps,
-            gps: e ? { modelo: e.modelo ?? 'Equipo GPS', imei: e.imei, linea: e.linea, verificado: e.verificado, conectado: e.conectado } : null }
+            gps: e ? { id: e.id, protocolo: e.protocolo, instaladoEn: e.instaladoEn,
+              modelo: e.modelo ?? 'Equipo GPS', imei: e.imei, linea: e.linea, verificado: e.verificado, conectado: e.conectado } : null }
         })
       : Promise.resolve(null)),
     [seleccionado, contextoGps], 30000
@@ -317,7 +318,8 @@ export default function CentroControl({ flotaCompartida: flota }) {
   const avisoInstalacionGps = unidadDetalle ? unidadDetalle.avisoInstalacionGps
     : detalle.estado === 'error' ? 'No se pudo consultar el inventario GPS.' : 'Buscando la instalación GPS…'
   // La lista va encima: sus datos son de hace menos de 15 s; los del expediente, de cuando se eligió.
-  const unidad = unidadLista ? { ...unidadDetalle, ...unidadLista, ubicacionGps: unidadDetalle?.ubicacionGps ?? unidadLista.ubicacionGps } : null
+  const unidad = unidadLista ? { ...unidadDetalle, ...unidadLista, gps: unidadDetalle?.gps ?? unidadLista.gps,
+    ubicacionGps: unidadDetalle?.ubicacionGps ?? unidadLista.ubicacionGps } : null
   const sinPunto = lista.filter(v => !Number.isFinite(v.lat) || !Number.isFinite(v.lng)).length
   const puntos = lista.filter(v => Number.isFinite(v.lat) && Number.isFinite(v.lng))
   const centrarFlota = () => {
