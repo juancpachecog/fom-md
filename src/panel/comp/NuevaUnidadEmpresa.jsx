@@ -1,5 +1,7 @@
+import SelectorAsignacion from './SelectorAsignacion'
 import { useEffect, useRef, useState } from 'react'
 import repo from '../datos/repo'
+import { VistaModelo } from './VistaModelo'
 import { Campo, Modal } from './ui'
 import { Icono } from '../Iconos'
 import { empresaDeInstalacion } from '../datos/instalarGps'
@@ -155,11 +157,8 @@ export default function NuevaUnidadEmpresa({
           </p>
         )}
 
-        <Campo etiqueta="Empresa" error={errores.empresa}>
-          <select className="pnl-input" value={empresaId} onChange={(e) => setEmpresaId(e.target.value)} disabled={empresaFija || Boolean(creada) || guardando}>
-            {!empresaId && <option value="">Elige la empresa…</option>}
-            {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-          </select>
+        <Campo grupo etiqueta="Empresa" error={errores.empresa}>
+          <SelectorAsignacion tipo="empresa" nombre="Empresa" vacio="Elegir empresa" opciones={empresas} valor={empresaId} elegir={setEmpresaId} disabled={empresaFija || Boolean(creada) || guardando}/>
         </Campo>
         <p className="nue-nota">La unidad se crea en esa empresa sin entrar a ella.</p>
 
@@ -178,6 +177,7 @@ export default function NuevaUnidadEmpresa({
           </Campo>
         </div>
 
+        <VistaModelo {...datos} />
         <details className="nue-mas">
           <summary>Más datos (opcional)</summary>
           <div className="nue-par">
@@ -198,13 +198,11 @@ export default function NuevaUnidadEmpresa({
             <span>Se instalará el GPS {equipoFijo.modelo ? `${equipoFijo.modelo} · ` : ''}<b>{equipoFijo.imei}</b>.</span>
           </p>
         ) : ofrecerGps && (
-          <Campo
+          <Campo grupo
             etiqueta="GPS libre (opcional)"
             ayuda={libres && libres.length === 0 ? 'No hay equipos libres en el inventario: puedes crear la unidad y instalarlo después.' : 'Si eliges uno, queda instalado al crear la unidad.'}>
-            <select className="pnl-input" value={gpsId} onChange={(e) => setGpsId(e.target.value)} disabled={libres === null || guardando}>
-              <option value="">{errorGps ? 'Inventario no disponible' : libres === null ? 'Buscando equipos libres…' : 'Sin GPS por ahora'}</option>
-              {(libres ?? []).map((g) => <option key={g.id} value={g.id}>{g.modelo} · {g.imei}</option>)}
-            </select>
+            <SelectorAsignacion tipo="gps" nombre="GPS libre" vacio={errorGps ? 'Inventario no disponible' : libres === null ? 'Buscando equipos libres…' : 'Sin GPS por ahora'} opciones={libres}
+              valor={gpsId} elegir={setGpsId} disabled={libres === null || guardando} permiteQuitar/>
           </Campo>
         )}
 

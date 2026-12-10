@@ -1,10 +1,15 @@
+import UnidadDirectorio from '../comp/UnidadDirectorio'
+import { etiquetaUnidad } from '../datos/nombreUnidad'
+import { VistaDirectorio, useVistaDirectorio } from '../comp/VistaDirectorio'
+import LogoEmpresa from '../comp/LogoEmpresa'
+import CatalogoUnidades from '../comp/CatalogoUnidades'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
 import { entrarEmpresa } from '../auth'
 import { vehiculosDeLaPlataforma } from '../datos/vehiculosPlataforma'
-import { Buscador, Cargando, Chips, Datos, ErrorCarga, Kpi, Modal, Tag, Vacio } from '../comp/ui'
+import { Buscador, Cargando, Datos, ErrorCarga, Modal, Tag, Vacio } from '../comp/ui'
 import MiniFoto from '../comp/MiniFoto'
 import NuevaUnidadEmpresa from '../comp/NuevaUnidadEmpresa'
 import { empresaPropia } from '../datos/instalarGps'
@@ -12,7 +17,6 @@ import { Icono } from '../Iconos'
 import * as f from '../datos/formato'
 import { etiqueta } from '../datos/catalogos'
 import { esCallada, estadoSenal, ordenarSinSenal, textoUltimoReporte, useMinuto } from '../datos/sinSenal'
-import './mantenimiento.css'
 import './admin-vehiculos.css'
 
 // ============================================================
@@ -35,6 +39,8 @@ const POR_PAGINA = 60
 const reportando = (v, ahora) => !esCallada(estadoSenal(v, ahora))
 
 export default function AdminVehiculos() {
+  const vista = useVistaDirectorio('vehiculos')
+  const [filtros, abrirFiltros] = useState(false)
   const navegar = useNavigate()
   const sesion = useSesion()
   const datos = useDatos(() => vehiculosDeLaPlataforma(), [], 30_000)
@@ -83,38 +89,50 @@ export default function AdminVehiculos() {
     }
   }
 
+  const nFiltros = [empresaId, tipo, senal !== 'todas'].filter(Boolean).length
+  function limpiar() {
+    setQ('')
+    setEmpresaId('')
+    setTipo('')
+    setSenal('todas')
+    setMostrar(POR_PAGINA)
+  }
+
   return (
-    <div className="mnt-root av-root">
-      <div className="mnt-heading av-cabecera">
-        <div>
-          <span className="mnt-breadcrumb">Inicio › Administración › Vehículos generales</span>
-          <h1>Vehículos generales</h1>
-          <p>Todas las unidades de todas las empresas. Busca, filtra y abre la ficha completa de cada una.</p>
+    <div className="dg-root">
+      <section className="dg-directorio" aria-label="Directorio de vehículos">
+        <div className="dg-controles">
+          <div className="dg-barra dg-barra-flota">
+            <Buscador valor={q} alCambiar={v => { setQ(v); setMostrar(POR_PAGINA) }} placeholder="Placa, alias, marca, conductor o empresa"/>
+            <button type="button" className="dg-filtro" aria-expanded={filtros} aria-controls="dg-opciones" onClick={() => abrirFiltros(!filtros)}>
+              <Icono nombre="filtro" tam={17}/>Filtros{nFiltros > 0 && <b>{nFiltros}</b>}
+            </button>
+            <CatalogoUnidades/>
+            <button type="button" className="pnl-btn primario" aria-label="Nueva unidad" onClick={() => setCreando(true)} disabled={!empresas.length}>
+              <Icono nombre="mas" tam={16}/><span>Nueva<span className="av-sufijo"> unidad</span></span>
+            </button>
+          </div>
+          <div id="dg-opciones" hidden={!filtros}>
+            <label>Empresa<select value={empresaId} onChange={e => { setEmpresaId(e.target.value); setMostrar(POR_PAGINA) }}>
+              <option value="">Todas las empresas</option>
+              {empresas.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+            </select></label>
+            <label>Tipo de unidad<select value={tipo} onChange={e => { setTipo(e.target.value); setMostrar(POR_PAGINA) }}>
+              <option value="">Todos los tipos</option>
+              {tipos.map(t => <option key={t} value={t}>{etiqueta('vehiculo_tipo', t)}</option>)}
+            </select></label>
+            <label>Señal<select value={senal} onChange={e => { setSenal(e.target.value); setMostrar(POR_PAGINA) }}>
+              {SENALES.map(s => <option key={s.v} value={s.v}>{s.t} ({s.v === 'todas' ? todos.length : s.v === 'reportando' ? vivas : todos.length - vivas})</option>)}
+            </select></label>
+          </div>
         </div>
-        <button type="button" className="pnl-btn primario" onClick={() => setCreando(true)} disabled={!empresas.length}>
-          <Icono nombre="mas" tam={16} />Nueva unidad
-        </button>
-      </div>
-
-      <div className="pnl-grid k4 av-kpis">
-        <Kpi titulo="Unidades" valor={f.numero(todos.length)} icono="camion" nota="En toda la plataforma" />
-        <Kpi titulo="Empresas con unidades" valor={`${conEmpresas} de ${empresas.length}`} icono="empresa" />
-        <Kpi titulo="Reportando" valor={f.numero(vivas)} icono="pin" tono="ok" nota="Señal en los últimos 5 min" />
-        <Kpi titulo="Sin señal" valor={f.numero(todos.length - vivas)} icono="alerta" tono="aviso" nota="Más de 5 min o nunca" />
-      </div>
-
-      <div className="av-filtros">
-        <Buscador valor={q} alCambiar={(v) => { setQ(v); setMostrar(POR_PAGINA) }} placeholder="Placa, alias, marca, conductor o empresa…" />
-        <select className="pnl-input" aria-label="Empresa" value={empresaId} onChange={(e) => { setEmpresaId(e.target.value); setMostrar(POR_PAGINA) }}>
-          <option value="">Todas las empresas</option>
-          {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-        </select>
-        <select className="pnl-input" aria-label="Tipo de unidad" value={tipo} onChange={(e) => { setTipo(e.target.value); setMostrar(POR_PAGINA) }}>
-          <option value="">Todos los tipos</option>
-          {tipos.map((t) => <option key={t} value={t}>{etiqueta('vehiculo_tipo', t)}</option>)}
-        </select>
-        <Chips opciones={SENALES} valor={senal} alCambiar={(v) => { setSenal(v); setMostrar(POR_PAGINA) }} />
-      </div>
+        <div className="dg-total">
+          <h2 aria-live="polite">{datos.estado === 'ok' ? f.cantidad(lista.length, 'unidad', 'unidades') : 'Flota'}
+            {!q && !nFiltros && datos.estado === 'ok' && <small>{conEmpresas} de {f.cantidad(empresas.length,'empresa','empresas')}</small>}
+          </h2>
+          <VistaDirectorio {...vista}/>
+          {!!(q || nFiltros) && <button type="button" onClick={limpiar}>Limpiar filtros</button>}
+        </div>
 
       {datos.datos?.fallidas?.length > 0 && (
         <p className="av-aviso" role="status">
@@ -130,53 +148,38 @@ export default function AdminVehiculos() {
         </p>
       )}
       {creada && <p className="av-aviso" role="status"><Icono nombre="check" tam={16} />{creada}</p>}
-      {error && <p className="pnl-campo-error" role="alert">{error}</p>}
-
       {datos.estado === 'cargando' ? <Cargando filas={6} /> : datos.estado === 'error' ? (
         <ErrorCarga error={datos.error} onReintentar={datos.recargar} />
       ) : lista.length === 0 ? (
         <Vacio icono="camion" titulo="Ninguna unidad coincide" texto="Cambia la búsqueda o quita algún filtro." />
       ) : (
-        <div className="pnl-card av-tabla">
-          <div className="pnl-tabla-wrap">
-            <table className="pnl-tabla">
-              <thead>
-                <tr><th>Unidad</th><th>Empresa</th><th>Marca y modelo</th><th>Conductor</th><th>Señal</th><th>Kilometraje</th><th aria-label="Acciones" /></tr>
-              </thead>
-              <tbody>
-                {lista.slice(0, mostrar).map((v) => (
-                  <tr key={`${v.empresaId}:${v.id}`} className="av-fila" onClick={() => setSeleccion(v)}>
-                    <td>
-                      <div className="av-unidad">
-                        <MiniFoto vehiculoId={v.id} alto={44} ancho={56} />
-                        <div><b>{v.alias}</b><span>{[v.placa, v.numero && v.numero !== v.alias ? `N.º ${v.numero}` : ''].filter(Boolean).join(' · ') || 'Sin placa'}</span></div>
-                      </div>
-                    </td>
-                    <td>{v.empresaNombre}</td>
-                    <td>{[v.marca, v.modelo, v.anio].filter(Boolean).join(' ') || '—'}<small className="av-sub">{etiqueta('vehiculo_tipo', v.tipo)}</small></td>
-                    <td>{v.conductorNombre || <span className="av-tenue">{v.conductorFallo ? 'No se pudo leer' : 'Sin conductor'}</span>}</td>
-                    <td><Tag color={estadoSenal(v, ahora).color}>{estadoSenal(v, ahora).texto}</Tag></td>
-                    <td className="num">{v.km != null ? `${f.numero(Math.round(v.km))} km` : '—'}</td>
-                    <td className="num">
-                      <button type="button" className="pnl-btn sutil" onClick={(e) => { e.stopPropagation(); setSeleccion(v) }}>Ver ficha</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="av-pie">
-            <span>{f.numero(Math.min(mostrar, lista.length))} de {f.cantidad(lista.length, 'unidad', 'unidades')}</span>
-            {mostrar < lista.length && <button type="button" className="pnl-btn sutil" onClick={() => setMostrar((n) => n + POR_PAGINA)}>Mostrar más</button>}
-          </div>
-        </div>
+        <>
+          <ul className={vista.lista ? 'dg-listado' : 'dg-galeria'} aria-label="Unidades">
+            {lista.slice(0, mostrar).map(v => {
+              return <li key={v.empresaId + ':' + v.id}>
+                <UnidadDirectorio unidad={v} ahora={ahora} lista={vista.lista} dialogo alAbrir={() => { setError(''); setSeleccion(v) }}>
+                  <span className="dg-empresa">
+                    <span className="dg-logo" aria-hidden="true"><LogoEmpresa empresaId={v.empresaId} codigo={v.empresa?.codigo} logoObjectId={v.empresa?.logoObjectId} respaldo={<Icono nombre="empresa" tam={18}/>}/></span>
+                    <span><b>{v.empresaNombre}</b><small>{v.conductorNombre || (v.conductorFallo ? 'Conductor no disponible' : 'Sin conductor')}</small></span>
+                    <Icono nombre="volver" tam={16}/>
+                  </span>
+                </UnidadDirectorio>
+              </li>
+            })}
+          </ul>
+          {mostrar < lista.length && <div className="dg-paginas">
+            <span>{f.numero(mostrar)} de {f.cantidad(lista.length, 'unidad', 'unidades')}</span>
+            <button type="button" className="pnl-btn" onClick={() => setMostrar(n => n + POR_PAGINA)}>Mostrar más</button>
+          </div>}
+        </>
       )}
-
-      <Modal titulo={seleccion ? `${seleccion.alias}${seleccion.placa ? ` · ${seleccion.placa}` : ''}` : 'Unidad'} abierto={Boolean(seleccion)} alCerrar={() => setSeleccion(null)} ancho={720}>
+      </section>
+      <Modal titulo={seleccion ? etiquetaUnidad(seleccion) : 'Unidad'} abierto={Boolean(seleccion)} alCerrar={() => setSeleccion(null)} ancho={720}>
         {seleccion && (
           <div className="av-ficha">
+            {error && <p className="pnl-campo-error" role="alert">{error}</p>}
             <div className="av-ficha-cab">
-              <MiniFoto vehiculoId={seleccion.id} alto={120} ancho={160} />
+              <MiniFoto unidad={seleccion} alto={120} ancho={160} />
               <div>
                 <b>{seleccion.alias}</b>
                 <span>{seleccion.empresaNombre}</span>

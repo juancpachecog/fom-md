@@ -1,0 +1,339 @@
+/* Panel web en teléfono. El marco común conserva los temas Azul y Glass. */
+.tel-rotulo { display: none }
+@media screen and (max-width: 767px) {
+  .pnl.panel-actual.fom-dark[data-movil] {
+    --app-fuente: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    --tel-sep: color-mix(in srgb,var(--e-texto) 13%,transparent);
+    --tel-tinta: color-mix(in srgb,var(--e-texto) 78%,var(--e-sup));
+    --tel-vidrio: color-mix(in srgb,var(--e-sup) 92%,transparent);
+    --tel-seleccion: color-mix(in srgb,var(--e-primario) 18%,var(--e-sup));
+    --tel-sombra: inset 0 1px 0 #ffffff10, 0 4px 14px #070b151a;
+    --tel-radio: 22px;
+    font-family: var(--app-fuente);
+    font-variant-numeric: tabular-nums;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  .panel-actual[data-movil] :is(button,input,select,textarea) {font-family:inherit}
+  .panel-actual[data-movil] :is(input,select,textarea):not([type=checkbox],[type=radio],[type=range],[type=color],[type=file]){
+    min-width:0;max-width:100%;font-size:16px;line-height:1.3;caret-color:var(--e-primario)
+  }
+  .panel-actual[data-movil] :is(input,textarea)::placeholder{color:var(--tel-tinta);opacity:1;font-size:14px}
+  .panel-actual[data-movil] :is(button,a,input,select,textarea):focus-visible{outline:2px solid var(--e-primario);outline-offset:2px}
+  .panel-actual[data-movil] .pnl-main {min-width:0}
+  /* El nombre de la pantalla y la empresa comparten la cabecera. */
+  .panel-actual[data-movil] .mv-barra .marca-empresa-nombre{font-size:12px;font-weight:600}
+  .panel-actual[data-movil] .mv-barra.mv-pila .mv-barra-caja{gap:5px}
+  .panel-actual[data-movil] .mv-barra.mv-pila .mv-barra-centro{padding-inline:8px}
+  .panel-actual[data-movil] .mv-barra.mv-pila .mv-barra-centro .mv-barra-titulo{font-size:15px}
+  .pnl.panel-actual[data-movil] .pnl-main .insp-heading{display:none}
+  .pnl.panel-actual[data-movil] .emp-root .ios-dir-alta,
+  .pnl.panel-actual[data-movil] .mnt-heading>div:first-child:has(>button){justify-content:flex-end}
+  .pnl.panel-actual[data-movil] .ic-movil .ic-enviar{bottom:env(safe-area-inset-bottom)}
+  .panel-actual[data-movil] .pnl-side .pnl-nav-item{border-radius:15px;min-height:46px;gap:13px;font-size:15px}
+  .panel-actual[data-movil] .pnl-side .pnl-nav-titulo{font-size:12px;letter-spacing:.02em;text-transform:none;color:var(--tel-tinta)}
+  .panel-actual[data-movil] .pnl-side .pnl-nav-item.activo{background:var(--tel-seleccion);color:#aadaff}
+  .panel-actual[data-movil] .pnl-side .pnl-side-cerrar{width:44px;height:44px;border-radius:50%}
+
+  /* Un título grande por pantalla y acciones a su lado si hay espacio. */
+  .pnl.panel-actual[data-movil] :is(.pnl-cab,.mnt-heading,.insp-heading,.rp-cab,.gp) h1{
+    font:730 clamp(27px,7.8vw,34px)/1.12 var(--app-fuente);letter-spacing:-.038em;margin:0;overflow-wrap:anywhere
+  }
+  .pnl.panel-actual[data-movil] :is(.mnt-breadcrumb,.rp-breadcrumb,.insp-breadcrumb){display:none}
+  .pnl.panel-actual[data-movil] :is(.mnt-heading,.insp-heading,.rp-cab,.pnl-cab){background:transparent;border:0;position:relative;top:auto;gap:10px;box-shadow:none}
+  .pnl.panel-actual[data-movil] :is(.mnt-heading,.insp-heading,.rp-cab,.pnl-cab-txt) p{font-size:14px;line-height:1.4;margin:5px 0 0;text-wrap:pretty}
+  .pnl.panel-actual[data-movil] .pnl-cab{padding:12px 16px 14px}
+  .pnl.panel-actual[data-movil] .pnl-cuerpo{padding-inline:16px;gap:14px}
+  .pnl.panel-actual[data-movil] :is(.mnt-root,.insp-root,.rp-root){padding:12px 16px 18px;min-width:0;box-sizing:border-box}
+  .pnl.panel-actual[data-movil] :is(.mnt-heading,.insp-heading){padding:0;margin:0 0 14px}
+  .panel-actual[data-movil] :is(.mnt-heading,.insp-heading)>div:first-child{width:100%;min-width:0}
+  .panel-actual[data-movil] .mnt-heading>div:first-child:has(>button){
+    display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap
+  }
+  .panel-actual[data-movil] .mnt-heading>div:first-child:has(>button) p,
+  .panel-actual[data-movil] :is(.av-cabecera,.insp-heading) p,
+  .panel-actual[data-movil][data-screen="/admin/auditoria"] .mnt-heading p{display:none}
+  .panel-actual[data-movil] .mnt-heading>div:first-child>button{width:auto;min-height:44px;padding:0 15px}
+  .pnl.panel-actual[data-movil] .pnl-cab:has(.pnl-cab-acciones>.pnl-btn:only-child) {display:flex;align-items:center;flex-direction:row;flex-wrap:wrap}
+  .pnl.panel-actual[data-movil] .pnl-cab:has(.pnl-cab-acciones>.pnl-btn:only-child) .pnl-cab-txt{flex:1 1 165px}
+  .pnl.panel-actual[data-movil] .pnl-cab-acciones:has(>.pnl-btn:only-child){flex:0 1 auto;width:auto}
+  .pnl.panel-actual[data-movil] .pnl-cab-acciones>.pnl-btn:only-child{flex:auto;min-height:44px;padding:0 14px}
+  .pnl.panel-actual[data-movil] .pnl-btn{font-size:14px;font-weight:600;border-radius:24px;min-height:44px;line-height:1.25;box-shadow:none}
+  .panel-actual[data-movil] .pnl-btn.tel-catalogo span{display:none}
+  .panel-actual[data-movil] .pnl-main :is(.pnl-input,.pnl-buscar input,.mvs-buscador,.sv-buscar,.gp-field){
+    border-radius:15px;min-height:44px;border-color:var(--tel-sep)
+  }
+  .panel-actual[data-movil] .pnl-main :is(.pnl-card,.vu-panel,.rp-card,.gp-card,.insp-card,.mvs-tarjeta,.mvp-tarjeta,.mvm-tarjeta,.ic-tarjeta,.sos-tarjeta,.mvu-tarjeta){
+    border-radius:var(--tel-radio);box-shadow:var(--tel-sombra);border-color:var(--tel-sep);min-width:0
+  }
+  .panel-actual[data-movil] :is(.pnl-card-cab,.vu-titulo,.rp-hd,.gp-card,.insp-card,.pnl-modal-cab) h2{font-size:18px;line-height:1.2;letter-spacing:-.025em;font-weight:660}
+  .pnl.panel-actual[data-movil] :is(.glass-vistas,.mnt-nav,.insp-nav,.pnl-tabs,.mnt-view,.vu-segmentos,.rp-seg){
+    display:flex;align-items:stretch;gap:3px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;
+    scroll-padding-inline:4px;max-width:100%;min-width:0;padding:4px;margin:0;
+    background:color-mix(in srgb,var(--e-sup-baja) 83%,transparent);border:0;border-radius:17px;box-shadow:inset 0 1px #ffffff09
+  }
+  .pnl.panel-actual[data-movil] :is(.glass-vistas,.mnt-nav,.insp-nav,.pnl-tabs,.mnt-view,.vu-segmentos,.rp-seg)>:is(button,a){
+    flex:1 0 auto;min-height:37px;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;
+    padding:6px 12px;margin:0;border:0;border-radius:13px;font-size:13px;font-weight:580;color:var(--tel-tinta);background:transparent;box-shadow:none
+  }
+  .pnl.panel-actual[data-movil] :is(.glass-vistas,.mnt-nav,.insp-nav,.pnl-tabs,.mnt-view,.vu-segmentos,.rp-seg)>:is([aria-pressed=true],[aria-selected=true],[aria-current=page],.activo,.activa,.on){
+    color:var(--e-texto);background:color-mix(in srgb,var(--e-texto) 15%,var(--e-sup));box-shadow:0 2px 5px #06091026,inset 0 1px #ffffff18
+  }
+  .panel-actual[data-movil] :is(.mnt-nav,.insp-nav) button::after{display:none}
+  .panel-actual[data-movil] :is(.mnt-states,.pnl-chips,.gp-chips,.rp-chips,.sv-modos){display:flex;gap:7px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0;max-width:100%;padding-block:2px}
+  .panel-actual[data-movil] :is(.mnt-states,.gp-chips,.rp-chips,.sv-modos)>button{flex:none;min-height:40px;white-space:nowrap;border-radius:20px}
+  .panel-actual[data-movil] .pnl-main :is(.pnl-fila,.mvp-acceso,.mv-acceso,.mvs-persona,.vu-fila,.sv-aviso-item,.adm-item,.sv-rev-fila){min-height:54px;gap:11px;border-color:var(--tel-sep)}
+  .panel-actual[data-movil] :is(.pnl-modal-fondo,.mvs-hoja-fondo){backdrop-filter:blur(9px);background:#05091166}
+  .pnl.panel-actual[data-movil] .pnl-modal{border-radius:28px 28px 0 0;max-height:92dvh;background:var(--e-sup);border:1px solid var(--tel-sep)}
+  .pnl.panel-actual[data-movil] .pnl-modal-cab{padding:14px 16px 10px;gap:12px}
+  .pnl.panel-actual[data-movil] .pnl-modal-x{width:44px;height:44px;flex:none;border-radius:50%;background:var(--e-sup-alta)}
+  .pnl.panel-actual[data-movil] .pnl-modal-cuerpo{padding:14px 16px calc(20px + env(safe-area-inset-bottom));overscroll-behavior:contain}
+
+  /* Administración. Directorios legibles sin desplazar tablas lateralmente. */
+  .pnl.panel-actual[data-movil] :is(.usr-plataforma,.mnt-root)>.mnt-content{
+    padding:0;margin-top:12px!important;background:none;box-shadow:none;border:none;display:grid;grid-template-columns:minmax(0,1fr);gap:12px
+  }
+  .pnl.panel-actual[data-movil] :is(.mnt-summary,.av-kpis,.insp-summary){
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));padding:6px 14px;gap:0;margin:0;
+    background:var(--e-sup);border-radius:var(--tel-radio);box-shadow:var(--tel-sombra);border:0
+  }
+  .pnl.panel-actual[data-movil] .mnt-summary>div{
+    display:flex;flex-direction:column-reverse;align-items:flex-start;justify-content:center;gap:3px;
+    border:0;border-radius:0;padding:10px 6px;min-height:0;background:transparent;box-shadow:none
+  }
+  .panel-actual[data-movil] .mnt-summary>div :is(small,svg){display:none}
+  .pnl.panel-actual[data-movil] .mnt-summary>div b{font-size:25px;font-weight:650;line-height:1.05;letter-spacing:-.03em;margin:0}
+  .pnl.panel-actual[data-movil] .mnt-summary>div span{font-size:13px;color:var(--tel-tinta);line-height:1.25}
+  .pnl.panel-actual[data-movil] :is(.mnt-summary,.av-kpis)>:nth-child(n+3){border-top:1px solid var(--tel-sep)}
+  .pnl.panel-actual[data-movil] :is(.av-filtros,.mnt-filters){display:flex;flex-wrap:wrap;gap:8px;margin:0;align-items:center}
+  .pnl.panel-actual[data-movil] :is(.av-filtros,.mnt-filters) .pnl-buscar{flex:1 1 100%;width:100%;max-width:none;margin:0}
+  .pnl.panel-actual[data-movil] :is(.av-filtros,.mnt-filters) select.pnl-input{flex:1 1 120px;max-width:100%;width:0;font-size:16px}
+  .pnl.panel-actual[data-movil] .mnt-states{margin:0;gap:6px}
+  .pnl.panel-actual[data-movil] .mnt-states>button{background:var(--e-sup);padding-inline:13px;border:0;border-radius:99px}
+  .pnl.panel-actual[data-movil] .mnt-states>button[aria-pressed=true]{background:var(--e-primario);color:var(--e-sobre-primario)}
+  .pnl.panel-actual[data-movil] .mnt-states>button[aria-pressed=true] b{color:inherit}
+  .pnl.panel-actual[data-movil] .adm-layout{grid-template-columns:minmax(0,1fr);gap:0;margin:0}
+  .panel-actual[data-movil] .tel-ficha .adm-detalle{border:0;background:none;box-shadow:none;padding:0}
+  .panel-actual[data-movil] .tel-ficha .adm-acciones{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+  .panel-actual[data-movil] .tel-ficha :is(.adm-cab,.adm-cab>div,.usr-email,h3){min-width:0;overflow-wrap:anywhere}
+  .panel-actual[data-movil] .adm-item{cursor:pointer;padding:13px 8px;border-radius:16px}
+  .panel-actual[data-movil] .adm-item .mnt-order-copy{min-width:0;overflow-wrap:anywhere}
+  .panel-actual[data-movil] :is(.usr-plataforma,.av-root) .pnl-tabla-wrap{max-width:100%;overflow:visible}
+  .panel-actual[data-movil] :is(.usr-plataforma,.av-root) :is(table.pnl-tabla,table.pnl-tabla tbody){
+    width:100%;display:block;min-width:0;table-layout:auto
+  }
+  .panel-actual[data-movil] :is(.usr-plataforma,.av-root) .pnl-tabla thead{
+    position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden
+  }
+  .panel-actual[data-movil] :is(.usr-plataforma,.av-root) .pnl-tabla tbody tr{
+    position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 8px;
+    margin:0 15px;padding:14px 0;border:0;border-top:1px solid var(--tel-sep);background:none
+  }
+  .panel-actual[data-movil] :is(.usr-plataforma,.av-root) .pnl-tabla tbody tr:first-child{border-top:0}
+  .panel-actual[data-movil] :is(.usr-plataforma,.av-root) .pnl-tabla tbody tr td{
+    display:block;min-width:0;padding:0;background:none;border:0;white-space:normal;overflow-wrap:anywhere;font-size:13px;line-height:1.4;color:var(--tel-tinta)
+  }
+  .panel-actual[data-movil] :is(.usr-plataforma,.av-root) .pnl-tabla tr td:first-child{grid-column:1/-1;color:var(--e-texto)}
+  .panel-actual[data-movil] .usr-tabla-global .pnl-persona{min-width:0;gap:11px;padding-right:16px}
+  .panel-actual[data-movil] .usr-tabla-global .pnl-avatar{height:40px;width:40px;flex:none;font-size:14px}
+  .panel-actual[data-movil] .usr-tabla-global .pnl-doble{min-width:0}
+  .panel-actual[data-movil] .usr-tabla-global .usr-nombre{font-size:16px;font-weight:620;text-align:left;overflow-wrap:anywhere;color:var(--e-texto)}
+  .panel-actual[data-movil] .usr-tabla-global .usr-nombre::after{content:"";position:absolute;inset:0}
+  .panel-actual[data-movil] .usr-tabla-global tr::after{content:"";position:absolute;right:3px;top:30px;width:7px;height:7px;border:solid var(--tel-tinta);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);pointer-events:none}
+  .panel-actual[data-movil] .usr-tabla-global tbody tr td:nth-child(2){grid-column:1/-1;padding-left:51px}
+  .panel-actual[data-movil] .usr-tabla-global tbody tr td:nth-child(3){padding-left:51px}
+  .panel-actual[data-movil] .usr-tabla-global tbody tr td:last-child{justify-self:end}
+  .panel-actual[data-movil] .av-root .av-cabecera{display:flex;flex-flow:row wrap;align-items:center;gap:8px}
+  .panel-actual[data-movil] .av-cabecera>div:first-child{flex:1 0 100%}
+  .panel-actual[data-movil] .av-cabecera .pnl-btn{flex:1;width:auto}
+  .pnl.panel-actual[data-movil] .av-kpis>.pnl-kpi{border-radius:0;background:none;box-shadow:none;border-inline:0;padding:10px 5px;min-width:0}
+  .panel-actual[data-movil] .av-kpis .pnl-kpi-icono{display:none}
+  .panel-actual[data-movil] .av-kpis .pnl-kpi-top{padding:0;min-height:0}
+  .panel-actual[data-movil] .av-kpis .pnl-kpi-top span{white-space:normal;line-height:1.2;font-size:13px}
+  .panel-actual[data-movil] .av-root .av-fila td:nth-child(3){grid-row:2;grid-column:1/-1;color:var(--e-texto);font-weight:600}
+  .panel-actual[data-movil] .av-fila .av-sub{display:inline;font-weight:400;padding-left:8px}
+  .panel-actual[data-movil] .av-root .av-fila td:is(:nth-child(2),:nth-child(4)){grid-column:1/-1}
+  .panel-actual[data-movil] .av-fila .tel-rotulo{display:inline-block;min-width:83px;font-size:12px}
+  .panel-actual[data-movil] .av-fila td:last-child{grid-column:2;grid-row:1}
+  .panel-actual[data-movil] .av-root .av-fila td:first-child{grid-column:1}
+  .panel-actual[data-movil] .av-fila .av-unidad{min-width:0;gap:8px}
+  .panel-actual[data-movil] .av-fila .av-unidad>div{min-width:0}
+  .panel-actual[data-movil] .av-fila .av-unidad b{font-size:16px}
+  .panel-actual[data-movil] .av-fila .pnl-btn{background:var(--tel-seleccion);padding:0 12px;color:#aad9ff}
+  .panel-actual[data-movil] :is(.pnl-admin-dividido,.gp-grid,.gp-campos,.pnl-transfer-card){min-width:0;max-width:100%}
+  .panel-actual[data-movil] .pnl-admin-dividido{grid-template-columns:minmax(0,1fr);gap:14px}
+  .panel-actual[data-movil] .gp :is(.gp-btn,.gp-btn2,.gp-chip,.gp-tab,.gp-field){min-height:44px;border-radius:18px}
+  .panel-actual[data-movil] .gp .gp-tabs{overflow-x:auto;scrollbar-width:none;display:flex;flex-wrap:nowrap}
+  .panel-actual[data-movil] .gp .gp-tab{flex:none}
+  .panel-actual[data-movil] .gp .gp-card{padding:16px}
+  .panel-actual[data-movil] .gp :is(.gp-mono,.gp-hint,.gp-titulo){overflow-wrap:anywhere}
+  .panel-actual[data-movil] .pnl-transfer-card{border-radius:18px;padding:14px;flex-wrap:wrap}
+
+  /* Supervisión. En vivo empieza con los filtros y el mapa. */
+  .panel-actual[data-movil] .rs-vivo-movil{padding:0 18px 10px;margin:0}
+  .panel-actual[data-movil] .rs-vivo-movil .rs-vivo{font-size:13px;gap:7px}
+  .panel-actual[data-movil] .pnl-resumen{display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+  .panel-actual[data-movil] .mv-tira{padding:7px;gap:3px;border-radius:20px}
+  .panel-actual[data-movil] .mv-tira>div{background:transparent;padding:6px 3px;min-width:0}
+  .panel-actual[data-movil] .mv-tira>div>span:nth-child(2){font-size:12px;white-space:normal;line-height:1.15;text-align:center}
+  .panel-actual[data-movil] :is(.mvs-mapa,.fum-mapa,.ex-lienzo,.control-search,.control-panel){border-radius:22px}
+  .panel-actual[data-movil] .control-filters{scrollbar-width:none}
+  .panel-actual[data-movil] .control-filters button{border-radius:20px;min-height:40px}
+  .panel-actual[data-movil] :is(.mvs-tocada,.mvs-personas,.fum-cuerpo,.mv-flota-lista,.sv-directorio,.sv-correspondencia){border-radius:var(--tel-radio)}
+  .panel-actual[data-movil] :is(.sv,.vu,.vu-par,.ex-panel,.sv-tools,.sv-turnos,.sv-docs,.sv-revision,.sv-bandeja,.sv-eventos,.sv-directorio,.sv-detalle){min-width:0;max-width:100%}
+  .panel-actual[data-movil] .pnl-main :is(.vu-panel,.mvs-tarjeta,.mvp-tarjeta){padding:16px}
+  .panel-actual[data-movil] :is(.sv-aviso-item,.sv-persona,.sv-rev-fila,.mvs-persona,.vu-fila,.sv-doc,.mvm-tarjeta) :is(strong,h3){font-weight:640;letter-spacing:-.015em;overflow-wrap:anywhere}
+  .panel-actual[data-movil] :is(.sv-aviso-item,.sv-persona,.sv-rev-fila,.mvs-persona,.vu-fila,.sv-doc,.mvm-tarjeta) small{line-height:1.4;overflow-wrap:anywhere}
+  .panel-actual[data-movil] :is(.sv-conteos,.fa-metricas,.mvs-kpis,.vu-estados){border-radius:20px;font-variant-numeric:tabular-nums}
+  .panel-actual[data-movil] .vu-estados{padding:7px;gap:4px}
+  .panel-actual[data-movil] .vu-estados button{border-radius:15px;min-height:44px;gap:6px}
+  .panel-actual[data-movil] .vu-estados button[aria-pressed=true]{background:var(--tel-seleccion)}
+  .panel-actual[data-movil] .vu-bandeja .vu-titulo{gap:8px;flex-wrap:wrap}
+  .panel-actual[data-movil] .vu-bandeja .vu-lista{max-height:unset;overflow:visible}
+  .panel-actual[data-movil] .vu-bandeja .vu-fila{display:grid;grid-template-columns:36px minmax(0,1fr) 12px;gap:5px 10px;padding:13px 8px;align-items:center}
+  .panel-actual[data-movil] .vu-bandeja .vu-fila>i{grid-row:1/3;grid-column:1}
+  .panel-actual[data-movil] .vu-bandeja .vu-fila>span:not(.vu-tag){grid-column:2;min-width:0}
+  .panel-actual[data-movil] .vu-bandeja .vu-fila>.vu-tag{grid-column:2;justify-self:start}
+  .panel-actual[data-movil] .vu-bandeja .vu-fila>b{grid-column:3;grid-row:1/3}
+  .panel-actual[data-movil] .vu-bandeja .vu-fila strong{font-size:15px;white-space:normal;line-height:1.3}
+  .panel-actual[data-movil] .vu-bandeja .vu-fila small{font-size:12px}
+  .pnl.panel-actual[data-movil] .vu-titulo .vu-segmentos{padding:3px;border-radius:15px}
+  .pnl.panel-actual[data-movil] .vu-titulo .vu-segmentos button{padding:5px 9px;font-size:12px}
+  .panel-actual[data-movil] :is(.vu-tools,.sv-tools,.ex-tabs,.insp-toolbar,.doc-filtros,.rp-filtros){gap:8px}
+  .panel-actual[data-movil] :is(.vu-tools,.sv-tools,.doc-filtros,.insp-toolbar,.rp-filtros) :is(button,input,select){min-height:44px;border-radius:15px}
+  .panel-actual[data-movil] .insp-root>.insp-nav{margin-bottom:12px}
+  .panel-actual[data-movil] .sv .sv-rev-fila{padding:12px 2px}
+  .panel-actual[data-movil] .rp-root .rp-cab{padding:0 0 12px}
+  .panel-actual[data-movil] .rp-root .rp-acciones{display:flex;width:100%;gap:8px}
+  .panel-actual[data-movil] .rp-acciones>button{flex:1;min-height:44px;border-radius:22px}
+  .panel-actual[data-movil] .rp-root .rp-riel{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;padding:2px 0 10px;max-width:100%}
+  .panel-actual[data-movil] .rp-riel .rp-tw{flex:0 0 auto;min-height:44px;padding:8px 13px;border-radius:17px}
+  .panel-actual[data-movil] .rp-tw .rp-twt{display:none}
+  .panel-actual[data-movil] .rp-root .rp-filtros{padding:14px}
+  /* Conductor y cuenta. Se preservan los gestos y posiciones de la hoja del mapa. */
+  .panel-actual[data-movil] .mvu-h-hoja{border-radius:30px 30px 0 0}
+  .panel-actual[data-movil] .mvu-h-tit{font-size:21px;letter-spacing:-.03em}
+  .panel-actual[data-movil] :is(.mvu-casilla,.mvu-donde,.mvu-evento-icono,.ic-tarjeta,.mvm-tarjeta-icono,.mvp-acceso-icono){border-radius:16px}
+  .panel-actual[data-movil] :is(.mvu-casilla,.mvu-accion,.mvp-cifra,.mvs-kpi){border-color:var(--tel-sep);box-shadow:none}
+  .panel-actual[data-movil] .mvu-f-txt b{letter-spacing:-.02em}
+  .panel-actual[data-movil] :is(.ic-boton,.mvu-boton-azul,.mvu-boton-flecha,.mvp-salir,.mvp-lapiz){min-height:44px;border-radius:24px}
+  .panel-actual[data-movil] .mvm-tarjeta{padding:16px;text-align:left}
+  .panel-actual[data-movil] .mvm-tarjeta-titulo{font-size:16px;line-height:1.3;letter-spacing:-.02em}
+  .panel-actual[data-movil] :is(.mvm-tarjeta-desc,.ic-nota,.mva-meta,.sos-texto){line-height:1.45}
+  .panel-actual[data-movil] :is(.mvp-acceso,.mvp-dato,.mv-acceso,.mvu-compacta){min-height:52px;gap:12px}
+  .panel-actual[data-movil] :is(.mvp-overline,.mv-accesos-titulo,.mvs-overline,.mvu-overline){font:620 15px/1.3 var(--app-fuente);letter-spacing:-.01em;text-transform:none;color:var(--e-texto)}
+  .panel-actual[data-movil] .mvp-nombre{font-size:28px;line-height:1.12;letter-spacing:-.035em}
+  .panel-actual[data-movil] :is(.mvp-info,.mvp-accesos,.mv-accesos){padding-block:12px;border-radius:22px}
+  .panel-actual[data-movil] :is(.mvp-acceso-icono,.mv-acceso-icono){color:var(--e-primario);background:var(--tel-seleccion)}
+}
+@media screen and (max-width:360px){
+  .pnl.panel-actual[data-movil] .mv-barra:not(.flotante){padding-inline:10px}
+  .pnl.panel-actual[data-movil] .mv-barra .mv-barra-caja{gap:6px}
+  .pnl.panel-actual[data-movil] .mnt-heading>div:first-child>button{padding-inline:11px}
+  .pnl.panel-actual[data-movil] .mnt-heading>div:first-child>h1{font-size:24px}
+}
+@media screen and (max-width:767px) and (prefers-reduced-motion:no-preference){
+  .panel-actual[data-movil] :is(.pnl-btn,.rt-marcha button,.mvp-acceso,.sv-rev-fila,.usr-tabla-global tr,.av-fila){transition:transform .16s ease,background-color .2s ease}
+  .panel-actual[data-movil] :is(.pnl-btn,.rt-marcha button,.mvp-acceso,.sv-rev-fila,.usr-tabla-global tr,.av-fila):active{transform:scale(.98)}
+}
+@media screen and (max-width:767px){
+  .panel-actual[data-movil] .pnl-main .mvs-personas .mvs-persona{
+    display:grid;grid-template-columns:42px minmax(0,1fr) 16px;gap:7px 11px;
+    padding:14px;align-items:center
+  }
+  .mvs-persona .mvs-avatar{grid-row:1/3;align-self:start;width:42px;height:42px}
+  .mvs-persona .mvs-persona-txt{grid-column:2;gap:5px}
+  .mvs-persona .mvs-persona-txt small{font-size:13px;flex-wrap:wrap;gap:5px}
+  .mvs-persona .mvs-persona-txt small span{white-space:normal;overflow-wrap:normal}
+  .mvs-persona .mvs-persona-txt small .encoge{white-space:normal;overflow:visible}
+  .mvs-persona .tel-persona-estado{display:flex;align-items:center;flex-wrap:wrap;gap:6px;grid-column:2}
+  .mvs-persona .tel-persona-estado:empty{display:none}
+  .mvs-persona>svg{grid-column:3;grid-row:1/3}
+  .panel-actual[data-movil] .mvs-persona .pnl-tag{font-size:12px}
+  .panel-actual[data-movil] .pnl-main .av-root .pnl-tabla tbody tr.av-fila td:first-child{grid-column:1;grid-row:1}
+  .panel-actual[data-movil] .av-root .pnl-tabla .av-fila .av-unidad span{white-space:normal;overflow-wrap:anywhere}
+  .pnl.panel-actual[data-movil][data-diseno] .pnl-main .av-root .av-kpis .pnl-kpi{
+    padding:10px 5px;border-radius:0;box-shadow:none;background:transparent;display:flex;flex-direction:column;gap:4px;justify-content:flex-start
+  }
+  .pnl.panel-actual[data-movil][data-diseno] .pnl-main .av-kpis .pnl-kpi .pnl-kpi-top{padding:0}
+  .pnl.panel-actual[data-movil][data-diseno] .pnl-main .av-kpis .pnl-kpi :is(.pnl-kpi-top span,em){
+    white-space:normal;line-height:1.25;overflow:visible;display:block;max-width:100%;margin:0
+  }
+  .pnl.panel-actual[data-movil][data-diseno] .pnl-main .av-kpis .pnl-kpi b{font-size:23px;line-height:1.2}
+  .pnl.panel-actual[data-movil] .av-root .av-filtros{margin-block:14px}
+  .pnl.panel-actual[data-movil] .av-root .av-filtros select{flex-basis:150px}
+  .panel-actual[data-movil] .adm-layout .adm-item{display:grid;grid-template-columns:40px minmax(0,1fr);gap:5px 10px;padding:14px}
+  .panel-actual[data-movil] .adm-layout .adm-item .mnt-thumb{width:40px;height:40px;border-radius:14px;align-self:start}
+  .panel-actual[data-movil] .adm-layout .adm-hora{grid-column:2;font-size:12px}
+  .panel-actual[data-movil] .adm-layout .adm-item :is(h3,.pnl-tag,.mnt-order-copy>span){
+    display:block;height:auto;max-width:100%;white-space:normal;overflow-wrap:anywhere;line-height:1.35
+  }
+  .panel-actual[data-movil] .adm-layout .adm-item .pnl-tag{padding-block:5px}
+  .panel-actual[data-movil] .tel-ficha .pnl-card{box-shadow:none;border:0;background:transparent}
+  .panel-actual[data-movil] .tel-ficha .pnl-card-cuerpo{padding:0}
+  .panel-actual[data-movil] .rp-tw .rp-chk{display:none}
+  .panel-actual[data-movil] .rp-riel .rp-tw[aria-current=page]{background:var(--tel-seleccion)}
+  .panel-actual[data-movil] .sv-carpetas section{scrollbar-width:none;gap:6px;align-items:center}
+  .panel-actual[data-movil] .sv-carpetas section h3{padding:0 6px 0 0}
+  .panel-actual[data-movil] .sv-carpetas button{min-height:42px;gap:8px}
+  .panel-actual[data-movil] .sv .sv-buscar{flex:1 1 100%;max-width:100%;width:100%}
+  .panel-actual[data-movil] .sv .sv-buscar input{width:100%;min-width:0}
+  .panel-actual[data-movil] .gp :is(.gp-grid,.gp-pila,.gp-col,.gp-tabla-caja,.gp-card,.gp-cab-fila,.gp-cmd,.gp-diag){min-width:0;max-width:100%;box-sizing:border-box}
+  .panel-actual[data-movil] .gp .gp-grid{grid-template-columns:minmax(0,1fr)}
+  .panel-actual[data-movil] .gp .gp-cifras{padding:15px 12px;row-gap:13px}
+  .panel-actual[data-movil] .gp .gp-kcell{gap:4px;padding-inline:10px}
+  .panel-actual[data-movil] .gp .gp-num{font-size:24px;line-height:1.2}
+  .panel-actual[data-movil][data-screen="/admin/gps"] .gp-ruta{display:none}
+  .panel-actual[data-movil] .gp .gp-cab-fila{gap:10px}
+  .panel-actual[data-movil] .gp .gp-aviso.info{background:var(--e-sup);border-radius:20px;gap:9px}
+  .panel-actual[data-movil] .gp .tel-gps-info{flex:1 0 78%;min-width:0;font-size:14px;line-height:1.4}
+  .panel-actual[data-movil] .gp .tel-gps-info summary{padding-block:8px;font-weight:600;cursor:pointer}
+  .panel-actual[data-movil] .gp .tel-gps-info p{margin:5px 0}
+  .panel-actual[data-movil] :is(.tel-equipos,.tel-cuotas,.tel-equipos tbody,.tel-cuotas tbody){
+    display:block;min-width:0;width:100%;max-width:100%
+  }
+  .panel-actual[data-movil] :is(.tel-equipos,.tel-cuotas) thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+  .panel-actual[data-movil] :is(.tel-equipos,.tel-cuotas) tbody tr{
+    display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px;
+    border-top:1px solid var(--tel-sep);padding:14px 10px;min-width:0
+  }
+  .panel-actual[data-movil] :is(.tel-equipos,.tel-cuotas) tbody tr td{
+    min-width:0;border:0;white-space:normal;overflow-wrap:anywhere;line-height:1.4;padding:0;text-align:left
+  }
+  .panel-actual[data-movil] .tel-equipos td:first-child{grid-column:1/-1;grid-row:1;padding-right:57px}
+  .panel-actual[data-movil] .gp .gp-aviso.info .gp-btn2{width:100%;justify-content:center}
+  .panel-actual[data-movil] .gp .tel-equipos tr.abrible{position:relative}
+  .panel-actual[data-movil] .gp .tel-equipos tr.abrible td.der{position:absolute;right:0;top:0}
+  .panel-actual[data-movil] .gp .tel-equipos tr.abrible td:first-child .gp-mono{font-size:11px;letter-spacing:-.02em}
+  .pnl.panel-actual[data-movil]:is([data-screen="/admin/pagos"],[data-screen="/admin/transferencias"]) .pnl-cab:has(.pnl-btn) .pnl-cab-txt{flex-basis:100%}
+  .pnl.panel-actual[data-movil]:is([data-screen="/admin/pagos"],[data-screen="/admin/transferencias"]) .pnl-cab-acciones:has(.pnl-btn){width:100%}
+  .pnl.panel-actual[data-movil][data-diseno] .pnl-main .pnl-grid.k4 .pnl-kpi :is(.pnl-kpi-top span,em){white-space:normal;line-height:1.3;overflow:visible}
+  .panel-actual[data-movil] :is(.ou-tarjeta,.ou-vacio,.ic-vacio,.ic-planillas,.sos-tarjeta){border-radius:23px;box-shadow:var(--tel-sombra)}
+  .panel-actual[data-movil] .ou-boton{border-radius:24px;min-height:48px}
+  .panel-actual[data-movil] .tel-ficha .adm-acciones .pnl-btn.primario+.pnl-btn.primario{color:#a7d6ff;background:var(--tel-seleccion)}
+  .panel-actual[data-movil] .av-root .av-kpis>.pnl-kpi{border-bottom:0}
+  .panel-actual[data-movil] .av-root .av-kpis .pnl-kpi-top{min-height:32px}
+  .panel-actual[data-movil] .tel-equipos td.der{grid-column:2;grid-row:1;justify-self:end}
+  .panel-actual[data-movil] .tel-equipos td:not(:first-child,:nth-last-child(-n+3)){grid-column:1/-1}
+  .panel-actual[data-movil] .tel-equipos .gp-enlace{min-height:44px;padding-inline:12px;background:var(--tel-seleccion);border-radius:20px}
+  .panel-actual[data-movil] .tel-equipos td :is(.mono,.claro,.gp-hint,b){white-space:normal}
+  .panel-actual[data-movil] .tel-cuotas tbody tr{padding-inline:16px}
+  .panel-actual[data-movil] .tel-cuotas td:nth-child(n+5){grid-column:1/-1}
+  .panel-actual[data-movil] .tel-cuotas .tel-rotulo{display:inline;color:var(--tel-tinta)}
+  .panel-actual[data-movil] .tel-cuotas .pnl-table-action{min-height:44px;white-space:normal;text-align:left;font-size:16px}
+  .panel-actual[data-movil] .tel-cuotas td .pnl-chips{flex-wrap:wrap}
+}
+
+@media screen and (max-width:767px){
+  .panel-actual[data-movil] .mvu-foto-capa .mvu-foto{
+    top:78px;right:8px;width:min(41%,195px);height:100px;object-fit:contain;object-position:right center
+  }
+  .panel-actual[data-movil] .mvu-f-cifras{gap:10px;width:57%;justify-content:space-between}
+  .panel-actual[data-movil] .mvu-f-cifras b{font-size:clamp(18px,5.6vw,24px);line-height:1.25}
+  .panel-actual[data-movil] .mvu-f-cifras b small{font-size:12px}
+  .panel-actual[data-movil] .mvu-f-cifras .k{font-size:11px}
+  .panel-actual[data-movil] .mvm-barra-accion{bottom:env(safe-area-inset-bottom);padding:4px 16px 8px}
+  .panel-actual[data-movil] .mvm-barra-accion .mvm-destacado{min-height:48px;box-shadow:0 5px 12px #04091140;color:var(--e-sobre-primario)}
+  .panel-actual[data-movil] .mvm-tarjeta .mvm-tarjeta-titulo{-webkit-line-clamp:unset;white-space:normal;overflow-wrap:anywhere}
+  .panel-actual[data-movil] .pnl-main:has(:is(.pnl-cab,.mvm-titulo,.ic-titulo) h1) .mv-barra .mv-barra-texto{font-size:13px;color:var(--e-texto);font-weight:580}
+}

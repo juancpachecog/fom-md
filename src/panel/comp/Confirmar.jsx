@@ -100,5 +100,5 @@ export function useConfirmar() {
       )}
     </Modal>
   )
-  return { confirmar, dialogo }
+  return { confirmar, dialogo, confirmando: !!peticion }
 }

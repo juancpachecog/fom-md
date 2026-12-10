@@ -88,6 +88,7 @@ function leerEleccion(clave, periodos) {
 export function useManejoBrusco({
   vehiculoId = null, userId = null, userIds = null, propio = false, pedido = null, listoParaVolar = true,
   periodos = PERIODOS_MAPA, clave = 'mapa', todoElPeriodo = Boolean(vehiculoId),
+  asignacionesCargando = false, asignacionesNoDisponibles = false, reintentarAsignaciones,
 }) {
   const [eleccion, setEleccion] = useState(() => leerEleccion(clave, periodos))
   useEffect(() => {
@@ -144,8 +145,13 @@ export function useManejoBrusco({
     }
   }
 
+  const estadoCarga = !pide ? (asignacionesCargando ? 'cargando' : 'sin')
+    : carga.estado === 'error' && !alDia ? 'error' : crudos ? 'ok' : 'cargando'
   return {
-    estado: !pide ? 'sin' : carga.estado === 'error' && !alDia ? 'error' : crudos ? 'ok' : 'cargando',
+    estado: estadoCarga,
+    comparacionParcial: Boolean(carga.errorRefresco || !alDia || asignacionesCargando || asignacionesNoDisponibles),
+    asignacionesNoDisponibles,
+    reintentarAsignaciones,
     error: carga.error,
     recargar: carga.recargar,
     lista,
@@ -184,7 +190,9 @@ function FiltrosManejo({ m }) {
     {m.periodo !== 'oculto' && <div className="em-leyenda mb-tipos" role="group" aria-label="Tipos de evento">
       {TIPOS_EVENTO.map((t) => {
         const encendido = m.tipos.includes(t.clave)
-        const conteo = conteoTipo(m.porTipo[t.clave])
+        const grupo = m.porTipo[t.clave]
+        const consultaIncompleta = m.comparacionParcial || m.incompleto || m.fallidos || m.descartados
+        const conteo = m.estado !== 'ok' || (consultaIncompleta && grupo.total === 0) ? '—' : conteoTipo(grupo)
         return <button key={t.clave} type="button" className={`em-filtro${encendido ? ' activo' : ''}`} aria-pressed={encendido}
           aria-label={`${t.plural}: ${conteo}${encendido ? '' : ' (apagado)'}`} onClick={() => m.alternarTipo(t.clave)}>
           <IconoEventoManejo tipo={t.clave} tam={22} /><span>{t.corto}</span><b>{conteo}</b>
@@ -231,6 +239,7 @@ const TEXTO_PERIODO = { ultimos: `en los últimos ${DIAS_PEDIDO} días`, hoy: 'h
 
 /** Lo que va debajo de los filtros según el estado (cargando, error, vacío, oculto o la lista). */
 function CuerpoManejo({ m, enlace, sinConductor }) {
+  if (m.estado === 'sin' && m.asignacionesNoDisponibles) return <ErrorCarga compacto texto="No se pudieron consultar los conductores asignados." onReintentar={m.reintentarAsignaciones} />
   if (m.estado === 'sin') return <p className="em-nota">{sinConductor}</p>
   if (m.estado === 'cargando') return <Cargando filas={2} />
   if (m.estado === 'error') return <ErrorCarga compacto error={m.error} texto="No se pudieron consultar los eventos de manejo." onReintentar={m.recargar} />
@@ -246,8 +255,12 @@ function CuerpoManejo({ m, enlace, sinConductor }) {
 /** El cuerpo con los eventos ya leídos: oculto, vacío o la lista. */
 function CuerpoListo({ m, enlace }) {
   if (m.periodo === 'oculto') return <p className="em-nota" role="status">Eventos ocultos en el mapa. Elige un período para verlos.</p>
-  if (m.total === 0) return <Vacio compacto icono="velocidad" titulo="Sin eventos bruscos en este período"
-    texto={`Sin frenadas ni aceleraciones bruscas, ni excesos de más de ${EXCESO_KMH} km/h, ${TEXTO_PERIODO[m.periodo] ?? ''}.`} />
+  if (m.total === 0 && (m.comparacionParcial || m.incompleto || m.fallidos || m.descartados)) {
+    return <Vacio compacto icono="velocidad" titulo="Consulta incompleta"
+      texto="Los datos disponibles no permiten confirmar el total del período." />
+  }
+  if (m.total === 0) return <Vacio compacto icono="velocidad" titulo="Sin eventos detectados"
+    texto={`El servidor no devolvió eventos ${TEXTO_PERIODO[m.periodo] ?? 'en este período'}. La detección depende de las lecturas de velocidad y del conductor identificado.`} />
   if (m.visibles.length === 0) return <p className="em-nota" role="status">Enciende al menos un tipo de evento para verlo.</p>
   return <ListaManejo m={m} enlace={enlace} />
 }
@@ -258,7 +271,8 @@ function CuerpoListo({ m, enlace }) {
  */
 export function BloqueManejoBrusco({ m, sinConductor = 'Sin conductor asignado: no se pueden mostrar sus eventos (el servidor los entrega por conductor).' }) {
   const notas = [
-    m.estado === 'ok' && m.periodo !== 'oculto' ? `Excesos: solo los de más de ${EXCESO_KMH} km/h.` : '',
+    m.estado === 'ok' && m.periodo !== 'oculto' && m.asignacionesNoDisponibles ? 'No se pudo comprobar la lista completa de conductores asignados.' : '',
+    m.estado === 'ok' && m.periodo !== 'oculto' ? `Consulta de los conductores asignados. Excesos de más de ${EXCESO_KMH} km/h con posición válida.` : '',
     m.estado === 'ok' && m.incompleto ? 'El servidor entrega como mucho 100 eventos por conductor: puede haber más antiguos.' : '',
     m.estado === 'ok' && !HAY_MAPBOX ? 'El mapa de eventos necesita Mapbox, que no está configurado aquí.' : '',
   ].filter(Boolean)

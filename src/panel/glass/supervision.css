@@ -1,0 +1,164 @@
+.sv{--aqua:#75dfc1;--sky:#80c8ff;--mist:#ffffff0c;--selected:#234c73;--faint:#c2c9d5}
+.sv,.sv-bar{padding-bottom:14px}
+.sv a{color:var(--blue)}
+.sv a:hover{text-decoration:underline}
+.sv .sv-id{color:inherit}
+.sv :is(b,strong),.sv-bar strong{font-weight:600}
+.sv-bar,.sv-bar>div,.sv-linea,.sv-id,.sv-cifra,.sv-valor,.sv-extra,.sv-correo,.sv-modos button,.sv-incidentes button,.sv-carpetas button,.sv-turnos{display:flex;align-items:center;gap:12px}
+.sv-linea,.sv-bar,.sv-incidentes button,.sv-carpetas button{justify-content:space-between}
+.sv-linea,.sv-bar,.sv-bar>div,.sv-extra,.sv-turnos{flex-wrap:wrap}
+.sv-bar,.sv-aviso{padding:13px 20px;background:var(--e-sup);border-radius:20px;margin-bottom:14px;color:#f4f6fa}
+.sv-bar strong{font-size:18px;letter-spacing:-.02em}
+.sv .sv-buscar{position:relative;width:min(268px,100%);color:var(--muted)}
+.sv-buscar>svg{position:absolute;left:14px;top:13px}
+.sv .sv-buscar input{padding-left:40px}
+.sv .sv-icon,.sv-id>i,.sv-cifra>i,.sv-modos i,.sv-aviso-item>i{width:40px;height:40px;flex:none;display:grid;place-items:center;background:#53afff1a;color:var(--sky);border-radius:14px;font-style:normal}
+.sv .sv-icon{height:34px;width:34px;background:var(--mist);color:var(--muted);border-radius:50%}
+.sv .sv-icon:hover{background:#ffffff20;color:white}
+.sv .sv-avatar{border-radius:50%;font-size:13px;font-weight:600;background:#364d6b;color:#d5ebff}
+.sv :nth-child(3n+2)>.sv-linea .sv-avatar,.sv-turno:nth-child(3n+2) .sv-avatar{background:#2d514d;color:#a6efdc}
+.sv :nth-child(3n+3)>.sv-linea .sv-avatar,.sv-turno:nth-child(3n+3) .sv-avatar{background:#504564;color:#e3d7ff}
+.sv .sv-turnos{justify-content:space-between;padding-inline:clamp(20px,3vw,48px)}
+.sv-cifra>i{width:51px;height:51px;border-radius:18px}
+.sv-cifra h2,.sv-turnos strong,.sv-valor strong,.sv-vigencias strong{font-size:clamp(23px,2vw,31px);line-height:1.25;letter-spacing:-.035em}
+.sv .sv-turnos .sv-cifra>i{color:var(--aqua);background:#37cfac18}
+.sv-horas{width:100%;display:grid;grid-template-columns:clamp(220px,22%,320px) 1fr 90px;gap:24px;align-items:center;text-align:left}
+.sv-horas>:last-child{text-align:right}
+.sv-eje{color:var(--muted);font-size:12px;padding:8px 8px 12px}
+.sv-eje div{display:flex;justify-content:space-between;margin-inline:-14px}
+.sv-turno{border-top:1px solid var(--line)}
+.sv-turno button.sv-horas{padding:15px 8px;border-radius:14px}
+.sv-turno button:hover,.sv-turno button[aria-expanded=true],.sv-incidentes button:hover,.sv-carpetas button:hover,.sv-vigencias button:hover,.sv-meses button:hover{background:var(--mist)}
+.sv-pista{position:relative;height:38px;background:linear-gradient(90deg,var(--line) 1px,transparent 1px)}
+.sv-pista>span{position:absolute;inset-block:4px;display:flex;align-items:center;padding-left:13px;overflow:hidden;white-space:nowrap;border-radius:10px;background:#2c6559;color:#c2ffec;font-size:12px;font-weight:550;transform-origin:left}
+.sv-pista .cerrada{background:#424856;color:#e0e5ef}
+.sv-extra{justify-content:space-around;padding:8px 12px;color:var(--muted);font-size:13px}
+.sv-docs,.sv-eventos,.sv-directorio,.sv-modos,.sv.sv-bandeja{display:grid;gap:14px}
+.sv-docs{grid-template-columns:1fr 1.15fr}
+.sv-porciones{height:9px;display:flex;gap:4px;overflow:hidden;border-radius:12px;margin-bottom:13px}
+.sv-porciones span,.sv-meses i{border-radius:8px}
+.sv-porciones .verde,.sv-vigencias .verde{background:var(--aqua)}
+.sv-porciones .ambar,.sv-vigencias .ambar{background:#ffbf66}
+.sv-porciones .rojo,.sv-vigencias .rojo{background:#ff8c87}
+.sv-vigencias,.sv-meses{display:flex;gap:5px}
+.sv-vigencias button,.sv-meses button{flex:1;border-radius:12px;padding:6px}
+.sv-vigencias button{text-align:left;padding-left:10px}
+.sv-vigencias i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px}
+.sv-meses{margin-top:10px}
+.sv-meses button{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:3px;font-size:13px}
+.sv-meses i{width:65%;max-width:48px;background:var(--sky);transform-origin:bottom}
+.sv-doc{display:grid;grid-template-columns:1.5fr 1fr auto 260px;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.sv-doc .vu-acciones{justify-content:flex-end}
+.sv-recuento{color:var(--muted);margin-right:auto;font-size:13px}
+.sv .sv-tools{padding:13px 18px}
+.sv .sv-tools .sv-buscar{width:min(390px,100%)}
+.sv .sv-tools select,.sv-eventos select{width:auto;margin-right:auto}
+.sv-directorio{grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr))}
+.sv-persona{display:grid;gap:18px;align-content:space-between;overflow-wrap:anywhere}
+.sv-persona .sv-avatar{width:48px;height:48px;font-size:16px}
+.sv-persona .sv-id b{font-size:17px;letter-spacing:-.02em}
+.sv-persona .sv-correo{color:var(--muted);font-size:13px}
+.sv-pie{border-top:1px solid var(--line);padding-top:14px;min-height:45px}
+.sv-pie .sv-id{color:var(--blue);font-size:13px}
+.sv-directorio.lista{grid-template-columns:1fr;gap:6px}
+.lista .sv-persona{grid-template-columns:1fr 1fr 1fr;align-items:center;padding:13px 20px;border-radius:17px}
+.lista .sv-pie{border:0;padding:0}
+.sv-modos{grid-template-columns:repeat(3,1fr)}
+.sv .sv-modos button{padding:17px 20px;text-align:left;background:var(--e-sup);border-radius:20px;border:1px solid #ffffff14}
+.sv .sv-modos b{font-size:16px}
+.sv-modos i.sos{color:#ffb2ad;background:#ff807033}
+.sv .sv-modos button[aria-pressed=true]{background:var(--selected);border-color:#ffffff22}
+.sv-modos button[aria-pressed=true] small,.sv-incidentes button[aria-pressed=true] small{color:#d3ebff}
+.sv-incidentes button[aria-pressed=true] .vu-tag{background:#171e2d;color:#f4f7ff}
+.sv .sv-modos button:hover{border-color:var(--sky)}
+.sv-eventos{grid-template-columns:minmax(0,1.65fr) minmax(320px,1fr);align-items:start}
+.sv-eventos .vu-titulo{gap:7px}
+.sv-eventos select{font-size:13px;margin-right:0}
+.sv-incidentes{display:grid;gap:4px;max-height:calc(100dvh - 213px);min-height:260px;overflow:auto;scrollbar-width:thin;padding-right:4px}
+.sv-incidentes button{padding:13px 14px;text-align:left;border-radius:15px}
+.sv-incidentes button[aria-pressed=true],.sv-carpetas button[aria-pressed=true],.sv-meses button[aria-pressed=true],.sv-vigencias button[aria-pressed=true]{background:var(--selected);color:white}
+.sv-detalle h2{font-size:24px;margin-bottom:6px}
+.sv-valor{margin:20px 0;background:var(--low);border-radius:17px;padding:18px;color:var(--sky)}
+.sv-valor strong{color:white}
+.sv-detalle>.vu-link{margin:12px 10px 12px 0}
+.sv-detalle button{flex:1}
+.sv-aviso{margin:0}
+.sv.sv-bandeja{grid-template-columns:clamp(238px,23%,306px) minmax(0,1fr)}
+.sv-bandeja aside{padding:19px 14px}
+.sv-bandeja .sv-cifra{padding:4px 6px 0}
+.sv-bandeja h3{color:var(--muted);font-size:13px;letter-spacing:0;font-weight:550;margin:20px 0 8px}
+.sv-carpetas h3{padding-left:12px}
+.sv-carpetas button{width:100%;padding:9px 12px;border-radius:12px;text-align:left;font-size:13px}
+.sv-carpetas button b{color:#d9e5f5;font-size:12px}
+.sv-aviso-item{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:start;gap:14px;border-top:1px solid var(--line);padding:17px 0 9px}
+.sv-aviso-item b{font-size:16px;letter-spacing:-.015em}
+.sv-aviso-item p{margin-top:5px}
+.sv-aviso-item.leida>i{background:var(--mist);color:var(--muted)}
+.sv-aviso-item.leida b{color:var(--faint);font-weight:500}
+.sv-correspondencia .vu-acciones{gap:4px 20px}
+.sv-correspondencia .pnl-tabla-wrap{max-width:100%;overflow:auto}
+@media(prefers-reduced-motion:no-preference){
+ .sv-pista>span{animation:sv-franja .48s ease-out}
+ .sv-meses i{animation:sv-columna .42s ease-out}
+ @keyframes sv-franja{from{transform:scaleX(.04)}}
+ @keyframes sv-columna{from{transform:scaleY(.08)}}
+}
+@media(max-width:950px){
+ .sv-doc{grid-template-columns:1fr auto auto}.sv-doc .vu-acciones{grid-column:1/-1;justify-content:flex-start}
+ .sv-horas{grid-template-columns:195px 1fr 80px;gap:15px}
+ .sv-eje div span:nth-child(even){visibility:hidden}
+ .sv-docs{grid-template-columns:1fr 1fr}
+ .sv-modos button{gap:7px}.sv .sv-modos button{padding:14px}
+ .sv-eventos{grid-template-columns:1.2fr 1fr}
+ .lista .sv-persona{grid-template-columns:1fr 1fr}.lista .sv-pie{grid-column:1/-1}
+}
+@media(max-width:740px){
+ .sv-docs,.sv.sv-bandeja,.sv-eventos,.sv-directorio,.lista .sv-persona{grid-template-columns:minmax(0,1fr)}
+ .sv-eje{display:none}.sv-turno button.sv-horas{grid-template-columns:1fr auto;gap:8px;padding:12px 0}
+ .sv-pista{grid-column:1/-1;grid-row:2}.sv-pista>span{font-size:11px;padding-left:6px}
+ .sv-modos{gap:5px}.sv .sv-modos button{display:block;padding:10px;border-radius:15px}.sv .sv-modos i{display:none}
+ .sv .sv-modos b{font-size:13px}.sv-modos small{font-size:11px}
+ .sv-incidentes{min-height:0;max-height:210px}.sv-incidentes button{padding:9px}
+ .sv-incidentes .sv-id i{display:none}
+ .sv-doc{grid-template-columns:1fr auto;gap:8px}.sv-doc .sv-id{grid-column:1/-1}
+ .sv-bar,.sv-bar>div{gap:8px}.sv-bar .pnl-btn{font-size:12px;padding:9px}
+ .sv-carpetas section{display:flex;align-items:center;overflow-x:auto;scrollbar-width:thin;margin-top:10px}
+ .sv-carpetas h3,.sv-carpetas button{white-space:nowrap;margin:0;width:auto}
+ .sv-aviso-item{gap:8px;grid-template-columns:1fr auto}.sv-aviso-item>i{display:none}
+ .sv-vigencias button{padding:4px}.sv-vigencias small{font-size:12px}
+ .sv .sv-buscar{width:100%}.sv .sv-turnos{padding:18px}
+}
+
+.pnl .sv-inspecciones.insp-root{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
+.pnl .sv-inspecciones .insp-nav{display:flex;gap:5px;background:var(--e-sup);padding:8px;border-radius:19px;overflow:auto;margin:0;border:0}
+.pnl .sv-inspecciones .insp-nav button{border:0;border-radius:13px;background:transparent;color:var(--e-texto-2);padding:11px 18px;white-space:nowrap;font:inherit;font-weight:550;font-size:14px}
+.pnl .sv-inspecciones .insp-nav button:hover{background:#ffffff12}
+.pnl .sv-inspecciones .insp-nav button[aria-current=page]{background:#24527e;color:#dcf1ff}
+.sv-balance,.sv-conteos,.sv-conteos button,.sv-rev-fila{display:flex;align-items:center;gap:14px}
+.sv-balance{justify-content:space-between}
+.sv-aro{width:98px;position:relative;display:grid;place-items:center;flex:none}
+.sv-aro svg{width:100%;transform:rotate(-90deg);fill:none;stroke:#454b55;stroke-width:8}
+.sv-aro circle+circle{stroke:var(--sky);stroke-linecap:round}
+.sv-aro strong{position:absolute;font-size:23px;letter-spacing:-.035em}
+.sv-conteos{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.sv .sv-conteos button{text-align:left;padding:12px 15px;border-radius:16px;gap:9px}
+.sv-conteos .vu-tag{height:39px;width:39px;border-radius:13px}
+.sv-conteos button:hover{background:var(--mist)}
+.sv-conteos button[aria-pressed=true]{background:var(--selected)}
+.sv-conteos button b{font-size:25px;line-height:1.15}
+.sv-rev-fila{display:grid;grid-template-columns:1.1fr 1fr .95fr 1fr auto;padding:12px 0;border-top:1px solid var(--line)}
+.sv-rev-fila>span{justify-self:start}
+.sv-rev-fila img{width:clamp(74px,7vw,108px);height:64px;object-fit:contain}
+.sv-rev-fila .vu-acciones{justify-content:flex-end;min-width:175px}
+.sv-rev-fila .insp-imp-una{color:var(--muted);height:38px;width:36px}
+.sv-fin{border-top:1px solid var(--line);padding-top:8px}
+.pnl .sv-inspecciones :is(.insp-hist-cab,.insp-imp-barra,.insp-toolbar,.insp-filters,.insp-side){background:var(--e-sup);border-radius:19px;margin:0;padding:16px 20px;color:var(--e-texto-2)}
+.pnl .sv-inspecciones .insp-list-row.selected{background:#234c7366;border-color:transparent}
+@media(max-width:1120px){.sv-balance{flex-wrap:wrap}.sv-conteos{flex:1;grid-template-columns:repeat(2,1fr)}.sv .sv-conteos button{padding:6px}.sv-rev-fila{grid-template-columns:1fr 1fr 1fr auto}.sv-rev-fila>div:nth-child(4){display:none}}
+@media(max-width:800px){.sv-rev-fila{grid-template-columns:1fr auto}.sv-rev-fila img{width:55px}.sv-rev-fila .vu-acciones{min-width:0}.sv .sv-conteos{flex-basis:100%}.sv-rev-fila .sv-id{gap:4px}.sv-rev-fila .vu-btn,.sv-rev-fila .vu-prim{padding:7px;font-size:13px}.sv-conteos small{font-size:12px}.sv-revision .vu-titulo .vu-acciones{max-width:100%}}
+
+.pnl .sv-inspecciones .sv-revision .vu-titulo>.vu-acciones{display:flex;width:auto;max-width:100%;justify-content:flex-end;gap:9px}
+.pnl .sv-inspecciones .sv-revision .vu-titulo .sv-buscar{width:min(270px,100%);flex:auto}
+.pnl .sv-inspecciones .sv-revision .sv-buscar input{width:100%}
+.pnl .sv-inspecciones .sv-revision .vu-titulo .vu-btn{flex:none}
+@media(max-width:800px){.pnl .sv-inspecciones .sv-revision .vu-titulo>.vu-acciones{justify-content:flex-start}}

@@ -5,12 +5,14 @@ import { readIdentitySms, readCommandsSms, readPendingSms, readConnectionOk } fr
 import { receiverAvailable, connectionSms, connectionReadback } from './operational-setup.js'
 import { parseSetupCapture } from './meitrack-setup.js'
 import { MeitrackClockReadback } from './MeitrackClockReadback.jsx'
+import DescubrimientoGps from '../comp/DescubrimientoGps'
+import { IntervaloGps } from '../comp/IntervaloGps'
 
 const request = (path, body, signal) => pedir(`/api/v1/console/meitrack-setup/${path}`, { metodo:'POST', cuerpo:body, señal:signal, empresaContexto:null })
-export function MeitrackInstallationSetup({ password, apn, knownImei='', onIdentityChange, onCapture, onLockChange, onSelect, selected=false, canRegister=false, onRegister, registered=false, registering=false, registrationError='' }) {
+export function MeitrackInstallationSetup({ fase = 'configuracion', alVolver, listado, ahora = Date.now(), seleccionado, password, apn, knownImei='', onIdentityChange, onCapture, onLockChange, onSelect, selected=false, canRegister=false, onRegister, registered=false, registering=false, registrationError='', soloPrueba=false }) {
   const [identityText,setIdentityText]=useState(''), [commandsText,setCommandsText]=useState(''), [pendingText,setPendingText]=useState('')
   const [okText,setOkText]=useState(''), [readback,setReadback]=useState(''), [sent,setSent]=useState(false), [noAuth,setNoAuth]=useState(false)
-  const [availability,setAvailability]=useState(null), [capture,setCapture]=useState(null), [search,setSearch]=useState(0), [looking,setLooking]=useState(false)
+  const [availability,setAvailability]=useState(null), [capture,setCapture]=useState(null), [looking,setLooking]=useState(false)
   const [message,setMessage]=useState('')
   const identity=readIdentitySms(identityText,knownImei), imei=identity?.supported ? identity.imei : '', firmware=identity?.firmware
   const announced=readCommandsSms(commandsText,imei), pending=readPendingSms(pendingText,imei)
@@ -33,7 +35,7 @@ export function MeitrackInstallationSetup({ password, apn, knownImei='', onIdent
         const r=receiverAvailable(await request('availability',{imei,firmware},controller.signal))
         if(stopped)return
         setAvailability(r ? {receiver:r,at:performance.now()} : null)
-        if(configured && search && r){
+        if(configured && r){
           setLooking(true)
           const found=parseSetupCapture(await request('discovery',{imei,firmware},controller.signal),r.reference)
           if(!stopped)setCapture(found)
@@ -43,7 +45,7 @@ export function MeitrackInstallationSetup({ password, apn, knownImei='', onIdent
     }
     void update()
     return()=>{stopped=true;active?.abort();clearTimeout(timer)}
-  },[imei,firmware,configured,search])
+  },[imei,firmware,configured])
   async function copy(text){
     if(!text)return
     try{await navigator.clipboard.writeText(text);setMessage('SMS copiado. Envíalo desde tu teléfono; FOM no lo ha enviado.')}
@@ -52,8 +54,8 @@ export function MeitrackInstallationSetup({ password, apn, knownImei='', onIdent
   function card(n,title,sms,hint,field){return <div className="gp-cmd"><span className="n">{n}</span><div className="tx"><b>{title}</b><code>{sms ? sms.replace(password,'••••') : n === '04' && configured ? 'La configuración para FOM ya está comprobada. No hace falta repetir A21.' : n === '04' && sent ? 'Configuración marcada como enviada. No repetir.' : 'Completa la comprobación anterior.'}</code><span className="gp-hint">{hint}</span>{field}</div><button type="button" className="gp-btn2" disabled={!sms} onClick={()=>void copy(sms)}>Copiar</button></div>}
   function response(label,value,setValue,disabled=false){return <label className="gp-f"><span>{label}</span><div className="gp-field"><textarea value={value} maxLength={2048} autoComplete="off" spellCheck={false} disabled={disabled} onChange={e=>setValue(e.target.value)} /></div></label>}
   return <>
-    <section className="gp-card gp-meitrack-sms" style={{display:'flex',flexDirection:'column',gap:12,padding:'22px 24px'}} aria-label="Comandos SMS Meitrack">
-      <div className="gp-titulo"><p className="gp-k">Paso 3 de 3 · Comandos SMS</p><h2 className="gp-st">Configura el equipo</h2><span className="gp-lbl">Envía los mensajes en orden a la línea del GPS y pega cada respuesta. No se registra ningún equipo al copiar o avanzar.</span></div>
+    <section hidden={fase === 'deteccion'} className="gp-card gp-meitrack-sms" style={{display:'flex',flexDirection:'column',gap:12,padding:'22px 24px'}} aria-label="Comandos SMS Meitrack">
+      <div className="gp-titulo"><p className="gp-k">Paso 3 de 4 · Comandos SMS</p><h2 className="gp-st">Configura el equipo</h2><span className="gp-lbl">Envía los mensajes en orden a la línea del GPS y pega cada respuesta. No se registra ningún equipo al copiar o avanzar.</span></div>
       {card('01','Identificar el GPS',t399ReadOnlyQuery(password,'E91'),'Lee IMEI y versión; no necesitas conocerlos de antemano.',response('Respuesta E91',identityText,setIdentityText,sent))}
       {identity && <p role="status">IMEI: {identity.imei} · Versión: {identity.firmware}</p>}
       {identityText && !identity && <p role="alert">La respuesta no es válida o no coincide con el IMEI conocido.</p>}
@@ -71,19 +73,15 @@ export function MeitrackInstallationSetup({ password, apn, knownImei='', onIdent
       {okText && !acknowledged && <p role="alert">No se reconoció A21 OK del mismo equipo. No repitas el SMS automáticamente.</p>}
       {card('05','Comprobar configuración',announced && pending ? t399ReadOnlyQuery(password,'DB4',announced) : null,'Comprueba que el GPS guardó TCP, APN, servidor y puerto correctos. Si ya estaba configurado para FOM, consulta DB4 sin reenviar A21. El OK no prueba recepción.',response('Respuesta DB4',readback,setReadback))}
       {readback && !configured && <p role="alert">La lectura no confirma el destino FOM y APN esperados. No repitas A21 sin revisar la respuesta.</p>}
+      <IntervaloGps integrado key={imei+firmware} modelo="T399L" clave={password} compatible={identity?.supported && announced?.includes('A12')} />
       {message && <p role="status">{message}</p>}
       <span className="gp-hint">La clave y las respuestas completas permanecen sólo en memoria. Descartar no deshace los SMS enviados. No se activa ni se instala el GPS al registrarlo.</span>
     </section>
-    {configured&&<MeitrackClockReadback key={imei+firmware} imei={imei} firmware={firmware} readback={readback}/>}
-    <section className="gp-card gp-col" aria-label="Detectados sin registrar Meitrack">
-      <h2 className="gp-st">Detectados sin registrar · confirmar al final</h2>
-      <p>Después de configurar, busca si el GPS ya está reportando. Compara su IMEI y selecciona la señal coincidente para registrarlo.</p>
-      <button type="button" className="gp-btn2" disabled={!configured || looking || registered} onClick={()=>setSearch(n=>n+1)}>{looking ? 'Buscando…' : search ? 'Actualizar lista' : 'Buscar GPS reportando'}</button>
-      {!configured && <p>Primero comprueba la configuración con DB4.</p>}
-      {search > 0 && !eligible && <p role="status">{receiver ? 'Todavía no hay recepción reciente comprobada de este GPS. La búsqueda se actualiza automáticamente.' : 'El servicio no está disponible. Conserva la pantalla y vuelve a consultar.'}</p>}
-      {eligible && !registered && <div className="gp-cmd"><div className="tx"><b>Detectado: {imei}</b><span className="gp-hint">Meitrack T399L · TCP · recepción reciente coincidente</span></div><button type="button" className="gp-btn2" onClick={onSelect}>{selected ? 'Coincidencia seleccionada' : 'Seleccionar este dispositivo'}</button></div>}
-      {registrationError && <p role="alert">{registrationError}</p>}
-      {registered ? <p role="status">Registro comprobado en inventario. La instalación y activación son pasos separados.</p> : <button type="button" className="gp-btn" disabled={!eligible || !selected || !canRegister || registering} onClick={onRegister}>{registering ? 'Comprobando registro…' : 'Registrar sin activar'}</button>}
-    </section>
+
+    {fase !== 'deteccion' && configured&&<MeitrackClockReadback key={imei+firmware} imei={imei} firmware={firmware} readback={readback}/>}
+    {fase === 'deteccion' && !registered && <DescubrimientoGps alVolver={alVolver} listado={listado} ahora={ahora} seleccionado={seleccionado}
+      alSeleccionar={onSelect} puedeElegir={d => !!eligible && d.imei === imei} puedeRegistrar={!!eligible && selected && canRegister}
+      alRegistrar={onRegister} guardando={registering} error={registrationError} registrado={registered} soloPrueba={soloPrueba} />}
+
   </>
 }

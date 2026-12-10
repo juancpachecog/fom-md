@@ -6,7 +6,7 @@ import { build } from 'vite'
 
 // ============================================================
 // T-167b: lo que la app tiene y la web ya también
-//  · el SOS del conductor: las MISMAS rutas de `/api/v1/mobile` que la app,
+//  · el SOS del conductor: las rutas de conductor web autenticadas por cookie,
 //    el mismo cuerpo, y en la demo le llega al supervisor;
 //  · otra unidad con PIN: las rutas de pin-unidad.tsx;
 //  · la campana del conductor en la computadora y el globo de Mi perfil;
@@ -113,11 +113,11 @@ test('sos conectado: manda el aviso por la ruta de la app, con la clave del inte
     // Primero mira si ya hay uno en curso (activos y tomados), como la app.
     const lecturas = llamadas.filter((l) => l.metodo === 'GET').map((l) => l.url).sort()
     assert.deepEqual(lecturas, [
-      '/fom-api/api/v1/mobile/emergencies?status=acknowledged&limit=100',
-      '/fom-api/api/v1/mobile/emergencies?status=active&limit=100',
+      '/fom-api/api/v1/console/driver-operations/emergencies?status=acknowledged&limit=100',
+      '/fom-api/api/v1/console/driver-operations/emergencies?status=active&limit=100',
     ])
     const envio = llamadas.find((l) => l.metodo === 'POST')
-    assert.equal(envio.url, '/fom-api/api/v1/mobile/emergencies')
+    assert.equal(envio.url, '/fom-api/api/v1/console/driver-operations/emergencies')
     assert.equal(envio.cabeceras['idempotency-key'], entrada.idempotencia, 'la misma clave en cada reintento')
     assert.deepEqual(envio.cuerpo, cuerpoEmergencia(entrada))
     assert.deepEqual(envio.cuerpo, {
@@ -152,9 +152,9 @@ test('sos conectado: si ya hay uno en curso es ESE, y retirar / terminar usan su
     assert.equal((await sos.miEmergencia({})).id, 'e-1')
 
     await assert.rejects(sos.cancelar(e), /Tu supervisor ya lo tomó: ya no se puede retirar\./u)
-    assert.equal(llamadas.at(-1).url, '/fom-api/api/v1/mobile/emergencies/e-1/cancel')
+    assert.equal(llamadas.at(-1).url, '/fom-api/api/v1/console/driver-operations/emergencies/e-1/cancel')
     await sos.terminar(e)
-    assert.equal(llamadas.at(-1).url, '/fom-api/api/v1/mobile/emergencies/e-1/resolve')
+    assert.equal(llamadas.at(-1).url, '/fom-api/api/v1/console/driver-operations/emergencies/e-1/resolve')
   } finally {
     globalThis.fetch = original
   }
@@ -228,21 +228,25 @@ test('otra unidad conectado: sus unidades de /drivers/me, el PIN abre la sesión
         ], page: { limit: 100, offset: 0, count: 2, total: 2 } } }
       }
       if (url.endsWith('/driver-sessions/current')) return { cuerpo: { session: { id: 's-9', vehicleId: 'v2', assignmentRole: 'secundario', status: 'active' } } }
-      if (url.includes('/vehicles/v2/driver-sessions')) return { estado: 401, cuerpo: { code: 'invalid_driver_pin', message: 'Invalid PIN' } }
+      if (url.includes('/vehicles/v2/driver-sessions')) return { estado: 403, cuerpo: { code: 'invalid_driver_pin', message: 'Invalid PIN' } }
       return { cuerpo: {} }
     })
     assert.deepEqual(await otraUnidad.unidades(), [{ vehiculoId: 'v2', nombre: 'U-002', placa: null }])
-    assert.match(llamadas[0].url, /^\/fom-api\/api\/v1\/mobile\/drivers\/me\?limit=100&offset=0$/u)
+    assert.match(llamadas[0].url, /^\/fom-api\/api\/v1\/console\/driver-operations\/drivers\/me\?limit=100&offset=0$/u)
 
     await assert.rejects(otraUnidad.usar('v2', ' 1234 '), /PIN incorrecto para esta unidad/u)
     const toma = llamadas.at(-1)
-    assert.equal(toma.url, '/fom-api/api/v1/mobile/vehicles/v2/driver-sessions')
+    assert.equal(toma.url, '/fom-api/api/v1/console/driver-operations/vehicles/v2/driver-sessions')
     assert.deepEqual(toma.cuerpo, { pin: '1234' })
 
     assert.deepEqual(await otraUnidad.sesionActual(), { id: 's-9', vehiculoId: 'v2', rol: 'secundario' })
-    await otraUnidad.dejar()
-    assert.equal(llamadas.at(-1).url, '/fom-api/api/v1/mobile/driver-sessions/s-9/end')
+    const intento = 'c83af474-9b38-4053-a049-1932c4b50de1'
+    await otraUnidad.dejar('s-9', intento)
+    await otraUnidad.dejar('s-9', intento)
+    assert.equal(llamadas.at(-1).url, '/fom-api/api/v1/console/driver-operations/driver-sessions/s-9/end')
     assert.equal(llamadas.at(-1).metodo, 'POST')
+    assert.equal(llamadas.at(-1).cabeceras['idempotency-key'], intento)
+    assert.equal(llamadas.at(-2).cabeceras['idempotency-key'], intento)
   } finally {
     globalThis.fetch = original
   }
@@ -267,7 +271,7 @@ test('otra unidad demo: secundario de dos unidades, toma una con el PIN y la dej
   await ou.usar(unidades[0].vehiculoId, '4821')
   assert.deepEqual({ ...(await ou.sesionActual()), id: 'x' }, { id: 'x', vehiculoId: unidades[0].vehiculoId, rol: 'secundario' })
   await assert.rejects(ou.usar(unidades[1].vehiculoId, '4821'), /déjala primero/u)
-  await ou.dejar()
+  await ou.dejar((await ou.sesionActual()).id)
   assert.equal(await ou.sesionActual(), null)
 })
 
@@ -294,10 +298,10 @@ test('navegación: SOS y otra unidad del conductor; la campana de escritorio cue
   assert.match(consola, /<Route path="otra-unidad" element=\{area === 'conductor' \? <OtraUnidad \/>/u)
   assert.match(consola, /\.concat\(\['sos', 'otra-unidad'\]\)/u)
   assert.match(consola, /a: '\/panel\/sos', icono: 'llamar', texto: 'Emergencia \(SOS\)'.*soloEscritorio: true/u)
-  assert.match(consola, /useAvisosConductor\(sesion\?\.perfil, \{ activo: esConductor/u)
+  assert.match(consola, /useAvisosConductor\(activo, \{ activo: esConductor/u)
   assert.match(consola, /const avisos = esConductor \? suyos\.noLeidas : sinLeer/u)
   assert.match(consola, /\{avisos > 0 && <span>\{avisos\}<\/span>\}/u, 'el número de arriba')
-  assert.match(consola, /sinLeer=\{avisos\}\n {6}\/>/u, 'el globo del menú lateral')
+  assert.match(consola, /sinLeer=\{avisos\}\r?\n {6}\/>/u, 'el globo del menú lateral')
 
   const perfil = leer('src/panel/modulos/MiPerfilMovil.jsx')
   assert.match(perfil, /texto: 'Otra unidad'.*navegar\('\/panel\/otra-unidad'\)/u)

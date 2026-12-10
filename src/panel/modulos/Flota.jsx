@@ -1,6 +1,12 @@
-import MiniFoto from '../comp/MiniFoto'
+import SelectorAsignacion, { ImagenOpcion } from '../comp/SelectorAsignacion'
+import UnidadDirectorio from '../comp/UnidadDirectorio'
+import { VistaDirectorio, useVistaDirectorio } from '../comp/VistaDirectorio'
+import { coincideUnidad } from '../datos/flotaPanel'
+import CatalogoUnidades from '../comp/CatalogoUnidades'
+import AccionesUsuario from '../comp/AccionesUsuario'
+import './usuarios-perfil.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import repo from '../datos/repo'
 import { cuerpoNuevaUnidad } from '../datos/altaUnidad'
@@ -8,28 +14,27 @@ import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
 import { esAdminFom } from '../auth'
 import { esGestor } from '../roles'
-import { nombreUnidad } from '../datos/nombreUnidad'
+import { VistaModelo } from '../comp/VistaModelo'
+import { nombreUnidad, etiquetaUnidad } from '../datos/nombreUnidad'
 import { normalizarPlaca } from '../datos/placas'
 import { LIMITES_UNIDAD } from '../datos/unidadEnEmpresa'
-import VehicleVisual from '../../components/VehicleVisual'
 import {
-  Cabecera, Campo, Cargando, Vacio, ErrorCarga, Tag, Tarjeta, Kpi, Buscador, Chips, Modal,
+  Campo, Cargando, Vacio, ErrorCarga, Buscador, Modal,
 } from '../comp/ui'
 import { Icono } from '../Iconos'
 import * as f from '../datos/formato'
-import { color, etiqueta } from '../datos/catalogos'
+import { etiqueta } from '../datos/catalogos'
 import { atencionDeUnidad } from '../datos/atencionUnidad'
-import { conSenalAlDia, esCallada, estadoSenal, ordenarSinSenal, useMinuto, useUnidadesAlDia } from '../datos/sinSenal'
+import { esCallada, estadoSenal, ordenarSinSenal, useMinuto, useUnidadesAlDia } from '../datos/sinSenal'
 import '../../styles/movil-modulos.css'
+import './flota-controles.css'
 import { useVistaTelefono } from '../comp/movil-navegacion'
-import { BuscadorFiltrosMovil, FilaUnidadMovil, ListaVirtualMovil, MapaFlotaMovil, PastillasRapidasMovil } from './FlotaMovil'
+import { ListaVirtualMovil } from './FlotaMovil'
 
 // ============================================================
 // FLOTA — listado maestro de unidades
 // ------------------------------------------------------------
-// La app móvil muestra una lista simple; aquí el supervisor necesita comparar
-// unidades entre sí, así que la vista es una tabla ordenable por cualquier
-// columna, con filtros combinables y salida a CSV para el reporte semanal.
+// Tarjetas y lista comparten los filtros, el orden y la exportación CSV.
 // ============================================================
 
 /** Una unidad requiere atención si tiene papeles en riesgo o nadie a cargo (la regla vive en datos/atencionUnidad.js). */
@@ -39,7 +44,7 @@ function nombreConductor(v) {
   return v.conductorPrincipalId ? v.conductorNombre : 'Sin conductor'
 }
 
-/** Columnas de la tabla. `num` alinea a la derecha como el resto del panel. */
+/** Campos disponibles en el selector de orden. */
 const COLUMNAS = [
   { k: 'unidad', t: 'Unidad' },
   { k: 'placa', t: 'Placa' },
@@ -47,8 +52,8 @@ const COLUMNAS = [
   { k: 'conductor', t: 'Conductor' },
   { k: 'estado', t: 'Estado' },
   { k: 'documentos', t: 'Documentos' },
-  { k: 'indice', t: 'Índice', num: true },
-  { k: 'km', t: 'Km', num: true },
+  { k: 'indice', t: 'Índice' },
+  { k: 'km', t: 'Km' },
 ]
 
 /** Valor comparable de cada columna. Los documentos ordenan por gravedad. */
@@ -65,109 +70,33 @@ function valorOrden(v, k) {
   }
 }
 
-function coincide(v, q) {
-  const t = q.trim().toLowerCase()
-  if (!t) return true
-  return [v.alias, v.placa, v.numero, v.marca, v.modelo, nombreConductor(v), v.areaNombre]
-    .join(' ')
-    .toLowerCase()
-    .includes(t)
-}
 
-/** Celda de documentos: al día, por vencer o vencidos. */
-function TagDocumentos({ v }) {
-  // Si no se pudieron leer los documentos, se dice que no se sabe, en vez de
-  // pintar un «Al día» que nadie ha comprobado.
-  if (v.docsVencidos == null) return <span className="pnl-sin-dato">—</span>
-  if (v.docsVencidos > 0) {
-    return (
-      <Tag color="rojo">
-        {v.docsVencidos} {v.docsVencidos === 1 ? 'vencido' : 'vencidos'}
-      </Tag>
-    )
-  }
-  if (v.docsPorVencer > 0) return <Tag color="ambar">{v.docsPorVencer} por vencer</Tag>
-  return <Tag color="verde">Al día</Tag>
-}
 
-/**
- * La PEOR novedad de una unidad, como la escala de Flota en la app: decide en
- * qué tramo va en el teléfono («No pueden salir», «Atención», «Sin novedad»)
- * y la única etiqueta que lleva su fila. Solo con lo que la lista ya trae: la
- * web no tiene aquí ni el SOS ni la inspección del día.
- */
-const novedadDe = (v) => atencionDeUnidad(v).novedad
-
-const TRAMOS = [
-  { clave: 'no-salen', t: 'No pueden salir', color: 'rojo' },
-  { clave: 'atencion', t: 'Atención', color: 'ambar' },
-  { clave: 'sin-novedad', t: 'Sin novedad', color: '' },
-]
-
-/**
- * El grupo de la unidad para chips, pastillas y contadores, sacado de la regla única
- * (`v.senal`, de estadoSenal): en marcha, detenida, sin ubicación o sin señal (las que nunca
- * reportaron van con las sin señal). Una unidad sin señal nunca cuenta como en marcha.
- */
-const grupoEstado = (v) => v.senal?.marcha ?? (esCallada(v.senal) ? 'sin_senal' : v.senal?.clave ?? 'sin_senal')
+// La misma distinción entre Sin GPS y Sin señal que en el Centro de control.
+const grupoEstado = v => v.senal?.marcha ?? v.senal?.clave ?? 'sin_gps'
 /** Al ordenar por estado: primero las que van rodando, al final las calladas. */
-const RANGO_ESTADO = { en_marcha: 3, parada: 2, sin_ubicacion: 1, sin_senal: 0 }
+const RANGO_ESTADO = { en_marcha: 3, parada: 2, reportando: 1, sin_ubicacion: 1, sin_senal: 0, sin_gps: 0 }
 
-/**
- * La lista del teléfono, como flota.tsx (T-190): tres tramos por gravedad y
- * dentro de cada uno lo peor primero; cada unidad en su tarjeta con su foto. La
- * lista es virtual: con 340 unidades solo se montan (y piden foto) las que se ven.
- */
-function ListaMovil({ unidades, alAbrir, ahora }) {
-  const tramos = useMemo(() => {
-    const conNovedad = unidades.map((v, i) => ({ v, i, n: novedadDe(v) }))
-    const orden = (a, b) => (a.n?.peso ?? 99) - (b.n?.peso ?? 99) || a.i - b.i
-    return TRAMOS
-      .map((t) => ({ ...t, items: conNovedad.filter((u) => (u.n?.grupo ?? 'sin-novedad') === t.clave).sort(orden) }))
-      .filter((t) => t.items.length > 0)
-  }, [unidades])
-  const pintar = useCallback(({ v, n }) => (
-    <FilaUnidadMovil unidad={v} numero={nombreUnidad(v)} aviso={n}
-      conductor={nombreConductor(v)} ahora={ahora} alAbrir={alAbrir} />
-  ), [ahora, alAbrir])
-  return (
-    <div className="vm-tramos">
-      <ListaVirtualMovil tramos={tramos} renderUnidad={pintar} />
-    </div>
-  )
-}
-
-/**
- * El pulso de la flota en el teléfono (TiraEstado de la app): cuatro casillas
- * sobre lo que se ve con el filtro puesto, con la regla única: las cuatro suman
- * el total y una unidad sin señal nunca cuenta como en marcha ni detenida.
- */
-function TiraMovil({ unidades }) {
-  const total = unidades.length
-  const cuenta = (g) => unidades.filter((v) => grupoEstado(v) === g).length
-  const cifras = [
-    { t: 'en marcha', n: cuenta('en_marcha'), c: 'verde' },
-    { t: 'detenidas', n: cuenta('parada'), c: 'verde' },
-    { t: 'sin ubicación', n: cuenta('sin_ubicacion'), c: 'ambar' },
-    { t: 'sin señal', n: cuenta('sin_senal'), c: 'gris' },
-  ]
-  return (
-    <div className="mv-solo-movil mv-tira" aria-label="Estado de la flota">
-      {cifras.map((x) => {
-        // Un cero no es un estado: va en gris, como en la app.
-        const tono = x.c && x.n > 0 ? x.c : ''
-        return (
-          <div key={x.t}>
-            <span className="mv-tira-num">{x.c && <i className={tono} />}<b>{x.n}</b></span>
-            <span>{x.t}</span>
-            {x.c && total > 0
-              ? <span className="mv-tira-pista"><i className={tono} style={{ width: `${Math.min(100, (x.n / total) * 100)}%` }} /></span>
-              : <span className="mv-tira-pista vacia" />}
-          </div>
-        )
-      })}
-    </div>
-  )
+function UnidadEmpresa({ v, ahora, lista, abrir, mover }) {
+  const { vencidos, porVencer, novedad } = atencionDeUnidad(v)
+  return <>
+    <UnidadDirectorio unidad={v} ahora={ahora} lista={lista} alAbrir={() => abrir(v.id)}>
+    <span className="dg-empresa">
+      <span className="dg-logo"><Icono nombre="gente" tam={17}/></span>
+      <span>
+        <b>{nombreConductor(v)}</b>
+        <small>{v.areaNombre || 'Sin área'}{(vencidos > 0 || porVencer > 0) && <strong className="dg-aviso-doc"> · {novedad.t}</strong>}</small>
+      </span>
+      <Icono nombre="volver" tam={16}/>
+    </span>
+    </UnidadDirectorio>
+    {mover && <AccionesUsuario nombre={nombreUnidad(v)}>
+      <div className="dg-menu">
+        <button type="button" onClick={() => abrir(v.id)}><Icono nombre="ver" tam={16}/>Ver expediente</button>
+        <button type="button" onClick={() => mover(v)}><Icono nombre="pin" tam={16}/>Cambiar área</button>
+      </div>
+    </AccionesUsuario>}
+  </>
 }
 
 /** Descarga la tabla tal como se ve, sin librerías: Blob + enlace temporal. */
@@ -205,21 +134,23 @@ function exportarCSV(filas, ahora = Date.now()) {
   URL.revokeObjectURL(url)
 }
 
-export default function Flota() {
+export default function Flota({ vehiculos }) {
   const navegar = useNavigate()
   const sesion = useSesion()
   const esAdmin = esAdminFom(sesion?.perfil)
   const esGestorDeFlota = esGestor(sesion?.perfil)
+  const [catalogo, setCatalogo] = useState(false)
+  const acciones = useRef(null)
   const [creandoArea, setCreandoArea] = useState(false)
   const [asignando, setAsignando] = useState(null) // { area } cuando se abre «Agregar vehículos a un área»
   const [moviendo, setMoviendo] = useState(null) // la unidad cuya área se cambia desde su fila
   const [q, setQ] = useState('')
   const [filtro, setFiltro] = useState('todas')
-  // En el teléfono: la pastilla rápida (Todas, En marcha, Detenidas, Sin señal, Con avisos).
-  const [rapido, setRapido] = useState('todas')
-  // En la vista de teléfono, la pestaña de la app: mapa en su tarjeta, pastillas y los filtros finos en una hoja.
+  const vista = useVistaDirectorio('flota-empresa')
+  const [filtros, abrirFiltros] = useState(false)
   const esMovil = useVistaTelefono()
   const [areaId, setAreaId] = useState('')
+  const nFiltros = Number(filtro !== 'todas') + Number(Boolean(areaId))
   const [orden, setOrden] = useState({ k: 'unidad', dir: 'asc' })
   const [creando, setCreando] = useState(false)
   // Desde «Vehículos generales» el administrador llega ya dentro de la empresa para dar de alta una unidad.
@@ -227,7 +158,6 @@ export default function Flota() {
   useEffect(() => { if (esAdmin && ubicacion.state?.nuevaUnidad) setCreando(true) }, [esAdmin, ubicacion.state])
 
   // La pantalla dice «estado en vivo»: se vuelve a leer cada 30 s, en silencio.
-  const vehiculos = useDatos(() => repo.vehiculos.listar(), [], 30_000)
   const areas = useDatos(() => repo.areas(), [])
   // «Sin señal · hace …» corre solo cada minuto, sin volver a pedir la flota, y con el mismo
   // reloj se recalcula la señal: a los 5 min sin reportar la unidad pasa sola a «Sin señal».
@@ -241,22 +171,18 @@ export default function Flota() {
       : 'cargando'
 
   // Base: búsqueda de texto (los chips cuentan sobre esta base)
-  const buscadas = useMemo(() => lista.filter((v) => coincide(v, q)), [lista, q])
+  const buscadas = useMemo(() => lista.filter((v) => coincideUnidad(v, q)), [lista, q])
   const porArea = useMemo(
     () => (areaId ? buscadas.filter((v) => v.areaId === areaId) : buscadas),
     [buscadas, areaId]
   )
 
   const filtradas = useMemo(() => {
-    if (esMovil) {
-      if (rapido === 'todas') return porArea
-      if (rapido === 'avisos') return porArea.filter((v) => novedadDe(v))
-      return porArea.filter((v) => grupoEstado(v) === rapido)
-    }
-    if (['en_marcha', 'parada', 'sin_ubicacion', 'sin_senal'].includes(filtro)) return porArea.filter((v) => grupoEstado(v) === filtro)
+    if (Object.hasOwn(RANGO_ESTADO, filtro)) return porArea.filter((v) => grupoEstado(v) === filtro)
+    if (filtro === 'sin_conductor') return porArea.filter(v => !v.conductorPrincipalId)
     if (filtro === 'atencion') return porArea.filter(requiereAtencion)
     return porArea
-  }, [porArea, filtro, esMovil, rapido])
+  }, [porArea, filtro])
 
   const ordenadas = useMemo(() => {
     const dir = orden.dir === 'asc' ? 1 : -1
@@ -267,15 +193,18 @@ export default function Flota() {
       return String(va).localeCompare(String(vb), 'es', { numeric: true }) * dir
     })
     // Al ordenar por estado, dentro de su grupo las sin señal van de más tiempo callada a menos.
-    return orden.k === 'estado' ? ordenarSinSenal(lista, (v) => grupoEstado(v) === 'sin_senal', ahora) : lista
+    return orden.k === 'estado' ? ordenarSinSenal(lista, (v) => esCallada(v.senal), ahora) : lista
   }, [filtradas, orden, ahora])
 
   const chipsEstado = [
-    { v: 'todas', t: 'Todas', n: porArea.length },
+    { v: 'todas', t: 'Todos los estados', n: porArea.length },
     { v: 'en_marcha', t: 'En marcha', n: porArea.filter((v) => grupoEstado(v) === 'en_marcha').length },
     { v: 'parada', t: 'Detenidas', n: porArea.filter((v) => grupoEstado(v) === 'parada').length },
     { v: 'sin_ubicacion', t: 'Sin ubicación', n: porArea.filter((v) => grupoEstado(v) === 'sin_ubicacion').length },
     { v: 'sin_senal', t: 'Sin señal', n: porArea.filter((v) => grupoEstado(v) === 'sin_senal').length },
+    { v: 'sin_gps', t: 'Sin GPS', n: porArea.filter(v => grupoEstado(v) === 'sin_gps').length },
+    { v: 'reportando', t: 'Sin velocidad GPS', n: porArea.filter(v => grupoEstado(v) === 'reportando').length },
+    { v: 'sin_conductor', t: 'Sin conductor', n: porArea.filter(v => !v.conductorPrincipalId).length },
     { v: 'atencion', t: 'Requieren atención', n: porArea.filter(requiereAtencion).length },
   ]
 
@@ -288,60 +217,17 @@ export default function Flota() {
     })),
   ]
 
-  // La regla única: la marcha solo de las que reportan; las sin señal no son «detenidas».
-  const enMarcha = lista.filter((v) => grupoEstado(v) === 'en_marcha').length
-  const detenidas = lista.filter((v) => grupoEstado(v) === 'parada').length
-  const atencion = lista.filter(requiereAtencion).length
-  const sinConductor = lista.filter((v) => !v.conductorPrincipalId).length
-
-  // Las pastillas del teléfono, con lo que dejan la búsqueda y el área.
-  const pastillas = useMemo(() => {
-    const cuenta = (e) => porArea.filter((v) => grupoEstado(v) === e).length
-    return [
-      { v: 'todas', t: 'Todas', n: porArea.length },
-      { v: 'en_marcha', t: 'En marcha', n: cuenta('en_marcha'), tono: 'exito' },
-      { v: 'parada', t: 'Detenidas', n: cuenta('parada'), tono: 'exito' },
-      { v: 'sin_ubicacion', t: 'Sin ubicación', n: cuenta('sin_ubicacion'), tono: 'aviso' },
-      { v: 'sin_senal', t: 'Sin señal', n: cuenta('sin_senal'), tono: 'apagado' },
-      { v: 'avisos', t: 'Con avisos', n: porArea.filter((v) => novedadDe(v)).length, tono: 'peligro' }]
-  }, [porArea])
-
-  function ordenarPor(k) {
-    setOrden((o) => (o.k === k ? { k, dir: o.dir === 'asc' ? 'desc' : 'asc' } : { k, dir: 'asc' }))
+  function limpiar() {
+    setQ('')
+    setAreaId('')
+    setFiltro('todas')
   }
 
   const abrir = useCallback((id) => navegar(`/panel/flota/${id}`), [navegar])
 
   return (
     <>
-      <Cabecera titulo="Vehículos" bajada={esMovil ? 'Dónde está y cómo está cada unidad.' : 'Toda la flota en una sola tabla: estado, documentos y responsable de cada unidad.'}>
-        {!esMovil && <>
-        <Buscador valor={q} alCambiar={setQ} placeholder="Buscar unidad, placa, conductor o área…" />
-        <button
-          type="button"
-          className="pnl-btn"
-          onClick={() => exportarCSV(ordenadas, ahora)}
-          disabled={!ordenadas.length}
-        >
-          <Icono nombre="descargar" tam={16} />
-          Exportar CSV
-        </button>
-        {esGestorDeFlota && (
-          <button type="button" className="pnl-btn sutil" onClick={() => setCreandoArea(true)}>
-            <Icono nombre="pin" tam={16} />
-            Nueva área
-          </button>
-        )}
-        {esGestorDeFlota && (
-          <button type="button" className="pnl-btn" onClick={() => setAsignando({ area: areaId })}>
-            <Icono nombre="camion" tam={16} />
-            Agregar vehículos a un área
-          </button>
-        )}
-        </>}
-        {/* «Nueva unidad» no va aquí: crear unidades es del Administrador FOM y se hace en
-            Administración › Vehículos generales, que entra a la empresa y abre este mismo alta. */}
-      </Cabecera>
+      <CatalogoUnidades controlado={catalogo} alCambiar={setCatalogo} />
 
       {esGestorDeFlota && (
         <ModalAsignarArea
@@ -371,7 +257,7 @@ export default function Flota() {
         />
       )}
 
-      <div className="pnl-cuerpo">
+      <div className="dg-root">
         {estado === 'cargando' && <Cargando filas={8} />}
         {estado === 'error' && (
           <ErrorCarga
@@ -381,69 +267,51 @@ export default function Flota() {
         )}
 
         {estado === 'ok' && (
-          <>
-            <TiraMovil unidades={esMovil ? porArea : filtradas} />
-            <div className="pnl-grid k4 mv-solo-escritorio">
-              <Kpi titulo="Total de unidades" valor={lista.length} icono="camion" />
-              <Kpi
-                titulo="En marcha"
-                valor={enMarcha}
-                icono="velocidad"
-                tono="ok"
-                nota={f.cantidad(detenidas, 'detenida', 'detenidas')}
-              />
-              <Kpi
-                titulo="Requieren atención"
-                valor={atencion}
-                icono="alerta"
-                tono={atencion ? 'aviso' : 'ok'}
-                nota="Documentos en riesgo o sin responsable"
-              />
-              <Kpi
-                titulo="Sin conductor"
-                valor={sinConductor}
-                icono="gente"
-                tono={sinConductor ? 'malo' : 'ok'}
-                nota="Unidades sin conductor principal"
-              />
+          <section className="dg-directorio dg-flota" aria-label="Vehículos de la empresa">
+            <div className="dg-controles">
+              <div className="dg-barra dg-barra-equipo">
+                <Buscador valor={q} alCambiar={setQ} placeholder="Buscar placa, modelo, conductor o área"/>
+                <button type="button" className="dg-filtro" aria-controls="dg-opciones" aria-expanded={filtros} onClick={() => abrirFiltros(!filtros)}>
+                  <Icono nombre="filtro" tam={17}/>Filtros{nFiltros > 0 && <b>{nFiltros}</b>}
+                </button>
+                <details ref={acciones} className="fl-acciones"
+                  onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))e.currentTarget.open=false}}
+                  onKeyDown={e=>{if(e.key==='Escape'){acciones.current.open=false;acciones.current.querySelector('summary').focus()}}}>
+                  <summary>Acciones <Icono nombre="volver" tam={15}/></summary>
+                  <div onClick={()=>{acciones.current.open=false}}>
+                    <Link to="/panel/mapa"><Icono nombre="mapa"/>Centro de control</Link>
+                    <button type="button" onClick={()=>setCatalogo(true)}><Icono nombre="ver"/>Catálogo de fotos</button>
+                    <button type="button" onClick={()=>exportarCSV(ordenadas,ahora)} disabled={!ordenadas.length}><Icono nombre="descargar"/>Exportar CSV</button>
+                    {esGestorDeFlota && <>
+                      <button type="button" onClick={()=>setCreandoArea(true)}><Icono nombre="pin"/>Nueva área</button>
+                      <button type="button" onClick={()=>setAsignando({area:areaId})}><Icono nombre="camion"/>Asignar vehículos a un área</button>
+                    </>}
+                  </div>
+                </details>
+                {esAdmin && <button type="button" className="pnl-btn primario" aria-label="Nueva unidad" onClick={() => setCreando(true)}>
+                  <Icono nombre="mas" tam={16}/>{esMovil ? 'Nueva' : 'Nueva unidad'}
+                </button>}
+              </div>
+              <div id="dg-opciones" hidden={!filtros}>
+                <label>Estado<select value={filtro} onChange={e => setFiltro(e.target.value)}>
+                  {chipsEstado.map(o => <option key={o.v} value={o.v}>{o.t} ({o.n})</option>)}
+                </select></label>
+                <label>Área<select value={areaId} onChange={e => setAreaId(chipsArea.find(o => String(o.v) === e.target.value)?.v ?? '')}>
+                  {chipsArea.map(o => <option key={o.v} value={o.v}>{o.t} ({o.n})</option>)}
+                </select></label>
+                <label>Ordenar por<select value={orden.k + ':' + orden.dir} onChange={e => {
+                  const [k, dir] = e.target.value.split(':')
+                  setOrden({k, dir})
+                }}>
+                  {COLUMNAS.flatMap(c => ['asc','desc'].map(dir => <option key={c.k + dir} value={c.k + ':' + dir}>{c.t} · {dir === 'asc' ? 'Ascendente' : 'Descendente'}</option>))}
+                </select></label>
+              </div>
             </div>
-
-            {esMovil ? <>
-              <MapaFlotaMovil unidades={filtradas} cargando={vehiculos.estado === 'cargando'} novedadDe={novedadDe}
-                nombreConductor={nombreConductor} alAbrir={abrir} ahora={ahora} />
-              <BuscadorFiltrosMovil q={q} alBuscar={setQ} placeholder="Unidad, placa, conductor o área" titulo="Filtrar unidades"
-                grupos={[
-                  // El estado va en las pastillas de abajo; en la hoja, el área.
-                  { titulo: 'Área', opciones: chipsArea, valor: areaId, alCambiar: setAreaId, base: '' },
-                ]}
-                acciones={<>
-                  {esGestorDeFlota && <button type="button" className="pnl-btn sutil" onClick={() => setCreandoArea(true)}><Icono nombre="pin" tam={16} />Nueva área</button>}
-                  {esGestorDeFlota && <button type="button" className="pnl-btn" onClick={() => setAsignando({ area: areaId })}><Icono nombre="camion" tam={16} />Agregar vehículos a un área</button>}
-                  <button type="button" className="pnl-btn" onClick={() => exportarCSV(ordenadas, ahora)} disabled={!ordenadas.length}><Icono nombre="descargar" tam={16} />Exportar CSV</button>
-                </>} />
-              <PastillasRapidasMovil opciones={pastillas} valor={rapido} alCambiar={setRapido} />
-            </> : <>
-              <Chips opciones={chipsEstado} valor={filtro} alCambiar={setFiltro} />
-              <Chips opciones={chipsArea} valor={areaId} alCambiar={setAreaId} />
-            </>}
-
-            <div className="mv-flota-lista">
-            <Tarjeta
-              // En el teléfono no va la cuenta: la tira de arriba ya la dice, como en la app.
-              titulo={esMovil ? null : `${ordenadas.length} ${ordenadas.length === 1 ? 'unidad' : 'unidades'}`}
-              accion={(!esMovil || (esGestorDeFlota && areaId)) &&
-                <span className="pnl-chips" style={{ alignItems: 'center' }}>
-                  {esGestorDeFlota && areaId && (
-                    <button type="button" className="pnl-btn primario" onClick={() => setAsignando({ area: areaId })}>
-                      <Icono nombre="mas" tam={16} />
-                      Agregar vehículos a «{(areas.datos ?? []).find((a) => a.id === areaId)?.nombre ?? 'esta área'}»
-                    </button>
-                  )}
-                  <span className="pnl-link mv-solo-escritorio">Toca una fila para ver el expediente</span>
-                </span>
-              }
-              sinCuerpo
-            >
+            <div className="dg-total">
+              <h2 aria-live="polite">{f.cantidad(ordenadas.length, 'unidad', 'unidades')}<small>{ordenadas.filter(v => grupoEstado(v) === 'en_marcha').length} en marcha</small></h2>
+              {!!(q || nFiltros) && <button type="button" onClick={limpiar}>Limpiar filtros</button>}
+              <VistaDirectorio {...vista}/>
+            </div>
               {!lista.length && (
                 <Vacio
                   icono="camion"
@@ -461,115 +329,18 @@ export default function Flota() {
                       ? `Ninguna unidad coincide con «${q.trim()}».`
                       : 'Ninguna unidad cumple con los filtros seleccionados.'
                   }
-                  accion={
-                    <button
-                      type="button"
-                      className="pnl-btn"
-                      onClick={() => { setQ(''); setFiltro('todas'); setRapido('todas'); setAreaId('') }}
-                    >
-                      Limpiar filtros
-                    </button>
-                  }
                 />
               )}
-
-              {esMovil && ordenadas.length > 0 && <ListaMovil unidades={ordenadas} alAbrir={abrir} ahora={ahora} />}
-              {!esMovil && ordenadas.length > 0 && (
-                <div className="pnl-tabla-wrap mv-solo-escritorio">
-                  <table className="pnl-tabla">
-                    <thead>
-                      <tr>
-                        {COLUMNAS.map((c) => {
-                          const activa = orden.k === c.k
-                          return (
-                            <th
-                              key={c.k}
-                              className={`pnl-tabla-fila-link${c.num ? ' num' : ''}`}
-                              aria-sort={activa ? (orden.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
-                              tabIndex={0}
-                              title={`Ordenar por ${c.t}`}
-                              onClick={() => ordenarPor(c.k)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                  e.preventDefault()
-                                  ordenarPor(c.k)
-                                }
-                              }}
-                            >
-                              {c.t}
-                              {activa ? (orden.dir === 'asc' ? ' ▲' : ' ▼') : ''}
-                            </th>
-                          )
-                        })}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {ordenadas.map((v) => (
-                        <tr
-                          key={v.id}
-                          className="pnl-tabla-fila-link"
-                          tabIndex={0}
-                          role="link"
-                          aria-label={`Abrir el expediente de ${v.alias}, placa ${v.placa}`}
-                          onClick={() => abrir(v.id)}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter') {
-                              e.preventDefault()
-                              abrir(v.id)
-                            }
-                          }}
-                        >
-                          <td>
-                            <div className="pnl-vehicle-cell"><MiniFoto vehiculoId={v.id}><VehicleVisual modelo={v.modelo ?? ''} compacta /></MiniFoto><div className="pnl-doble">
-                              <b>{nombreUnidad(v)}</b>
-                              <span>{v.numero || '—'} · {v.marca} {v.modelo}</span>
-                            </div></div>
-                          </td>
-                          <td className="placa">{v.placa || '—'}</td>
-                          <td>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span>{v.areaNombre}</span>
-                              {esGestorDeFlota && (
-                                <button
-                                  type="button"
-                                  className="pnl-btn sutil"
-                                  style={{ minHeight: 30, padding: '2px 10px', fontSize: 12 }}
-                                  aria-label={`Cambiar el área de ${v.alias}`}
-                                  onClick={(e) => { e.stopPropagation(); setMoviendo(v) }}
-                                  onKeyDown={(e) => e.stopPropagation()}
-                                >
-                                  Cambiar
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                          <td>{nombreConductor(v)}</td>
-                          <td>
-                            <div className="pnl-doble">
-                              {/* La regla única: con señal, la marcha (y la velocidad si va rodando);
-                                  si no, cómo está y desde cuándo. */}
-                              <Tag color={v.senal.color}>{estadoSenal(v, ahora).texto}</Tag>
-                              {v.senal.marcha === 'en_marcha' && v.senal.velocidadKmh != null && (
-                                <span>{f.velocidad(v.senal.velocidadKmh)}</span>
-                              )}
-                            </div>
-                          </td>
-                          <td><TagDocumentos v={v} /></td>
-                          <td className="num">
-                            <Tag color={f.CLASE_SEMAFORO[f.rangoIndice(v.indiceSeguro)]}>
-                              {v.indiceSeguro}
-                            </Tag>
-                          </td>
-                          <td className="num">{f.km(v.km)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+              {ordenadas.length > 0 && (
+                esMovil && vista.lista ? (
+                  <ListaVirtualMovil unidades={ordenadas} renderUnidad={v => <UnidadEmpresa v={v} ahora={ahora} lista abrir={abrir} mover={esGestorDeFlota ? setMoviendo : null}/>}/>
+                ) : (
+                  <ul className={vista.lista ? 'dg-listado' : 'dg-galeria'} aria-label="Unidades">
+                    {ordenadas.map(v => <li key={v.id}><UnidadEmpresa v={v} ahora={ahora} lista={vista.lista} abrir={abrir} mover={esGestorDeFlota ? setMoviendo : null}/></li>)}
+                  </ul>
+                )
               )}
-            </Tarjeta>
-            </div>
-          </>
+          </section>
         )}
       </div>
       <ModalArea abierto={creandoArea} tenantId={sesion?.perfil?.empresaId ?? null} alCerrar={() => setCreandoArea(false)} alGuardar={() => { vehiculos.recargar(); areas.recargar() }} />
@@ -667,6 +438,7 @@ export function ModalNuevaUnidad({ abierto, areas, alCerrar, alGuardar, actor })
           <Campo etiqueta="Modelo">
             <input type="text" className="pnl-input" value={modelo} onChange={(e) => setModelo(e.target.value)} placeholder="Hilux" />
           </Campo>
+          <VistaModelo marca={marca} modelo={modelo} tipo={tipo} />
           <Campo etiqueta="Año">
             <input type="number" className="pnl-input" value={anio} onChange={(e) => setAnio(e.target.value)} placeholder="2026" />
           </Campo>
@@ -678,24 +450,16 @@ export function ModalNuevaUnidad({ abierto, areas, alCerrar, alGuardar, actor })
               <option value="otro">Maquinaria / otro equipo</option>
             </select>
           </Campo>
-          <Campo etiqueta="GPS (opcional)" ayuda="Puedes asignarlo después. Instalar el equipo no certifica sus señales ni funciones.">
+          <Campo grupo etiqueta="GPS (opcional)" ayuda="Puedes asignarlo después. Instalar el equipo no certifica sus señales ni funciones.">
             {gpsLibres === null && <p role="status">Consultando inventario…</p>}
             {errorGps && <p role="alert">{errorGps}</p>}
             {!errorGps && gpsLibres?.length === 0 && <p>No hay GPS disponibles. Puedes asignar uno después.</p>}
-            <select className="pnl-input" value={gpsId} onChange={(e) => setGpsId(e.target.value)}>
-              <option value="">Sin GPS · asignar después</option>
-              {(gpsLibres ?? []).map((g) => (
-                <option key={g.id} value={g.id}>{g.modelo} · {g.imei}</option>
-              ))}
-            </select>
+            <SelectorAsignacion tipo="gps" nombre="GPS libre" vacio="Sin GPS · asignar después" opciones={gpsLibres}
+              valor={gpsId} elegir={setGpsId} permiteQuitar/>
           </Campo>
-          <Campo etiqueta="Área (opcional)">
-            <select className="pnl-input" value={areaSel} onChange={(e) => setAreaSel(e.target.value)}>
-              <option value="">Sin asignar</option>
-              {areas.map((a) => (
-                <option key={a.id} value={a.id}>{a.nombre}</option>
-              ))}
-            </select>
+          <Campo grupo etiqueta="Área (opcional)">
+            <SelectorAsignacion tipo="area" nombre="Área" vacio="Sin asignar" opciones={areas}
+              valor={areaSel} elegir={setAreaSel} permiteQuitar/>
           </Campo>
 
           <div className="pnl-chips">
@@ -830,11 +594,9 @@ function ModalAsignarArea({ abierto, areas, vehiculos, areaInicial, alCerrar, al
 
   return (
     <Modal titulo="Agregar vehículos a un área" abierto={abierto} alCerrar={trabajando ? () => {} : alCerrar} ancho={620}>
-      <Campo etiqueta="¿A qué área?">
-        <select className="pnl-input" value={destino} disabled={trabajando} onChange={(e) => { setDestino(e.target.value); setMarcados(new Set()) }}>
-          <option value="">Sin área</option>
-          {areas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-        </select>
+      <Campo grupo etiqueta="¿A qué área?">
+        <SelectorAsignacion tipo="area" nombre="Área de destino" vacio="Sin área" opciones={areas}
+          valor={destino} elegir={id => { setDestino(id); setMarcados(new Set()) }} disabled={trabajando} permiteQuitar/>
       </Campo>
       <Campo etiqueta="Unidades que todavía no están ahí" ayuda="Marca las que quieres pasar. Su área actual aparece a la derecha.">
         <input className="pnl-input" value={q} disabled={trabajando} onChange={(e) => setQ(e.target.value)} placeholder="Buscar por alias, placa o área…" />
@@ -851,9 +613,10 @@ function ModalAsignarArea({ abierto, areas, vehiculos, areaInicial, alCerrar, al
             {candidatos.map((v) => (
               <label key={v.id} className="pnl-fila" style={{ cursor: 'pointer' }}>
                 <input type="checkbox" checked={marcados.has(v.id)} disabled={trabajando} onChange={() => alternar(v.id)} />
+                <ImagenOpcion tipo="unidad" item={v}/>
                 <div className="pnl-fila-txt">
-                  <b>{nombreUnidad(v)}</b>
-                  <span>{v.placa || '—'} · {v.marca} {v.modelo}</span>
+                  <b>{etiquetaUnidad(v)}</b>
+                  <span>{v.marca} {v.modelo}</span>
                 </div>
                 <em>{v.areaNombre}</em>
               </label>
@@ -897,11 +660,9 @@ function ModalMoverUnidad({ unidad, areas, alCerrar, alGuardar }) {
   }
   return (
     <Modal titulo={unidad ? `Área de ${unidad.alias}` : ''} abierto={Boolean(unidad)} alCerrar={alCerrar} ancho={460}>
-      <Campo etiqueta="Área" error={error} ayuda="Ubicación, sector o contrato al que responde la unidad.">
-        <select className="pnl-input" value={destino} onChange={(e) => setDestino(e.target.value)}>
-          <option value="">Sin área</option>
-          {areas.map((a) => <option key={a.id} value={a.id}>{a.nombre}</option>)}
-        </select>
+      <Campo grupo etiqueta="Área" error={error} ayuda="Ubicación, sector o contrato al que responde la unidad.">
+        <SelectorAsignacion tipo="area" nombre="Área" vacio="Sin área" opciones={areas}
+          valor={destino} elegir={setDestino} permiteQuitar/>
       </Campo>
       <div className="pnl-chips">
         <button type="button" className="pnl-btn primario" onClick={confirmar} disabled={guardando || destino === (unidad?.areaId ?? '')}>{guardando ? 'Guardando…' : 'Guardar'}</button>

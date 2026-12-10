@@ -196,13 +196,13 @@ test('conectado nuevo: pide ?scope=today, trae el detalle de la hecha y el estad
     const { inspeccionConductor: insp } = await conectado()
     const llamadas = servidor((url) => {
       if (url.includes('/inspection-templates')) return { cuerpo: RESPUESTA_NUEVA }
-      if (url.endsWith('/mobile/inspections/insp-9')) {
+      if (url.endsWith('/driver-operations/inspections/insp-9')) {
         return { cuerpo: { inspection: { id: 'insp-9', result: 'aprobada_con_observaciones', kind: 'daily', inspectionDate: '2026-10-27', submittedAt: '2026-10-27T11:02:13.120Z', vehicleId: 'v1', vehicleCode: 'U-001', driverName: 'Ana Pérez', driverUserId: 'usr-009', templateName: 'Inspección diaria' }, findings: [] } }
       }
       return { estado: 404, cuerpo: { message: 'Cannot GET x' } }
     })
     const r = await insp.planillasDeHoy({ id: 'v1', tipo: 'camioneta', numero: 'U-001' }, { empresaId: YO.empresaId })
-    assert.equal(llamadas[0].url, '/fom-api/api/v1/mobile/vehicles/v1/inspection-templates?scope=today')
+    assert.equal(llamadas[0].url, '/fom-api/api/v1/console/driver-operations/vehicles/v1/inspection-templates?scope=today')
     assert.equal(r.nuevo, true)
     assert.equal(r.motivo, null)
     assert.deepEqual(r.planillas.map((p) => [p.id, p.dueToday, Boolean(p.hecha)]), [['tpl-turno', true, false], ['tpl-diaria', true, true], ['tpl-sabado', false, false]])

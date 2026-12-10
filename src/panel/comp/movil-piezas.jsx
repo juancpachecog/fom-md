@@ -1,6 +1,5 @@
-import { useContext, useLayoutEffect, useRef } from 'react'
-import { Link, NavLink, useLocation } from 'react-router-dom'
-import LogoFom from '../../components/LogoFom'
+import { useContext } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Icono } from '../Iconos'
 import { useSesion } from '../useSesion'
 import { areaDe } from '../roles'
@@ -9,7 +8,7 @@ import { MovilContexto } from './movil-navegacion'
 
 /**
  * Las piezas de la app para la web en el teléfono (encabezado-fom.tsx,
- * screen-header.tsx y app-tab-bar.tsx). Solo se montan bajo 768 px; los
+ * screen-header.tsx). Solo se montan bajo 768 px; los
  * estilos están en styles/movil-app.css.
  */
 
@@ -39,22 +38,29 @@ export function IconoMovil({ nombre, tam = 20 }) {
 }
 
 /**
- * LA BARRA DE ARRIBA DEL TELÉFONO: una sola pieza de 52 px en todas las
- * pantallas. A la izquierda un botón de 44 (menú o atrás); en medio el nombre
- * de la pantalla y, debajo, la empresa (logo de 18 + nombre, en una línea);
- * a la derecha la campana o el logo FOM. Pegada arriba en todas las pantallas;
- * sobre un mapa (`flotante`) flota como el buscador. Estilos: movil-app.css.
+ * Menú o volver, contexto de la sección, alertas y perfil.
+ * Sobre el mapa se agrupan los controles
+ * en una sola superficie para conservar el contraste con las calles.
  */
 function BarraMovil({ izquierda, titulo, linea, derecha, flotante = false, clase = '' }) {
+  const {perfil, sinLeer = 0} = useContext(MovilContexto) ?? {}
+  const iniciales = perfil?.iniciales || perfil?.nombre?.slice(0,1) || 'F'
   return (
     <header className={`mv-barra${flotante ? ' flotante' : ''}${clase ? ` ${clase}` : ''}`}>
       <div className="mv-barra-caja">
         {izquierda}
         <div className="mv-barra-centro">
-          <b className="mv-barra-titulo">{titulo}</b>
+          <h1 className="mv-barra-titulo">{titulo}</h1>
           {linea && <span className="mv-barra-linea">{linea}</span>}
         </div>
-        {derecha}
+        {derecha ?? <Link to="/panel/alertas" className="mv-barra-boton" aria-label={sinLeer ? 'Alertas, '+sinLeer+' sin leer' : 'Alertas'}>
+          <Icono nombre="campana" tam={21}/>
+          {sinLeer>0&&<span className="mv-insignia" aria-hidden="true">{sinLeer>99?'99+':sinLeer}</span>}
+        </Link>}
+        <Link to="/panel/mi-perfil" className="mv-cuenta" aria-label={'Mi perfil · '+(perfil?.nombre||'FOM')}>
+          <span><strong>{perfil?.nombre}</strong><small>{perfil?.rolNombre}</small></span>
+          <b>{iniciales}</b>
+        </Link>
       </div>
     </header>
   )
@@ -75,7 +81,7 @@ function BotonMenu() {
 /**
  * EL ENCABEZADO DE LAS PESTAÑAS: ☰, el nombre de la pestaña con la empresa
  * debajo (`marca`, o el texto `nombre` si no hay marca) y la campana con su
- * globo. Mi perfil ya está en la barra de abajo: aquí no se repite el avatar.
+ * globo. El avatar abre el perfil propio.
  *
  * Al conductor la campana le cuenta SUS avisos (su unidad, las órdenes que
  * reportó y sus papeles), como encabezado-fom de la app, y no los de toda la
@@ -105,86 +111,21 @@ export function MovilEncabezado({ seccion, nombre, marca = null, sinLeer, etique
 }
 
 /**
- * EL ENCABEZADO DE LAS PANTALLAS EMPUJADAS (fichas, Centro de control,
- * Reportes…): atrás, el título con la empresa debajo y el logo FOM pequeño a
- * la derecha como firma.
+ * Las fichas conservan Volver junto al menú, el título, la empresa y los accesos personales.
  */
 export function MovilPantalla({ titulo, marca = null, alVolver, flotante = false }) {
   return (
     <BarraMovil
       clase="mv-pila"
       flotante={flotante}
-      izquierda={(
+      izquierda={(<>
+        <BotonMenu />
         <button type="button" className="mv-barra-boton" aria-label="Volver" onClick={alVolver}>
           <Icono nombre="volver" tam={22} />
         </button>
-      )}
+      </>)}
       titulo={titulo}
       linea={marca}
-      derecha={<LogoFom decorativo className="mv-barra-logo" />}
     />
-  )
-}
-
-/**
- * EL DOCK: la barra de pestañas flotante, con el nombre bajo cada ícono y la
- * píldora del activo (#173553, texto #8BC6FF) detrás del ícono.
- *
- * La píldora es UNA sola pieza que se desliza de pestaña en pestaña (T-184):
- * se mide dónde está el ícono activo y se mueve con transform. La primera
- * vez se coloca sin animar; después, con el resorte de movimiento.css.
- */
-export function MovilBarra({ pestanas }) {
-  const { pathname } = useLocation()
-  const dock = useRef(null)
-  const indicador = useRef(null)
-
-  useLayoutEffect(() => {
-    const caja = dock.current
-    const pieza = indicador.current
-    if (!caja || !pieza) return undefined
-    let cuadro = 0
-    const colocar = () => {
-      const activa = caja.querySelector('.mv-pestana.activa .mv-pildora')
-      if (!activa) { caja.removeAttribute('data-indicador'); return }
-      // Con offsets y no con getBoundingClientRect: la escala del toque no la descuadra.
-      let x = 0
-      let y = 0
-      for (let el = activa; el && el !== caja; el = el.offsetParent) { x += el.offsetLeft; y += el.offsetTop }
-      const estado = caja.getAttribute('data-indicador')
-      // Ya estaba colocada: la transición se enciende ANTES de moverla.
-      if (estado === 'medido') caja.setAttribute('data-indicador', 'listo')
-      pieza.style.transform = `translate3d(${x}px, ${y}px, 0)`
-      if (!estado) {
-        // Primera vez: en su sitio sin deslizarse; el resorte, desde el próximo cambio.
-        caja.setAttribute('data-indicador', 'medido')
-        cuadro = requestAnimationFrame(() => { cuadro = requestAnimationFrame(() => caja.setAttribute('data-indicador', 'listo')) })
-      }
-    }
-    colocar()
-    const observador = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(colocar)
-    observador?.observe(caja)
-    return () => { observador?.disconnect(); cancelAnimationFrame(cuadro) }
-  }, [pathname, pestanas.length])
-
-  return (
-    <nav className="mv-dock-zona" aria-label="Pestañas">
-      <div className="mv-dock" ref={dock}>
-        <span className="mv-dock-indicador" ref={indicador} aria-hidden="true" />
-        {pestanas.map(p => (
-          <NavLink
-            key={p.a}
-            to={p.a}
-            end
-            // El nombre entero para quien navega a ciegas, aunque se vea el corto.
-            aria-label={p.largo ?? p.texto}
-            className={({ isActive }) => `mv-pestana${isActive ? ' activa' : ''}`}
-          >
-            <span className="mv-pildora"><IconoMovil nombre={p.icono} tam={20} /></span>
-            <span className="mv-etiqueta">{p.corto ?? p.texto}</span>
-          </NavLink>
-        ))}
-      </div>
-    </nav>
   )
 }

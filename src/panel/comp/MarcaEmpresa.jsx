@@ -34,7 +34,7 @@ export default function MarcaEmpresa({ global = false, nota = true, compacta = f
           : <LogoEmpresa key={marca.empresaId ?? 'sin-id'} empresaId={marca.empresaId} nombre="" respaldo={monograma} />}
       </span>
       <span className="marca-empresa-texto">
-        <b className="marca-empresa-nombre">{marca.nombre}</b>
+        <b className="marca-empresa-nombre">{compacta && global ? 'Administración FOM' : marca.nombre}</b>
         {nota && marca.nota && <small className="marca-empresa-nota">{marca.nota}</small>}
       </span>
       {/* A la vista, corto: el texto entero ya lo lee el lector de pantalla en la nota. */}

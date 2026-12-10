@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { etiquetaUnidad, nombreUnidad } from '../datos/nombreUnidad'
 import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { vehicleMarkerSvg, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
+import useGruposVehiculos from './useGruposVehiculos'
+import { aplicarGrupoAlMarcador, ZOOM_MAXIMO_GRUPOS } from './gruposVehiculos'
 import { AZUL_ESTELA_FOM, pintarCola, pintarRuta } from './rutaMapbox'
 import CapasMapa from './CapasMapa'
 import HerramientasRuta from './HerramientasRuta'
@@ -10,6 +12,7 @@ import { RADIO_GRUPO_PX, TIPOS_EVENTO, geojsonEventos, metrosPorPixel, partesEve
 import * as fmt from '../datos/formato'
 import { emparejarPuntos, emparejarViajes, rutaConTrafico } from '../datos/mapboxApi'
 import { CLAVES_COLOR, coloresDe, configDe, estiloDe, guardarPrefs, leerPrefs, luzEfectiva, sin3d } from './mapaPrefs'
+import { IMAGEN_RESPALDO, LUGARES_RESPALDO, sateliteRespaldo } from './sateliteRespaldo'
 import '../../styles/fleet-map.css'
 import '../../styles/mapa-mapbox.css'
 
@@ -51,7 +54,7 @@ const GRUPO_MAX_GLOBO = 30
 // Un punto de la cola reconocible entre refrescos (la cola se corre: entran puntos y salen otros).
 const marcaDe = (p) => `${p.hora}|${p.lat}|${p.lng}`
 /** Lo que flota sobre el mapa y no debe tapar lo que se encuadra (la leyenda y el pie no cuentan). */
-const PIEZAS_ENCIMA = '.control-search, .control-filters, .control-panel, .mapa-capas, .mapa-herr, .fleet-card.flotante'
+const PIEZAS_ENCIMA = '.cc-explorador, .control-search, .control-filters, .control-panel, .mapa-capas, .mapa-herr, .fleet-card.flotante'
 
 /**
  * Desliza los marcadores de su posición a la nueva (ver MapaLibre.jsx) con UN solo bucle
@@ -72,13 +75,13 @@ function crearDeslizador(ms = 1200) {
     if (activos.size) cuadro = requestAnimationFrame(paso)
   }
   return {
-    mover(id, marcador, destino) {
+    mover(id, marcador, destino, animar) {
       activos.delete(id)
       const origen = marcador.getLngLat()
       const dLng = destino[0] - origen.lng
       const dLat = destino[1] - origen.lat
       // Sin animación si el usuario la pidió así, si no se movió o si «saltó» lejos.
-      if (sinMovimiento() || Math.abs(dLat) > 0.05 || Math.abs(dLng) > 0.05 || (dLat === 0 && dLng === 0)) {
+      if (!animar || sinMovimiento() || Math.abs(dLat) > 0.05 || Math.abs(dLng) > 0.05 || (dLat === 0 && dLng === 0)) {
         marcador.setLngLat(destino)
         return
       }
@@ -94,10 +97,97 @@ function crearDeslizador(ms = 1200) {
   }
 }
 
+// En Mercator cenital un arrastre desplaza todos los puntos la misma distancia.
+// Se traslada una única superficie, sin un listener de Mapbox por cada vehículo.
+// El margen permite que entren unidades desde fuera antes de renovar el origen.
+function capaUnidades(m, marcadores, raiz) {
+  const grupo = document.createElement('div')
+  grupo.className = 'mapa-unidades'
+  m.getCanvasContainer().appendChild(grupo)
+  const margen = 192
+  let centro, origen, zoom, rumbo, ancho, alto
+  let dx = 0
+  let dy = 0
+  const colocar = (marca) => {
+    const { el, posicion } = marca
+    const punto = m.project(posicion)
+    const x = punto.x - dx
+    const y = punto.y - dy
+    const fuera = x < -margen - MARKER_SIZE[0] || x > ancho + margen + MARKER_ANCHOR[0]
+      || y < -margen - MARKER_SIZE[1] || y > alto + margen + MARKER_ANCHOR[1]
+    if (fuera !== el.hidden) el.hidden = fuera
+    if (fuera) return
+    // El motor de mapas ya ha compuesto el cuadro. No se agrega otro rAF.
+    const tx = Math.round(x) - MARKER_ANCHOR[0]
+    const ty = Math.round(y) - MARKER_ANCHOR[1]
+    if (marca.x === tx && marca.y === ty) return
+    marca.x = tx
+    marca.y = ty
+    el.style.transform = `translate(${tx}px,${ty}px)`
+  }
+  const recalcular = () => {
+    centro = m.getCenter()
+    origen = m.project(centro)
+    zoom = m.getZoom()
+    rumbo = m.getBearing()
+    dx = dy = 0
+    grupo.style.transform = ''
+    marcadores.forEach(colocar)
+  }
+  const medir = () => {
+    ancho = m.getContainer().clientWidth
+    alto = m.getContainer().clientHeight
+    recalcular()
+  }
+  const mover = () => {
+    if (zoom !== m.getZoom() || rumbo !== m.getBearing()) return recalcular()
+    const ahora = m.project(centro)
+    dx = ahora.x - origen.x
+    dy = ahora.y - origen.y
+    if (Math.abs(dx) > margen || Math.abs(dy) > margen) return recalcular()
+    grupo.style.transform = `translate3d(${dx}px,${dy}px,0)`
+  }
+  const inicio = () => raiz.classList.add('moviendo-mapa')
+  const fin = () => {
+    raiz.classList.remove('moviendo-mapa')
+    if (dx || dy) recalcular()
+  }
+  medir()
+  m.on('movestart', inicio)
+  m.on('move', mover)
+  m.on('resize', medir)
+  m.on('moveend', fin)
+  return {
+    crear(el, v) {
+      const marca = {
+        el, posicion: { lng: v.lng, lat: v.lat },
+        getLngLat() { return marca.posicion },
+        setLngLat([lng, lat]) {
+          marca.posicion = { lng, lat }
+          colocar(marca)
+        },
+        getElement() { return el },
+        remove() { el.remove() },
+      }
+      colocar(marca)
+      grupo.appendChild(el)
+      return marca
+    },
+    quitar() {
+      m.off('movestart', inicio)
+      m.off('move', mover)
+      m.off('resize', medir)
+      m.off('moveend', fin)
+      raiz.classList.remove('moviendo-mapa')
+      grupo.remove()
+    },
+  }
+}
+
 /** Elemento HTML de un marcador de unidad (el SVG, el mismo de Leaflet y Google, lo pone `pintarUnidad`). */
 function elementoUnidad() {
   const el = document.createElement('div')
-  el.className = 'fleet-marker'
+  el.className = 'mapboxgl-marker fleet-marker'
   el.style.width = `${MARKER_SIZE[0]}px`
   el.style.height = `${MARKER_SIZE[1]}px`
   el.setAttribute('role', 'button')
@@ -114,19 +204,19 @@ function pintarUnidad(el, v, sel) {
   // Sin señal o sin ubicación, el texto accesible y el globo del cursor dicen cuánto lleva así.
   const sinSenal = estado.clave === 'sin_senal' || estado.clave === 'sin_ubicacion'
   const texto = sinSenal ? estado.senal.texto : estado.texto
-  const firma = [sel ? 1 : 0, v.placa ?? '', nombreUnidad(v), v.rumbo ?? '', estado.clave, texto].join('|')
+  const firma = [sel ? 1 : 0, v.placa ?? '', nombreUnidad(v), v.rumbo ?? '', v.marca, v.modelo, v.tipo, v.color, estado.clave, texto].join('|')
   if (el.dataset.firma === firma) return
   el.dataset.firma = firma
   el.innerHTML = vehicleMarkerSvg(v, sel)
   el.classList.toggle('selected', sel)
   el.style.zIndex = sel ? '1000' : '0'
   el.title = `${etiquetaUnidad(v)}${sinSenal ? ` · ${texto}` : ''}`
-  el.setAttribute('aria-label', `${nombreUnidad(v)}, ${texto}`)
+  el.setAttribute('aria-label', `${etiquetaUnidad(v)}, ${texto}`)
   el.setAttribute('aria-pressed', String(sel))
 }
 
 // La etiqueta de un marcador en pantalla, respecto a su punto (ver vehicleMarker.js), para ver choques.
-const ETIQUETA = { dx: 20, dy: -37, w: 125, h: 48 }
+const ETIQUETA = { dx: 29, dy: -37, w: 125, h: 48 }
 
 /**
  * Apaga las etiquetas que chocan con otra (siguen saliendo al pasar el cursor o con el foco);
@@ -159,7 +249,7 @@ function ordenarEtiquetas(m, vehiculos, marcadores, seleccionado, enRuta) {
   if (i > 0) lista.unshift(...lista.splice(i, 1))
   for (const v of lista) {
     const el = marcadores.get(v.id)?.getElement()
-    if (!el) continue
+    if (!el || el.classList.contains('en-grupo-vehiculos')) continue
     const elegida = v.id === seleccionado
     // Con un recorrido en pantalla solo la elegida lleva etiqueta: no hace falta medir nada.
     if (enRuta) {
@@ -177,12 +267,24 @@ function ordenarEtiquetas(m, vehiculos, marcadores, seleccionado, enRuta) {
 }
 
 /** Todo el `config.basemap` del estilo: opciones y, si tocan, los colores de noche de FOM. */
-const configCompleta = (prefs) => ({ ...configDe(prefs), ...coloresDe(prefs) })
+const configCompleta = (prefs) => ({
+  ...configDe(prefs), ...coloresDe(prefs),
+  // La foto conserva su luz natural incluso si las calles se consultan de noche.
+  ...(prefs.vista === 'satelite' ? { lightPreset: 'day' } : {}),
+})
 
 // Lo último que se le dio a `config.basemap` de cada mapa, para tocar solo lo que cambió.
 const configAplicada = new WeakMap()
 // Qué vista (calles o satélite) tiene cargada cada mapa, para saber si al reutilizarlo hay que cambiar de estilo.
 const vistaAplicada = new WeakMap()
+const FOTO_RESPALDO = 'satelite-respaldo'
+const CALLES_RESPALDO = 'satelite-sin-imagen'
+const IMAGEN_ALTERNATIVA = {
+  permitirEsri: import.meta.env.DEV ||
+    (import.meta.env.MODE === 'demo' && import.meta.env.VITE_FOM_PRESENTACION === '1'),
+  url: import.meta.env.VITE_FOM_IMAGERY_URL?.trim(),
+  atribucion: import.meta.env.VITE_FOM_IMAGERY_ATTRIBUTION?.trim(),
+}
 // El control de acercar/alejar que lleva cada mapa (null si lleva la pastilla MAPA/SAT del teléfono).
 const controlNav = new WeakMap()
 // El mapa de la pantalla que se acaba de dejar. Crear un mapa de Mapbox cuesta una «carga de mapa»
@@ -200,6 +302,14 @@ let mapaGuardado = null
  * nunca hace nada; antes se reponían ~10 opciones y se leían y escribían 9 colores en cada carga.
  */
 function aplicarConfig(mapa, prefs) {
+  const vista = vistaAplicada.get(mapa)
+  if (vista === FOTO_RESPALDO) {
+    const visibilidad = prefs.lugares ? 'visible' : 'none'
+    if (mapa.getLayer(LUGARES_RESPALDO) && mapa.getLayoutProperty(LUGARES_RESPALDO, 'visibility') !== visibilidad)
+      mapa.setLayoutProperty(LUGARES_RESPALDO, 'visibility', visibilidad)
+    return
+  }
+  if (vista === CALLES_RESPALDO) prefs = { ...prefs, vista: 'calles' }
   const previa = configAplicada.get(mapa) ?? {}
   const nueva = configCompleta(prefs)
   const poner = (clave, valor) => {
@@ -216,6 +326,15 @@ function aplicarConfig(mapa, prefs) {
     if (porDefecto != null) poner(clave, porDefecto)
   }
   configAplicada.set(mapa, nueva)
+}
+
+function cargarEstilo(mapa, prefs, vista = prefs.vista, alternativo = null) {
+  const base = vista === CALLES_RESPALDO ? { ...prefs, vista: 'calles' } : prefs
+  const config = configCompleta(base)
+  configAplicada.set(mapa, config)
+  vistaAplicada.set(mapa, vista)
+  if (alternativo) mapa.setStyle(alternativo, { diff: false })
+  else mapa.setStyle(estiloDe(base), { config: { basemap: config }, diff: false })
 }
 
 /**
@@ -257,6 +376,8 @@ export default function MapaMapbox({
   // Como el mapa de la app (mapa-fom-dom.tsx): sin acercar/alejar ni panel de
   // capas, solo la pastilla «MAPA»/«SAT» que cambia la vista. La usa el teléfono.
   pildoraVista = false,
+  selectorVista = false,
+  agruparVehiculos = false,
   // Mi unidad del conductor, como la app (`estelaFom`): la cola azul FOM, continua y algo más
   // gruesa. Sin ella (Centro de control y demás), punteada y del color del tema.
   estelaFom = false,
@@ -265,6 +386,7 @@ export default function MapaMapbox({
   const mapa = useRef(null)
   const gl = useRef(null)
   const marcadores = useRef(new Map())
+  const unidades = useRef(null)
   // Dónde debe quedar cada marcador (la última posición del GPS), aunque aún se esté deslizando.
   const destinos = useRef(new Map())
   const deslizador = useRef(null)
@@ -299,6 +421,7 @@ export default function MapaMapbox({
   const estiloListo = useRef(false)
   const [listo, setListo] = useState(0)
   const [prefs, setPrefs] = useState(() => leerPrefs())
+  const [falloFoto, setFalloFoto] = useState(false)
   const prefsRef = useRef(prefs)
   prefsRef.current = prefs
   const [luzActual, setLuzActual] = useState(() => luzEfectiva(prefs))
@@ -316,6 +439,8 @@ export default function MapaMapbox({
 
   // Llegada de la unidad elegida (Directions de Mapbox, con el tráfico de ahora)
   const [herr, setHerr] = useState(HERR_VACIO)
+  const llegadaActual = useRef(null)
+  llegadaActual.current = herr.llegada
   const modoDestino = useRef(false)
   const llegadaCapa = useRef(null)
   const elegirDestinoRef = useRef(null)
@@ -325,6 +450,14 @@ export default function MapaMapbox({
     llegadaCapa.current?.quitar?.()
     llegadaCapa.current = null
     setHerr(HERR_VACIO)
+  }
+
+  const prepararCambioEstilo = () => {
+    for (const capa of [ruta, colaCapa, eventosCapa, llegadaCapa]) {
+      capa.current?.quitar?.()
+      capa.current = null
+    }
+    estiloListo.current = false
   }
 
   /**
@@ -427,6 +560,7 @@ export default function MapaMapbox({
 
     /** Pone en el mapa lo de ESTE montaje. `respondida`: ya cargó antes, no hace falta vigilarlo. */
     const enganchar = (m, respondida) => {
+      unidades.current = capaUnidades(m, marcadoresActivos, raiz)
       // Si en 25 s no cargó nada, el token o la red fallaron: se avisa para volver a Leaflet.
       // El estilo llegó = el token sirve; con eso basta. Si la pestaña está en segundo
       // plano el navegador no dibuja y Mapbox no avanza: se espera a que vuelva al frente
@@ -441,10 +575,28 @@ export default function MapaMapbox({
         }, 25000)
       }
       if (!respondio) vigilar()
+      const usarRespaldo = (vista, alternativo = null) => {
+        queueMicrotask(() => {
+          if (cancelado || vistaAplicada.get(m) !== vista) return
+          prepararCambioEstilo()
+          setFalloFoto(!alternativo)
+          cargarEstilo(m, prefsRef.current, alternativo ? FOTO_RESPALDO : CALLES_RESPALDO, alternativo)
+        })
+      }
       const alError = (e) => {
         const error = e?.error
         const estado = error?.status ?? error?.statusCode
         const texto = String(error?.message || '')
+        const vista = vistaAplicada.get(m)
+        const errorSatelite = /satellite/iu.test([e.sourceId, error?.url, texto].join(' '))
+        if (vista === 'satelite' && errorSatelite) {
+          usarRespaldo(vista, sateliteRespaldo(IMAGEN_ALTERNATIVA, prefsRef.current.lugares))
+          return
+        }
+        if (vista === FOTO_RESPALDO && e.sourceId === IMAGEN_RESPALDO) {
+          usarRespaldo(vista)
+          return
+        }
         if (estado === 401 || estado === 403 || /access token/iu.test(texto)) {
           console.warn('[mapa] Mapbox rechazó el token; se usa el mapa de respaldo:', texto)
           window.clearTimeout(vigilante)
@@ -460,12 +612,19 @@ export default function MapaMapbox({
         estiloListo.current = true
         aplicarConfig(m, prefsRef.current)
         aplicarEfectos(m)
+        const llegada = llegadaActual.current
+        if (llegada && !llegadaCapa.current) {
+          llegadaCapa.current = pintarLlegada(gl.current, m, {
+            trazo: llegada.trazo, destino: llegada.destino,
+            mapaClaro: mapaClaro(prefsRef.current),
+          })
+        }
         setListo((n) => n + 1)
       }
-      // Los carros se achican al alejar el mapa y, muy lejos, se apagan las etiquetas.
+      // Los marcadores se achican al alejar el mapa y, muy lejos, se apagan las etiquetas.
       const ajustarMarcadores = () => {
         const z = m.getZoom()
-        const k = Math.max(0.4, Math.min(0.85, 0.4 + (z - 9) * 0.075))
+        const k = Math.max(0.48, Math.min(1, 0.55 + (z - 9) * 0.09))
         raiz.style.setProperty('--marcador-k', String(k))
         raiz.dataset.zoom = z <= 12 ? 'lejos' : 'cerca'
       }
@@ -476,14 +635,21 @@ export default function MapaMapbox({
       m.on('error', alError)
       m.on('load', alCargar)
       m.on('style.load', alEstilo)
+      // La etiqueta queda horizontal al girar. El rumbo permanece relativo al norte.
+      const orientar = () => raiz.style.setProperty('--fom-norte', `${-m.getBearing()}deg`)
+      orientar()
+      m.on('rotate', orientar)
       m.on('zoomend', ajustarMarcadores)
       m.on('click', alClic)
       ajustarMarcadores()
       return () => {
         window.clearTimeout(vigilante)
+        unidades.current?.quitar()
+        unidades.current = null
         m.off('error', alError)
         m.off('load', alCargar)
         m.off('style.load', alEstilo)
+        m.off('rotate', orientar)
         m.off('zoomend', ajustarMarcadores)
         m.off('click', alClic)
       }
@@ -510,13 +676,13 @@ export default function MapaMapbox({
       soltar = enganchar(m, true)
       m.resize()
       const p = prefsRef.current
-      if (vistaAplicada.get(m) !== p.vista) {
+      const vista = vistaAplicada.get(m)
+      const reutilizable = vista === p.vista || (p.vista === 'satelite' && [FOTO_RESPALDO, CALLES_RESPALDO].includes(vista))
+      setFalloFoto(vista === CALLES_RESPALDO && reutilizable)
+      if (!reutilizable) {
         // Cambió calles/satélite mientras estaba guardado: `style.load` lo deja listo.
         estiloListo.current = false
-        const config = configCompleta(p)
-        configAplicada.set(m, config)
-        vistaAplicada.set(m, p.vista)
-        m.setStyle(estiloDe(p), { config: { basemap: config } })
+        cargarEstilo(m, p)
       } else {
         estiloListo.current = true
         aplicarConfig(m, p)
@@ -559,6 +725,11 @@ export default function MapaMapbox({
             dragRotate: true,
             touchPitch: false,
             pitchWithRotate: false,
+            // Evitar cuadros extra de fundido al detener el zoom y teselas de
+            // copias del mundo fuera de la operación.
+            fadeDuration: 0,
+            renderWorldCopies: false,
+
           })
           configAplicada.set(m, config)
           vistaAplicada.set(m, p.vista)
@@ -654,6 +825,7 @@ export default function MapaMapbox({
     // Sin 3D: si el panel «Capas» todavía manda edificios, relieve o vista 3D, se ignoran.
     const nuevas = sin3d(pedidas)
     const previas = prefsRef.current
+    prefsRef.current = nuevas
     setPrefs(nuevas)
     guardarPrefs(nuevas)
     setLuzActual(luzEfectiva(nuevas))
@@ -661,18 +833,11 @@ export default function MapaMapbox({
     if (!m) return
     if (nuevas.vista !== previas.vista) {
       // Al cambiar de estilo se pierden recorrido y cola; `style.load` los vuelve a pintar.
-      ruta.current?.quitar?.()
-      ruta.current = null
-      colaCapa.current?.quitar?.()
-      colaCapa.current = null
-      eventosCapa.current?.quitar?.()
-      eventosCapa.current = null
       limpiarHerramientas()
-      estiloListo.current = false
-      const config = configCompleta(nuevas)
-      configAplicada.set(m, config)
-      vistaAplicada.set(m, nuevas.vista)
-      m.setStyle(estiloDe(nuevas), { config: { basemap: config } })
+      llegadaActual.current = null
+      prepararCambioEstilo()
+      setFalloFoto(false)
+      cargarEstilo(m, nuevas)
     } else if (estiloListo.current) {
       aplicarConfig(m, nuevas)
       aplicarEfectos(m)
@@ -680,16 +845,30 @@ export default function MapaMapbox({
     }
   }
 
+  const reintentarFoto = () => {
+    const m = mapa.current
+    if (!m) return
+    prepararCambioEstilo()
+    setFalloFoto(false)
+    cargarEstilo(m, prefsRef.current)
+  }
+
   // Ordenar etiquetas una vez por cuadro como mucho, leyendo todo de refs: al terminar de
   // mover el mapa y cuando cambian las unidades, la elegida o el recorrido.
   const ordenarLuego = () => {
-    if (ordenCuadro.current) return
+    if (ordenCuadro.current || mapa.current?.isMoving()) return
     ordenCuadro.current = requestAnimationFrame(() => {
       ordenCuadro.current = 0
       const m = mapa.current
       if (!m) return
       const enRuta = Boolean(viajesRef.current?.length || paradasRef.current?.length)
-      ordenarEtiquetas(m, vehiculosRef.current, marcadores.current, seleccionadoRef.current, enRuta)
+      // En vista lejana el CSS ya oculta todas las etiquetas salvo la elegida.
+      // Al acercarse, moveend vuelve a calcular las colisiones.
+      if (m.getZoom() <= 12) {
+        marcadores.current.get(seleccionadoRef.current)?.getElement().classList.remove('is-muted')
+      } else {
+        ordenarEtiquetas(m, vehiculosRef.current, marcadores.current, seleccionadoRef.current, enRuta)
+      }
     })
   }
 
@@ -728,9 +907,7 @@ export default function MapaMapbox({
               pulsar(id, false)
             }
           }
-          mk = new mapboxgl.Marker({ element: el, anchor: 'top-left', offset: [-MARKER_ANCHOR[0], -MARKER_ANCHOR[1]] })
-            .setLngLat([v.lng, v.lat])
-            .addTo(m)
+          mk = unidades.current.crear(el, v)
           marcadores.current.set(v.id, mk)
           destinos.current.set(v.id, `${v.lng},${v.lat}`)
         } else {
@@ -739,7 +916,7 @@ export default function MapaMapbox({
           const destino = `${v.lng},${v.lat}`
           if (destinos.current.get(v.id) !== destino) {
             destinos.current.set(v.id, destino)
-            deslizador.current.mover(v.id, mk, [v.lng, v.lat])
+            deslizador.current.mover(v.id, mk, [v.lng, v.lat], estadoUnidad(v).clave === 'en_marcha')
           }
         }
         pintarUnidad(mk.getElement(), v, sel)
@@ -758,7 +935,7 @@ export default function MapaMapbox({
     if (!encuadrado.current && vistos.size) {
       const puntos = vehiculos.filter(validPosition).map((v) => [v.lng, v.lat])
       if (puntos.length === 1) {
-        m.jumpTo({ center: puntos[0], zoom: 13 })
+        m.easeTo({ center: puntos[0], zoom: 13, offset: desplazamientoLibre(m), duration: 0 })
       } else {
         const limites = puntos.reduce((b, p) => b.extend(p), new mapboxgl.LngLatBounds(puntos[0], puntos[0]))
         m.fitBounds(limites, { padding: margenes(m, { top: 48, left: 48, right: 48, bottom: 48 }), maxZoom: 12, duration: 0 })
@@ -768,6 +945,38 @@ export default function MapaMapbox({
     ordenarLuego()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vehiculos, seleccionado, listo])
+
+  useGruposVehiculos(agruparVehiculos && !herr.eligiendo, Boolean(listo), vehiculos, seleccionado, () => {
+    const m = mapa.current
+    const mapboxgl = gl.current
+    if (!m || !mapboxgl) return null
+    return {
+      vista: () => ({ zoom: m.getZoom(), latitud: m.getCenter().lat }),
+      escuchar: (actualizar) => {
+        m.on('moveend', actualizar)
+        return () => m.off('moveend', actualizar)
+      },
+      montar: (elemento, grupo) => {
+        const marcador = new mapboxgl.Marker({ element: elemento })
+          .setLngLat([grupo.lng, grupo.lat]).addTo(m)
+        return {
+          mover: ({ lng, lat }) => marcador.setLngLat([lng, lat]),
+          quitar: () => marcador.remove(),
+        }
+      },
+      ocultar: (id, oculto) => {
+        const marcador = marcadores.current.get(id)
+        if (marcador) aplicarGrupoAlMarcador(marcador, oculto)
+      },
+      acercar: ({ lng, lat }) => m.easeTo({
+        center: [lng, lat],
+        offset: desplazamientoLibre(m),
+        zoom: Math.min(ZOOM_MAXIMO_GRUPOS, m.getZoom() + 2.5),
+        duration: sinMovimiento() ? 0 : 450,
+      }),
+      elegir: (id) => alSeleccionarRef.current?.(id),
+    }
+  })
 
   // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom).
   useEffect(() => {
@@ -1025,6 +1234,12 @@ export default function MapaMapbox({
     const m = mapa.current
     const mapboxgl = gl.current
     if (!m || !mapboxgl || !foco) return
+    if (foco.flota && foco.limites.length) {
+      const limites = new mapboxgl.LngLatBounds()
+      foco.limites.forEach(([lat, lng]) => limites.extend([lng, lat]))
+      m.fitBounds(limites, { padding: margenes(m, { top: 65, left: 48, right: 60, bottom: 56 }), maxZoom: 13, duration: 0 })
+      return
+    }
     if (foco.limites?.length > 1) {
       const ancho = m.getContainer().getBoundingClientRect().width
       const limites = foco.limites.reduce((b, p) => b.extend([p[1], p[0]]), new mapboxgl.LngLatBounds([foco.limites[0][1], foco.limites[0][0]], [foco.limites[0][1], foco.limites[0][0]]))
@@ -1056,9 +1271,19 @@ export default function MapaMapbox({
   const estados = [...new Map(vehiculos.map((u) => { const e = estadoUnidad(u); return [e.clave, e] })).values()]
 
   return (
-    <div className={`pnl-mapa fleet-map oscuro con-mapbox luz-${luzActual}${herr.eligiendo ? ' eligiendo-destino' : ''}`} style={{ height: alto }}>
+    <div data-cartografia={prefs.vista === 'calles' ? prefs.tema : 'satelite'} className={`pnl-mapa fleet-map oscuro con-mapbox luz-${luzActual}${herr.eligiendo ? ' eligiendo-destino' : ''}`} style={{ height: alto }}>
       <div ref={contenedor} className="pnl-mapa-lienzo" />
 
+      {falloFoto && prefs.vista === 'satelite' && <div role="status" className="cc-fallo-foto">
+        Imágenes satelitales no disponibles. Mostrando el mapa de calles.
+        <button type="button" onClick={reintentarFoto}>Reintentar satélite</button>
+      </div>}
+      {selectorVista && <div className="cc-vista" role="group" aria-label="Vista del mapa">
+        {['calles', 'satelite'].map(vista => <button type="button" key={vista} aria-pressed={prefs.vista === vista}
+          onClick={() => { if (prefs.vista !== vista) cambiarPrefs({ ...prefs, vista }) }}>
+          {vista === 'calles' ? 'Mapa' : 'Satélite'}
+        </button>)}
+      </div>}
       {pildoraVista ? (
         <button type="button" className={`mapa-pildora-vista${prefs.vista === 'satelite' ? ' on' : ''}`}
           aria-label={prefs.vista === 'satelite' ? 'Ver mapa' : 'Ver satélite'}

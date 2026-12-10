@@ -10,46 +10,11 @@
 //   · armar la petición de usuario,
 //   · traducir los errores crudos del servidor a español llano.
 // ============================================================
-import { validarClave } from '../../lib/clave.js'
+import { generarClaveTemporal } from '../../lib/clave.js'
+export { generarClaveTemporal }
 
 /** Nombre exacto del rol en fom-core (`ROLES_OTORGABLES`): otorgarlo exige ser administrador FOM. */
 export const ROL_SUPERVISOR = 'supervisor'
-
-// --- Clave temporal -----------------------------------------------------------
-// Mismos grupos y largo que la pantalla de usuarios (AdminUsuarios): 16 o más caracteres, con
-// mayúscula, número y símbolo, que es lo que exige el servidor.
-const GRUPOS_CLAVE = [
-  'ABCDEFGHJKLMNPQRSTUVWXYZ',
-  'abcdefghijkmnopqrstuvwxyz',
-  '23456789',
-  '!@#$%*-_',
-]
-const CARACTERES_CLAVE = GRUPOS_CLAVE.join('')
-
-function indiceAleatorio(limite) {
-  const bytes = new Uint32Array(1)
-  globalThis.crypto.getRandomValues(bytes)
-  return bytes[0] % limite
-}
-
-function unaClave() {
-  const caracteres = GRUPOS_CLAVE.map((grupo) => grupo[indiceAleatorio(grupo.length)])
-  while (caracteres.length < 20) caracteres.push(CARACTERES_CLAVE[indiceAleatorio(CARACTERES_CLAVE.length)])
-  for (let i = caracteres.length - 1; i > 0; i -= 1) {
-    const j = indiceAleatorio(i + 1)
-    ;[caracteres[i], caracteres[j]] = [caracteres[j], caracteres[i]]
-  }
-  return caracteres.join('')
-}
-
-/** Una clave temporal que cumple las reglas del servidor (si por azar repite tres iguales, se saca otra). */
-export function generarClaveTemporal(correo = '') {
-  for (let i = 0; i < 20; i += 1) {
-    const clave = unaClave()
-    if (!validarClave(clave, correo)) return clave
-  }
-  return unaClave()
-}
 
 // --- Datos del responsable ----------------------------------------------------
 /** El servidor acepta el teléfono solo como «+» y de 7 a 15 dígitos: se quitan espacios, guiones y paréntesis. */

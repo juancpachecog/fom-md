@@ -1,0 +1,83 @@
+/* Solo el detalle de escritorio. En recorrido se reserva espacio para la cronología. */
+.control-unit .ficha-control {
+  flex: none;
+  min-width: 0;
+  color: var(--e-texto);
+  font-size: 14px;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  --fc-azul: #99d3ff;
+  --fc-linea: 1px solid var(--e-borde);
+}
+.ficha-control :is(.fc-titulo,.fc-persona,.fc-ubicacion,.fc-detalles summary) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.ficha-control .fc-titulo { align-items: flex-start; justify-content: space-between; margin: 2px 1px 13px; }
+.ficha-control .fc-titulo h2 { margin: 0; font-size: 28px; line-height: 1.15; letter-spacing: -.04em; font-weight: 660; overflow-wrap: anywhere; }
+.ficha-control .fc-titulo p { margin: 3px 0 0; font-size: 13px; color: var(--e-texto-2); overflow-wrap: anywhere; }
+.fc-titulo-acciones { display:flex; align-items:flex-start; gap:8px; }
+.fc-titulo button {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px;
+  background: #ffffff0c; border: var(--fc-linea); border-radius: 50%; color: var(--e-texto); cursor: pointer;
+}
+.fc-portada {
+  display: grid;
+  grid-template-columns: minmax(0, 39fr) minmax(0, 61fr);
+  align-items: center;
+  padding: 10px 12px 5px;
+  border-radius: 19px;
+  background: radial-gradient(ellipse at 80% 48%, #8cbded35, transparent 64%), var(--e-sup-baja);
+  box-shadow: inset 0 1px #ffffff0b;
+}
+.fc-marcha { grid-column: 1; grid-row: 1; display: grid; justify-items: start; gap: 7px; padding-left: 2px; }
+.fc-estado { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--e-texto-2); }
+.fc-estado::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.fc-estado.verde { color: #55e9af; }
+.fc-estado.azul { color: var(--fc-azul); }
+.fc-estado.ambar { color: #ffd391; }
+.fc-marcha strong { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px; font-size: 39px; line-height: 1; letter-spacing: -.05em; font-weight: 620; }
+.fc-marcha small,.fc-sin-dato { font-size: 13px; font-weight: 500; letter-spacing: 0; color: var(--e-texto-2); }
+.ficha-control .fc-portada .fleet-photo { display: contents; }
+.ficha-control .fc-portada .fleet-photo-stage {
+  grid-column: 2; grid-row: 1; width: 100%; height: clamp(95px, 14vh, 136px);
+  aspect-ratio: auto; border: 0; background: none; border-radius: 13px;
+}
+.ficha-control .fc-portada .fleet-photo.con-foto:not(.sin-fondo) .fleet-photo-stage { width: auto; aspect-ratio: 1; justify-self: end; }
+.ficha-control .fc-portada .fleet-photo-footer {
+  grid-column: 1 / -1; grid-row: 2; min-height: 25px; padding: 0; gap: 4px;
+  color: var(--e-texto-2); font-size: 11px;
+}
+.ficha-control .fc-portada .fleet-photo-footer .pnl-btn { padding: 4px; font-size: 12px; color: var(--fc-azul); min-height: 30px; }
+.ficha-control .fleet-status-nota { color: var(--e-texto-2); font-size: 12px; }
+.fc-acciones { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin: 12px 0 2px; }
+.ficha-control .fc-acciones > * {
+  display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 5px;
+  padding: 9px 1px; min-height: 60px; border-radius: 15px; border: var(--fc-linea);
+  background: #ffffff08; color: var(--e-texto); font: inherit; font-size: 12px; font-weight: 550;
+  text-decoration: none; text-align: center; cursor: pointer;
+}
+.ficha-control .fc-acciones svg { color: var(--fc-azul); }
+.ficha-control .fc-acciones > :first-child { background: var(--e-activo-sup); border-color: var(--e-activo-borde); }
+.ficha-control :is(.fc-acciones > *, .fc-titulo button):hover { background: #ffffff1c; }
+.ficha-control :is(button,a,summary):focus-visible { outline: 2px solid var(--fc-azul); outline-offset: 2px; }
+.fc-ubicacion,.fc-persona { padding: 13px 1px; border-bottom: var(--fc-linea); }
+.fc-ubicacion > svg { flex: none; color: var(--fc-azul); margin: 0 7px; }
+.fc-persona > span:first-child {
+  display: grid; place-items: center; flex: none; width: 33px; height: 33px; border-radius: 50%;
+  background: var(--e-activo-sup); color: var(--fc-azul); font-size: 12px; font-weight: 650;
+}
+.ficha-control :is(.fc-ubicacion,.fc-persona) > div { display: grid; min-width: 0; gap: 2px; flex: 1; }
+.ficha-control :is(.fc-ubicacion,.fc-persona) strong { font-weight: 560; font-size: 14px; overflow-wrap: anywhere; }
+.ficha-control :is(.fc-ubicacion,.fc-persona) small,.fc-detalles dt { color: var(--e-texto-2); font-size: 12px; }
+.fc-detalles summary { list-style: none; cursor: pointer; padding: 13px 0; font-size: 13px; font-weight: 550; }
+.fc-detalles summary::-webkit-details-marker { display: none; }
+.fc-detalles summary span + span { margin-left: auto; color: var(--e-texto-2); }
+.fc-detalles summary svg { transform: rotate(-90deg); color: var(--e-texto-2); }
+.fc-detalles[open] summary svg { transform: rotate(90deg); }
+.fc-detalles summary:hover { color: var(--fc-azul); }
+.fc-detalles dl { margin: 0 0 12px; display: grid; gap: 7px; }
+.fc-detalles dl div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.fc-detalles dd { margin: 0; text-align: right; overflow-wrap: anywhere; font-size: 13px; }
+.control-unit .ficha-control ~ .control-detail-note { margin-top: 0; line-height: 1.4; font-size: 12px; }

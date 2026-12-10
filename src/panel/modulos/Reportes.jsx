@@ -1,3 +1,4 @@
+import SelectorAsignacion, { ImagenOpcion } from '../comp/SelectorAsignacion'
 import { useEffect, useMemo, useState } from 'react'
 import { etiquetaUnidad } from '../datos/nombreUnidad'
 import { estadoSenal } from '../datos/sinSenal'
@@ -309,7 +310,7 @@ function AlcanceControl({ alcance, setAlcance, areas, bloqueado, sobrePersonas, 
         <span className="rp-fai"><Ico n={ico} /></span>{t}<span className="rp-rd">{actual === v && <i />}</span>
       </button>)}
     </div>
-    {!bloqueado && actual === 'area' && <label className="rp-area">Área<select className="pnl-select" value={alcance.areaId || ''} onChange={e => setAlcance({ ...alcance, areaId: e.target.value })}>{areas.map(a => <option key={a.id} value={a.id}>{a.nombre}</option>)}</select></label>}
+    {!bloqueado && actual === 'area' && <div className="rp-area">Área<SelectorAsignacion tipo="area" nombre="Área" vacio="Elegir área" opciones={areas} valor={alcance.areaId || ''} elegir={areaId => setAlcance({ ...alcance, areaId })}/></div>}
     {!bloqueado && actual === 'elegidos' && <button type="button" className="rp-link" onClick={alElegir}>{elegidos.length ? `${elegidos.length} ${sobrePersonas ? 'personas elegidas' : 'unidades elegidas'} · Cambiar` : 'Elegir'}</button>}
   </div>
 }
@@ -327,7 +328,7 @@ function ElegirModal({ abierto, alCerrar, sobrePersonas, d, alcance, setAlcance 
     <div className="rp-elegir">
       <Buscador valor={buscar} alCambiar={setBuscar} placeholder={sobrePersonas ? 'Buscar persona' : 'Buscar unidad o placa'} />
       <div className="rp-hd"><span className="rp-hint">{elegidos.size} de {lista.length} elegidas</span><span className="rp-acciones-txt"><button type="button" className="rp-link" onClick={() => fijar(new Set([...elegidos, ...visibles.map(x => x.id)]))}>Marcar las visibles</button><button type="button" className="rp-link" onClick={() => fijar(new Set())}>Quitar todas</button></span></div>
-      <ul className="rp-lista-elegir">{visibles.map(x => <li key={x.id}><label><input type="checkbox" checked={elegidos.has(x.id)} onChange={() => alternar(x.id)} /><span><b>{sobrePersonas ? x.nombre : `${x.alias} · ${x.placa || '—'}`}</b><small>{sobrePersonas ? (x.unidadNombre || 'Sin unidad') : (x.areaNombre || 'Sin área')}</small></span></label></li>)}</ul>
+      <ul className="rp-lista-elegir">{visibles.map(x => <li key={x.id}><label><input type="checkbox" checked={elegidos.has(x.id)} onChange={() => alternar(x.id)} /><ImagenOpcion tipo={sobrePersonas ? 'persona' : 'unidad'} item={x}/><span><b>{sobrePersonas ? x.nombre : etiquetaUnidad(x)}</b><small>{sobrePersonas ? (x.unidadNombre || 'Sin unidad') : (x.areaNombre || 'Sin área')}</small></span></label></li>)}</ul>
       <div className="rp-hd"><span /><button type="button" className="rp-btn" onClick={alCerrar} disabled={!elegidos.size}>Listo</button></div>
     </div>
   </Modal>

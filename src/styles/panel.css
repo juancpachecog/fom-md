@@ -690,26 +690,6 @@ button.pnl-kpi:active { transform: scale(var(--e-escala-press)); }
   50% { opacity: 1; }
 }
 
-/* appear.tsx: entrada lenta (380 ms), desvanecido más subida de 8 px
-   (movimiento.css), con escalonado solo en los primeros elementos (regla de
-   3 a 5 del sistema). */
-@keyframes pnl-aparecer {
-  from { opacity: 0; transform: translateY(var(--mov-desplazamiento, 8px)); }
-  to { opacity: 1; transform: none; }
-}
-.pnl-cuerpo > *,
-.pnl-grid > .pnl-kpi {
-  animation: pnl-aparecer var(--e-d-lento) var(--e-curva) both;
-}
-.pnl-cuerpo > *:nth-child(2),
-.pnl-grid > .pnl-kpi:nth-child(2) { animation-delay: 60ms; }
-.pnl-cuerpo > *:nth-child(3),
-.pnl-grid > .pnl-kpi:nth-child(3) { animation-delay: 120ms; }
-.pnl-cuerpo > *:nth-child(4),
-.pnl-grid > .pnl-kpi:nth-child(4) { animation-delay: 180ms; }
-.pnl-cuerpo > *:nth-child(n + 5),
-.pnl-grid > .pnl-kpi:nth-child(n + 5) { animation-delay: 0ms; }
-
 /* ---- Barra de progreso (progress-bar.tsx) ---- */
 .pnl-barra {
   height: 8px;
@@ -2110,13 +2090,7 @@ button.pnl-kpi:focus-visible,
   .mu-estado.ok .mu-estado-punto { animation: none; }
 }
 
-/* ============================================================
-   RESUMEN (inicio del supervisor) — Opción B «Mapa protagonista»
-   ------------------------------------------------------------
-   Unidades a la izquierda, mapa grande con las cifras encima, y
-   «Hoy, en orden» debajo.
-   ============================================================ */
-.rs { display: grid; gap: var(--e-lg); }
+/* Frecuencia de actualización del mapa de Resumen. */
 .rs-vivo {
   display: inline-flex;
   align-items: center;
@@ -2130,146 +2104,4 @@ button.pnl-kpi:focus-visible,
   border-radius: 50%;
   background: var(--e-exito);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--e-exito) 20%, transparent);
-}
-.rs-arriba {
-  /* Panel y mapa miden lo mismo: el mapa manda y la lista se desplaza. */
-  --rs-alto: clamp(420px, calc(100vh - 470px), 760px);
-  display: grid;
-  grid-template-columns: 312px minmax(0, 1fr);
-  gap: var(--e-lg);
-  align-items: start;
-}
-.rs-arriba > .pnl-card { display: flex; flex-direction: column; height: var(--rs-alto); min-height: 0; }
-.rs-arriba > .pnl-card > .pnl-card-cuerpo { flex: 1; display: flex; flex-direction: column; min-height: 0; }
-.rs-unidades {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  overflow: auto;
-  flex: 1;
-  min-height: 0;
-}
-.rs-unidad {
-  width: 100%;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--e-md);
-  padding: 10px 8px;
-  margin: 0 -8px;
-  border: 0;
-  border-top: var(--e-borde-fino) solid var(--e-borde);
-  border-radius: 10px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-  transition: background var(--e-d-base) var(--e-curva);
-}
-.rs-unidades li:first-child .rs-unidad { border-top: 0; }
-.rs-unidad:hover { background: var(--e-sup-baja); }
-.rs-unidad.activa { background: color-mix(in srgb, var(--e-primario) 10%, transparent); }
-.rs-unidad:focus-visible { outline: 2px solid var(--e-primario); outline-offset: -2px; }
-.rs-unidad-txt { display: grid; gap: 2px; min-width: 0; }
-.rs-unidad-txt b { font-size: var(--e-t-sm); font-weight: 600; color: var(--e-texto); }
-.rs-unidad-txt b code {
-  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
-  font-size: 11.5px;
-  color: var(--e-texto-2);
-  letter-spacing: 0.6px;
-  margin-left: 6px;
-}
-.rs-unidad-txt > span {
-  font-size: var(--e-t-xs);
-  line-height: var(--e-lh-xs);
-  color: var(--e-texto-2);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.rs-unidad-senal {
-  display: grid;
-  gap: 1px;
-  text-align: right;
-  font-size: var(--e-t-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.rs-unidad-senal.ok { color: var(--e-exito); }
-.rs-unidad-senal.malo { color: var(--e-peligro); }
-.rs-unidad-senal em { font-style: normal; font-weight: 500; color: var(--e-texto-2); }
-.rs-pista {
-  margin: var(--e-md) 0 0;
-  padding: var(--e-md);
-  border-radius: var(--e-r-md);
-  background: var(--e-sup-alta);
-  border: var(--e-borde-fino) solid var(--e-borde);
-  font-size: var(--e-t-xs);
-  line-height: var(--e-lh-xs);
-  color: var(--e-texto-2);
-}
-.rs-mapa {
-  position: relative;
-  border-radius: var(--e-r-lg);
-  overflow: hidden;
-  border: var(--e-borde-fino) solid var(--e-borde);
-  box-shadow: inset 0 1px 0 var(--e-luz-borde), var(--e-sombra-card);
-  background: var(--e-sup);
-  min-width: 0;
-}
-.rs-mapa > .pnl-mapa { border: 0; border-radius: 0; box-shadow: none; }
-.rs-mapa-enlace {
-  /* Arriba a la izquierda, junto al zoom: arriba a la derecha vive la
-     ficha flotante de la unidad seleccionada y se pisaban. */
-  position: absolute;
-  top: var(--e-md);
-  left: 56px;
-  z-index: 500;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  font-size: var(--e-t-xs);
-  font-weight: 600;
-  color: var(--e-texto);
-  background: color-mix(in srgb, var(--e-sup) 84%, transparent);
-  border: var(--e-borde-fino) solid var(--e-borde);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  text-decoration: none;
-}
-.rs-mapa-enlace:hover { border-color: var(--e-borde-fuerte); background: var(--e-sup); }
-.rs-eventos { list-style: none; margin: 0; padding: 0; display: grid; }
-.rs-evento {
-  display: grid;
-  grid-template-columns: 76px 10px minmax(0, 1fr) minmax(0, max-content);
-  align-items: center;
-  gap: var(--e-md);
-  padding: 10px 0;
-  border-top: var(--e-borde-fino) solid var(--e-borde);
-  color: inherit;
-  text-decoration: none;
-  transition: background var(--e-d-base) var(--e-curva);
-}
-.rs-eventos li:first-child .rs-evento { border-top: 0; }
-.rs-evento:hover b { color: var(--e-primario); }
-.rs-evento time { font-size: var(--e-t-xs); color: var(--e-texto-2); font-variant-numeric: tabular-nums; }
-.rs-evento b { font-size: var(--e-t-sm); font-weight: 500; color: var(--e-texto); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.rs-evento > span { font-size: var(--e-t-xs); color: var(--e-texto-2); white-space: nowrap; }
-.rs-evento-punto { width: 8px; height: 8px; border-radius: 50%; background: var(--e-texto-3); }
-.rs-evento-punto.ok { background: var(--e-exito); }
-.rs-evento-punto.aviso { background: var(--e-aviso); }
-.rs-evento-punto.malo { background: var(--e-peligro); }
-.rs-evento-punto.azul { background: var(--e-primario); }
-@media (max-width: 1100px) {
-  .rs-arriba { grid-template-columns: minmax(0, 1fr); }
-  .rs-arriba > .pnl-card { height: auto; }
-  .rs-unidades { max-height: 280px; }
-}
-@media (max-width: 640px) {
-  .rs-evento { grid-template-columns: 64px 10px minmax(0, 1fr); }
-  .rs-evento > span { grid-column: 3; white-space: normal; }
 }

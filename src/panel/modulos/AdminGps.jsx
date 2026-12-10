@@ -1,7 +1,9 @@
+import { useVistaTelefono } from '../comp/movil-navegacion'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
+import { transmitiendo } from '../datos/sinSenal.js'
 import { Cargando, ErrorCarga, Vacio } from '../comp/ui'
 import { Cabeza, Detectado, IcoGps, Pastilla, ReceptorTarjeta, useAhora } from '../comp/GpsPiezas'
 import {
@@ -34,6 +36,7 @@ export default function AdminGps() {
     <Routes>
       <Route index element={<Inventario />} />
       <Route path="nuevo" element={<AdminGpsNuevo />} />
+      <Route path="pruebas" element={<AdminGpsNuevo soloPrueba />} />
       <Route path=":id" element={<AdminGpsDetalle />} />
       <Route path=":id/instalar" element={<AdminGpsInstalar />} />
       <Route path=":id/probar" element={<ProbarGps />} />
@@ -41,12 +44,32 @@ export default function AdminGps() {
   )
 }
 
-function cargarInventario() {
-  return Promise.all([
+const MAX_POSICIONES_EQUIPO = 24
+
+async function cargarInventario() {
+  const [equipos, vehiculos] = await Promise.all([
     repo.admin.gps.listar({}),
     // Solo para la línea chica de la unidad (marca, modelo y año): si falla, la lista sale igual.
     repo.vehiculos.listar({}).catch(() => []),
-  ]).then(([equipos, vehiculos]) => ({ equipos, vehiculos }))
+  ])
+  const unidades = new Set(vehiculos.map(v => v.id))
+  const porVerificar = equipos.filter(g => g.vehiculoId && !unidades.has(g.vehiculoId) && transmitiendo(g.ultimaConexion))
+  if (porVerificar.length > MAX_POSICIONES_EQUIPO) return { equipos, vehiculos }
+  const lecturas = new Map()
+  for (let i = 0; i < porVerificar.length; i += 6) {
+    await Promise.all(porVerificar.slice(i, i + 6).map(async g => {
+      try {
+        const ultima = await repo.admin.gps.ultimaPosicion(g.id)
+        const recibida = Date.parse(ultima?.recibido)
+        const instalada = Date.parse(g.instaladoEn)
+        const vinculada = !Number.isFinite(instalada) || recibida >= instalada
+        lecturas.set(g.id, { posicionComprobada: true, posicionEn: ultima?.valida && vinculada ? ultima.recibido : null })
+      } catch {
+        lecturas.set(g.id, { posicionComprobada: false })
+      }
+    }))
+  }
+  return { equipos: equipos.map(g => lecturas.has(g.id) ? { ...g, ...lecturas.get(g.id) } : g), vehiculos }
 }
 
 function Inventario() {
@@ -73,11 +96,17 @@ function Inventario() {
     [datos, porUnidad],
   )
   const cifras = cifrasInventario(equipos, ahora)
+  const sinUbicacion = equipos.filter((g) => senalDe(g, ahora).ubicacionPendiente).length
+  const sinVerificar = equipos.filter((g) => senalDe(g, ahora).ubicacionDesconocida).length
   const global = hayListadoGlobal(equipos)
   const empresas = useMemo(() => empresasDe(equipos), [equipos])
   // El buscador mira todas las empresas; el filtro por empresa acota lo que se lista.
   const buscados = deLaEmpresa(buscarEquipos(equipos, q), empresaSel)
-  const elegido = FILTROS_INVENTARIO.find((x) => x.clave === filtro) ?? FILTROS_INVENTARIO[0]
+  const filtros = [
+    ...FILTROS_INVENTARIO,
+    { clave: 'ubicacion', titulo: 'Sin ubicación', pasa: (g, hora) => senalDe(g, hora).ubicacionPendiente },
+  ]
+  const elegido = filtros.find((x) => x.clave === filtro) ?? filtros[0]
   // Primero los montados en una unidad (por nombre), después los del inventario.
   const visibles = buscados
     .filter((g) => elegido.pasa(g, ahora))
@@ -85,16 +114,21 @@ function Inventario() {
       || String(a.vehiculoNombre ?? '').localeCompare(String(b.vehiculoNombre ?? ''), 'es', { numeric: true }))
   const lista = detectados.datos ?? []
 
+  const telefono = useVistaTelefono()
   const registrar = (imei) => navegar('nuevo', imei ? { state: { imei } } : undefined)
+  const probar = (imei) => navegar('pruebas', imei ? { state: { imei } } : undefined)
 
   return (
-    <div className="gp">
+    <div className="gp gp-inventario">
       <Cabeza
-        ruta={[['Administración FOM'], ['Inventario GPS']]}
-        titulo="Inventario GPS"
-        bajada="Equipos registrados, en qué unidad están y si envían señal."
+        ruta={[['Hardware y telemetría'], ['Equipos GPS']]}
+        titulo="Equipos GPS"
+        soloTituloGlobal
+        bajada="Consulta la última comunicación, encuentra equipos sin ubicación y revisa su instalación."
         acciones={(
           <>
+            <Link className="gp-btn2" to="/panel/admin/hardware/perfiles">Marcas y perfiles</Link>
+            <Link className="gp-btn2" to="/panel/admin/hardware/pruebas">Diagnósticos</Link>
             {lista.length > 0 && (
               <button type="button" className="gp-btn2" onClick={() => document.getElementById('gp-detectados')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
                 <IcoGps nombre="senal" />Detectados sin registrar · {lista.length}
@@ -111,7 +145,8 @@ function Inventario() {
       {!global && (
       <div className="gp-aviso info" role="note" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
         <IcoGps nombre="senal" />
-        <span style={{ flex: 1, minWidth: 220 }}><b>{TITULO_OTRAS_EMPRESAS}.</b> {TEXTO_OTRAS_EMPRESAS}</span>
+        {telefono ? <details className="tel-gps-info"><summary>{TITULO_OTRAS_EMPRESAS}</summary><p>{TEXTO_OTRAS_EMPRESAS}</p></details> :
+          <span style={{ flex: 1, minWidth: 220 }}><b>{TITULO_OTRAS_EMPRESAS}.</b> {TEXTO_OTRAS_EMPRESAS}</span>}
         <Link className="gp-btn2 chico" to={RUTA_OTRAS_EMPRESAS}>{ACCION_OTRAS_EMPRESAS}</Link>
       </div>
       )}
@@ -121,24 +156,27 @@ function Inventario() {
 
       {estado === 'ok' && (
         <>
-          <section className="gp-card gp-cifras" aria-label="Cifras del inventario">
-            <Cifra punto="var(--e-texto-3, #8c97a7)" titulo="Equipos" valor={cifras.equipos} nota="En el inventario" />
-            <Cifra punto="var(--e-exito, #3dd68c)" titulo="Con señal" valor={cifras.conSenal} nota="Reportaron en los últimos 5 min" />
-            <Cifra punto="var(--e-peligro, #ff6369)" titulo="Sin señal" valor={cifras.sinSenal} nota="Instalados y sin reportar" />
-            <Cifra punto="#3d9bf5" titulo="Sin instalar" valor={cifras.sinInstalar} nota="Esperan una unidad" />
+          <section className="gp-resumen-inventario" aria-label="Estado de los equipos">
+            <Cifra clave="todos" filtro={filtro} seleccionar={setFiltro} titulo="Equipos" valor={cifras.equipos} nota="Inventario completo" />
+            <Cifra clave="con" filtro={filtro} seleccionar={setFiltro} titulo="Con señal" valor={cifras.conSenal} nota="Comunicaron en los últimos 5 min" />
+            <Cifra clave="ubicacion" filtro={filtro} seleccionar={setFiltro} titulo="Sin ubicación" valor={sinUbicacion} nota="Con señal, sin posición reciente" />
+            <Cifra clave="sin" filtro={filtro} seleccionar={setFiltro} titulo="Sin señal" valor={cifras.sinSenal} nota="Instalados y sin reportar" />
+            <Cifra clave="libres" filtro={filtro} seleccionar={setFiltro} titulo="Sin instalar" valor={cifras.sinInstalar} nota="Disponibles en inventario" />
           </section>
 
           <div className="gp-grid">
-            <section className="gp-card" style={{ padding: '18px 8px 6px', display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <div style={{ padding: '0 12px', display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-                <h2 className="gp-st">Equipos</h2>
-                <div className="gp-chips" role="group" aria-label="Filtrar equipos" style={{ marginLeft: 8 }}>
-                  {FILTROS_INVENTARIO.map((x) => (
-                    <button key={x.clave} type="button" className="gp-chip" aria-pressed={filtro === x.clave} onClick={() => setFiltro(x.clave)}>
-                      {x.titulo} <b>{buscados.filter((g) => x.pasa(g, ahora)).length}</b>
-                    </button>
-                  ))}
+            <section className="gp-card gp-directorio">
+              <div className="gp-directorio-head">
+                <div>
+                  <h2 className="gp-st">{filtro === 'todos' ? 'Directorio' : elegido.titulo}</h2>
+                  <span className="gp-hint">{visibles.length} {visibles.length === 1 ? 'equipo' : 'equipos'}</span>
+                  {sinVerificar > 0 && <div className="gp-hint">Ubicación por verificar en {sinVerificar} {sinVerificar === 1 ? 'equipo' : 'equipos'}.</div>}
                 </div>
+                <label className="gp-field">
+                  <IcoGps nombre="buscar" />
+                  <span className="gp-sr">Buscar equipo</span>
+                  <input type="search" placeholder={global ? 'IMEI, línea, unidad o empresa…' : 'IMEI, línea o unidad…'} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+                </label>
               </div>
               {empresas.length > 1 && (
                 <div className="gp-chips" role="group" aria-label="Filtrar por empresa" style={{ padding: '0 12px', flexWrap: 'wrap' }}>
@@ -148,21 +186,13 @@ function Inventario() {
                   ))}
                 </div>
               )}
-              <div style={{ padding: '0 12px' }}>
-                <label htmlFor="gp-buscar" className="gp-sr">Buscar equipo</label>
-                <div className="gp-field">
-                  <IcoGps nombre="buscar" />
-                  <input id="gp-buscar" type="search" placeholder={global ? 'Buscar IMEI, línea, unidad o empresa…' : 'Buscar IMEI, línea o unidad…'} value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
-                </div>
-              </div>
-
               {equipos.length === 0 ? (
                 <Vacio icono="pin" titulo="Inventario vacío" texto="Registra el primer equipo con «Nuevo GPS»." />
               ) : visibles.length === 0 ? (
                 <Vacio icono="buscar" titulo="Nada en este grupo" texto="Cambia el filtro o la búsqueda para ver los demás equipos." compacto />
               ) : (
                 <div className="gp-tabla-caja">
-                  <table className="gp-tbl">
+                  <table className="gp-tbl tel-equipos">
                     <thead>
                       <tr><th>Equipo</th>{global && <th>Empresa</th>}<th>Unidad</th><th>Línea SIM</th><th>Estado</th><th>Señal</th><th><span className="gp-sr">Abrir</span></th></tr>
                     </thead>
@@ -181,15 +211,17 @@ function Inventario() {
               <section className="gp-card gp-col" id="gp-detectados" aria-labelledby="gp-det-t">
                 <div className="gp-titulo">
                   <h2 className="gp-st" id="gp-det-t">Detectados sin registrar</h2>
-                  <span className="gp-hint">Ya transmiten al receptor y no están en ninguna empresa.</span>
+                  <span className="gp-hint">Puedes configurar y observar la comunicación sin crear una ficha de inventario. Las recepciones originales se conservan como historial.</span>
                 </div>
+                <button type="button" className="gp-btn2 ancho" onClick={() => probar()}>Configurar y probar sin registrar</button>
                 {detectados.estado === 'cargando' && <span className="gp-hint">Buscando…</span>}
                 {detectados.estado === 'error' && <span className="gp-hint">{detectados.error?.message}</span>}
                 {detectados.estado === 'ok' && lista.length === 0 && (
-                  <span className="gp-hint">Nada sin registrar: todo IMEI que llega al receptor ya está en alguna empresa.</span>
+                  <span className="gp-hint">No hay candidatos sin registrar en la muestra actual. Puedes abrir una prueba y esperar nuevas comunicaciones.</span>
                 )}
                 {lista.map((d) => (
                   <Detectado key={d.imei} d={d} ahora={ahora}>
+                    <button type="button" className="gp-btn2 chico" onClick={() => probar(d.imei)}>Probar este GPS</button>
                     <button type="button" className="gp-btn2 chico" onClick={() => registrar(d.imei)}>Registrar este</button>
                   </Detectado>
                 ))}
@@ -207,13 +239,13 @@ function Inventario() {
   )
 }
 
-function Cifra({ punto, titulo, valor, nota }) {
+function Cifra({ clave, filtro, seleccionar, titulo, valor, nota }) {
   return (
-    <div className="gp-kcell">
-      <span className="gp-lbl"><i style={{ background: punto }} />{titulo}</span>
+    <button type="button" className="gp-card gp-cifra-filtro" data-estado={clave} aria-pressed={filtro === clave} onClick={() => seleccionar(clave)}>
+      <span className="gp-lbl"><i aria-hidden="true" />{titulo}</span>
       <span className="gp-num">{valor}</span>
       <span className="gp-hint">{nota}</span>
-    </div>
+    </button>
   )
 }
 
@@ -241,9 +273,11 @@ function FilaEquipo({ g, unidad, ahora, abrir, conEmpresa }) {
         ) : <span className="gp-hint">Sin línea</span>}
       </td>
       <td><Pastilla tono={est.tono}>{est.texto}</Pastilla></td>
-      <td><Pastilla tono={senal.tono} punto>{senal.texto}</Pastilla></td>
+      <td><Pastilla tono={senal.tono} punto>{senal.texto}</Pastilla>
+        {senal.ubicacionDesconocida && <div className="gp-hint">Ubicación por verificar</div>}
+      </td>
       <td className="der">
-        <button type="button" className="gp-enlace" onClick={(e) => { e.stopPropagation(); abrir() }} aria-label={`Ver ${nombreEquipo(g)} ${g.vehiculoNombre ?? 'en inventario'}`}>Ver →</button>
+        <button type="button" className="gp-enlace" onClick={(e) => { e.stopPropagation(); abrir() }} aria-label={`Ver ${nombreEquipo(g)} ${g.vehiculoNombre ?? 'en inventario'}`}>Ver / editar →</button>
       </td>
     </tr>
   )

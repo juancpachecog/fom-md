@@ -1,52 +1,46 @@
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { entrarEmpresa } from '../auth'
+import { useVistaTelefono } from '../comp/movil-navegacion'
+import Avatar from '../comp/Avatar'
+import LogoEmpresa from '../comp/LogoEmpresa'
+import LogoFom from '../../components/LogoFom'
+import AccionesUsuario from '../comp/AccionesUsuario'
 import repo, { DIRECTORIO_REAL } from '../datos/repo'
 import { useSesion } from '../useSesion'
 import { ModalCrear, ModalCambiarRol, useAccionesCuenta } from './AdminUsuarios'
 import { useDatos } from '../useDatos'
-import { Buscador, Cargando, Datos, ErrorCarga, Tag, Tarjeta, Vacio } from '../comp/ui'
+import { Buscador, Cargando, ErrorCarga, Vacio } from '../comp/ui'
 import * as f from '../datos/formato'
 import { contarEmpresas } from '../datos/contarEmpresas'
-import { colorRol, etiquetaRolSesion, rolCanonico } from '../roles'
+import { etiquetaRolSesion, rolCanonico } from '../roles'
 import { Icono } from '../Iconos'
-import './mantenimiento.css'
-import './admin-rediseno.css'
-import './usuarios-perfil.css'
+import { VistaDirectorio, useVistaDirectorio } from '../comp/VistaDirectorio'
 
-// ============================================================
-// USUARIOS GENERALES (solo Administrador FOM)
-// ------------------------------------------------------------
-// Las personas de TODAS las empresas en una sola búsqueda: nombre, correo,
-// empresa o código. Una fila por membresía, así que quien pertenece a dos
-// empresas sale dos veces, y eso es correcto: son dos accesos distintos.
-// Mismo estilo que Mantenimiento: lista a la izquierda, la persona elegida
-// con sus acciones a la derecha.
-// ============================================================
-
+// Cada tarjeta representa una membresía. La misma persona puede gestionar varias empresas.
 const POR_PAGINA = 50
-const COLOR_ESTADO = { active: 'verde', suspended: 'ambar', invited: 'azul', disabled: 'gris', revoked: 'gris' }
 const ESTADO = { active: 'Activa', suspended: 'Suspendida', invited: 'Invitada', disabled: 'Inactiva', revoked: 'Sin acceso' }
-
-const GRUPOS = [
-  { clave: '', titulo: 'Todos', color: '', filtro: () => true },
-  { clave: 'supervisor', titulo: 'Supervisores', color: '', filtro: (p) => rolCanonico(p.rol) === 'supervisor' },
-  { clave: 'conductor', titulo: 'Conductores', color: 'verde', filtro: (p) => rolCanonico(p.rol) === 'conductor' },
-  { clave: 'operator', titulo: 'Operadores', color: 'ambar', filtro: (p) => rolCanonico(p.rol) === 'operator' },
-  { clave: 'admin_fom', titulo: 'Administradores FOM', color: 'rojo', filtro: (p) => rolCanonico(p.rol) === 'admin_fom' },
-  { clave: 'sinacceso', titulo: 'Sin acceso', color: 'gris', filtro: (p) => p.estado === 'revoked' },
+const FILTROS_ESTADO = { active: 'Activas', suspended: 'Suspendidas', invited: 'Invitadas', disabled: 'Inactivas', revoked: 'Sin acceso' }
+const ROLES = [
+  ['supervisor', 'Supervisores'], ['conductor', 'Conductores'],
+  ['operator', 'Operadores'], ['admin_fom', 'Administradores FOM'],
 ]
+const empresaDe = p => rolCanonico(p.rol) === 'admin_fom' ? 'Acceso global · FOM' : p.empresaNombre
+const estadoDe = p => ESTADO[p.estado] ?? p.estado ?? 'Sin estado'
 
 export default function Plataforma() {
+  const vista = useVistaDirectorio('usuarios')
   const navegar = useNavigate()
-  const [abriendoPerfil, setAbriendoPerfil] = useState(false)
+  const [abriendoPerfil, setAbriendoPerfil] = useState(null)
   const [errorPerfil, setErrorPerfil] = useState('')
   const sesion = useSesion()
   const [creando, setCreando] = useState(false)
   const [editandoRol, setEditandoRol] = useState(null)
   const [empresaId, setEmpresaId] = useState('')
-  const [grupo, setGrupo] = useState('')
-  const [seleccionId, setSeleccionId] = useState(null)
+  const [rol, setRol] = useState('')
+  const [estado, setEstado] = useState('')
+  const telefono = useVistaTelefono()
+  const [filtros, mostrarFiltros] = useState(false)
   const empresas = useDatos(() => repo.admin.empresas.listar({}), [])
   const [q, setQ] = useState('')
   const [desde, setDesde] = useState(0)
@@ -59,14 +53,14 @@ export default function Plataforma() {
   const actual = Math.floor(desde / POR_PAGINA) + 1
 
   const lista = useMemo(() => personas.datos ?? [], [personas.datos])
-  const filtro = (GRUPOS.find((g) => g.clave === grupo) ?? GRUPOS[0]).filtro
-  const visibles = lista.filter(filtro)
-  const seleccion = visibles.find((p) => p.id === seleccionId) ?? visibles[0] ?? null
+  const porRol = rol ? lista.filter(p => rolCanonico(p.rol) === rol) : lista
+  const estados = [...new Set(['active', 'revoked', ...lista.map(p => p.estado), estado].filter(Boolean))]
+  const visibles = estado ? porRol.filter(p => p.estado === estado) : porRol
   const soyAdmin = rolCanonico(sesion?.perfil?.rol) === 'admin_fom'
   const puedeCambiarRol = (p) => soyAdmin && rolCanonico(p.rol) !== 'admin_fom' && p.email !== sesion?.perfil?.correo && p.estado !== 'revoked'
   async function abrirPerfil(persona) {
     if (abriendoPerfil || !persona?.empresaId || !persona?.userId) return
-    setAbriendoPerfil(true)
+    setAbriendoPerfil(persona.id)
     setErrorPerfil('')
     try {
       const destino = (empresas.datos ?? []).find(e => e.id === persona.empresaId)
@@ -74,140 +68,108 @@ export default function Plataforma() {
       await entrarEmpresa(destino)
       navegar(`/panel/personal/${encodeURIComponent(persona.userId)}?origen=plataforma`)
     } catch (e) { setErrorPerfil(e.message || 'No se pudo abrir el perfil.') }
-    finally { setAbriendoPerfil(false) }
+    finally { setAbriendoPerfil(null) }
   }
 
-  const resumen = [
-    ['Membresías', total == null ? '—' : f.numero(total), 'Una por persona y empresa', 'gente'],
-    ['Empresas', contarEmpresas(empresas.datos).operativas, 'En la plataforma', 'empresa'],
-    ['Activas en esta página', lista.filter((p) => p.estado === 'active').length, `De ${lista.length} personas mostradas`, 'check'],
-    ['Sin acceso en esta página', lista.filter((p) => p.estado === 'revoked').length, `De ${lista.length} personas mostradas`, 'alerta'],
-  ]
+  const nFiltros = [empresaId, rol, estado].filter(Boolean).length
+  function reiniciar() {
+    setQ('')
+    setEmpresaId('')
+    setDesde(0)
+    setRol('')
+    setEstado('')
+    setErrorPerfil('')
+  }
 
   return (
-    <div className="mnt-root usr-plataforma">
-      <div className="mnt-heading">
-        <div>
-          <span className="mnt-breadcrumb">Inicio › Administración › Usuarios generales</span>
-          <h1>Usuarios generales</h1>
-          <p>Todas las personas de todas las empresas en un solo lugar. Cambia el rol de cada acceso.</p>
-        </div>
-      </div>
-
-      <div className="mnt-content" style={{ marginTop: 24 }}>
-        <div className="mnt-toolbar">
-          <div><h2>Personas</h2></div>
-          <button type="button" onClick={() => setCreando(true)} className="pnl-btn primario"><Icono nombre="mas" tam={18} />Nuevo usuario</button>
-        </div>
-
-        <div className="mnt-summary">
-          {resumen.map(([t, v, d, i]) => (
-            <div key={t}><Icono nombre={i} tam={28} /><span>{t}</span><b>{v}</b><small>{d}</small></div>
-          ))}
-        </div>
-
-        <div className="mnt-filters">
-          <Buscador valor={q} alCambiar={(v) => { setQ(v); setDesde(0) }} placeholder="Nombre, correo, empresa o código…" />
-          <select className="pnl-input" aria-label="Empresa" value={empresaId} onChange={(e) => { setEmpresaId(e.target.value); setDesde(0); setEditandoRol(null) }}>
-            <option value="">Todas las empresas</option>
-            {(empresas.datos ?? []).map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-          </select>
-        </div>
-        {empresas.estado === 'error' && <ErrorCarga error={empresas.error} onReintentar={empresas.recargar} />}
-
-        <div className="mnt-states" aria-label="Filtrar por rol">
-          {GRUPOS.map((g) => (
-            <button type="button" key={g.clave || 'todos'} aria-pressed={grupo === g.clave} onClick={() => setGrupo(g.clave)}>
-              {g.color && <i className={g.color} />}{g.titulo}<b title="Personas de esta página">{lista.filter(g.filtro).length}</b>
+    <div className="dg-root">
+      <section className="dg-directorio" aria-label="Directorio de usuarios">
+        <div className="dg-controles">
+          <div className="dg-barra">
+            <Buscador valor={q} alCambiar={v => { setQ(v); setDesde(0); setErrorPerfil('') }}
+              placeholder={telefono ? 'Nombre, correo, empresa o código' : 'Buscar por nombre, correo, empresa o código'} />
+            <button type="button" className="dg-filtro" aria-expanded={filtros} aria-controls="dg-opciones"
+              onClick={() => mostrarFiltros(!filtros)}>
+              <Icono nombre="filtro" tam={17}/>Filtros{nFiltros > 0 && <b>{nFiltros}</b>}
             </button>
-          ))}
-        </div>
-        {total != null && total > lista.length && <p className="pnl-ayuda" role="note">Los números de cada rol cuentan solo las {f.numero(lista.length)} personas de esta página, de {f.numero(total)}.</p>}
-
-        {personas.estado === 'cargando' && <Cargando filas={8} />}
-        {personas.estado === 'error' && <ErrorCarga onReintentar={personas.recargar} error={personas.error} />}
-        {personas.estado === 'ok' && (
-          <div className="adm-layout">
-            <Tarjeta titulo={total == null ? 'Personas' : f.cantidad(total, 'persona', 'personas')} sinCuerpo>
-              {visibles.length === 0 ? (
-                <div className="pnl-card-cuerpo">
-                  <Vacio icono="buscar" titulo="Nadie coincide" texto="Prueba con parte del nombre, el correo o el código de la empresa." />
-                </div>
-              ) : (
-                <div className="pnl-tabla-wrap">
-                  <table className="pnl-tabla usr-tabla-global">
-                  <thead><tr><th>Persona</th><th>Empresa</th><th>Rol</th><th>Estado</th></tr></thead>
-                  <tbody>
-                  {visibles.map((p) => {
-                    const rol = rolCanonico(p.rol)
-                    return (
-                      <tr key={p.id} className={seleccion?.id === p.id ? 'seleccionada' : ''} onClick={() => { setSeleccionId(p.id); setErrorPerfil('') }}>
-                        <td><div className="pnl-persona"><i className="pnl-avatar">{f.iniciales(p.nombre)}</i><div className="pnl-doble">
-                          <button type="button" className="usr-nombre usr-seleccionar" aria-pressed={seleccion?.id === p.id} onClick={() => { setSeleccionId(p.id); setErrorPerfil('') }}>{p.nombre}</button>
-                          <span>{p.email}</span>
-                        </div></div></td>
-                        <td>{rol === 'admin_fom' ? 'Acceso global · FOM' : p.empresaNombre}</td>
-                        <td><Tag color={colorRol(rol)}>{etiquetaRolSesion(rol)}</Tag></td>
-                        <td><Tag color={COLOR_ESTADO[p.estado] ?? 'gris'} plano>{ESTADO[p.estado] ?? p.estado}</Tag></td>
-                      </tr>
-                    )
-                  })}
-                  </tbody></table>
-                </div>
-              )}
-              {paginas > 1 && (
-                <div className="pnl-card-cuerpo" style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'flex-end' }}>
-                  <span style={{ fontSize: 'var(--e-t-xs)', color: 'var(--e-texto-2)' }}>Página {actual} de {paginas}</span>
-                  <button type="button" className="pnl-btn sutil" disabled={desde === 0} onClick={() => setDesde(Math.max(0, desde - POR_PAGINA))}>Anterior</button>
-                  <button type="button" className="pnl-btn sutil" disabled={actual >= paginas} onClick={() => setDesde(desde + POR_PAGINA)}>Siguiente</button>
-                </div>
-              )}
-            </Tarjeta>
-
-            <aside className="adm-panel">
-              {seleccion ? (
-                <div className="adm-detalle">
-                  <div className="adm-cab">
-                    <div className="mnt-thumb"><i className="pnl-avatar">{f.iniciales(seleccion.nombre)}</i></div>
-                    <div><h3>{seleccion.nombre}</h3><p className="usr-email">{seleccion.email}</p></div>
-                  </div>
-                  <div className="adm-tags">
-                    <Tag color={colorRol(seleccion.rol)}>{etiquetaRolSesion(rolCanonico(seleccion.rol))}</Tag>
-                    <Tag color={COLOR_ESTADO[seleccion.estado] ?? 'gris'}>{ESTADO[seleccion.estado] ?? seleccion.estado}</Tag>
-                  </div>
-                  <Datos items={[
-                    { etiqueta: 'Empresa', valor: rolCanonico(seleccion.rol) === 'admin_fom' ? 'Acceso global · FOM' : seleccion.empresaNombre },
-                    { etiqueta: 'Código de la empresa', valor: rolCanonico(seleccion.rol) === 'admin_fom' ? '—' : (seleccion.empresaCodigo || '—') },
-                  ]} />
-                  <div className="adm-acciones" role="group" aria-label="Acciones sobre la persona">
-                    {seleccion.empresaId && seleccion.userId && (
-                      <button type="button" className="pnl-btn primario usr-abrir" disabled={abriendoPerfil} onClick={() => abrirPerfil(seleccion)}>
-                        {abriendoPerfil ? 'Abriendo perfil…' : 'Abrir perfil completo'} <Icono nombre="volver" tam={16} />
-                      </button>
-                    )}
-                    {errorPerfil && <p className="pnl-campo-error" role="alert">{errorPerfil}</p>}
-                    {puedeCambiarRol(seleccion) && (
-                      <button type="button" className="pnl-btn primario" onClick={() => setEditandoRol(seleccion)}>Cambiar rol →</button>
-                    )}
-                    {rolCanonico(seleccion.rol) !== 'admin_fom' && seleccion.userId && (
-                      <button type="button" className="pnl-btn" onClick={() => cuenta.restablecerClave({ ...seleccion, id: seleccion.userId })}>
-                        <Icono nombre="escudo" tam={16} />Restablecer clave
-                      </button>
-                    )}
-                    {cuenta.aviso && <p className="pnl-campo-error" role="alert">{cuenta.aviso}</p>}
-                    <Link className="pnl-btn" to="/panel/admin/transferencias"><Icono nombre="comparar" tam={16} />Pasarla a otra empresa →</Link>
-                    <Link className="pnl-btn" to={`/panel/admin/auditoria`}><Icono nombre="auditoria" tam={16} />Ver auditoría →</Link>
-                    <Link className="pnl-btn sutil" to="/panel/admin/empresas"><Icono nombre="empresa" tam={16} />Ver las empresas →</Link>
-                  </div>
-                  {rolCanonico(seleccion.rol) === 'admin_fom' && <p className="mnt-muted">Los administradores FOM no cambian de rol desde aquí.</p>}
-                </div>
-              ) : (
-                <Vacio icono="gente" titulo="Elige una persona" texto="Aquí verás su empresa, su rol y lo que puedes hacer." />
-              )}
-            </aside>
+            <button type="button" onClick={() => setCreando(true)} className="pnl-btn primario" aria-label="Nuevo usuario">
+              <Icono nombre="mas" tam={17}/>Nuevo usuario
+            </button>
           </div>
-        )}
-      </div>
+          <div id="dg-opciones" hidden={!filtros}>
+            <label>Empresa<select value={empresaId} onChange={e => { setEmpresaId(e.target.value); setDesde(0); setErrorPerfil('') }}>
+              <option value="">Todas las empresas</option>
+              {(empresas.datos ?? []).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+            </select></label>
+            <label>Rol<select value={rol} onChange={e => { setRol(e.target.value); setErrorPerfil('') }}>
+              <option value="">Todos los roles</option>
+              {ROLES.map(([valor, texto]) => <option key={valor} value={valor}>{texto} ({lista.filter(p => rolCanonico(p.rol) === valor).length})</option>)}
+            </select></label>
+            <label>Estado<select value={estado} onChange={e => { setEstado(e.target.value); setErrorPerfil('') }}>
+              <option value="">Todos los estados</option>
+              {estados.map(valor => <option key={valor} value={valor}>{FILTROS_ESTADO[valor] || valor} ({porRol.filter(p => p.estado === valor).length})</option>)}
+            </select></label>
+            {paginas > 1 && <small>Los filtros de rol y estado se aplican a esta página.</small>}
+          </div>
+        </div>
+        <div className="dg-total">
+          <h2 aria-live="polite">{personas.estado === 'ok' ? f.cantidad(rol || estado ? visibles.length : total ?? lista.length, 'membresía', 'membresías') : 'Directorio'}
+            {!q && !nFiltros && empresas.estado === 'ok' && <small>{f.cantidad(contarEmpresas(empresas.datos).operativas, 'empresa', 'empresas')}</small>}
+          </h2>
+          <VistaDirectorio {...vista}/>
+          {!!(q || nFiltros) && <button type="button" onClick={reiniciar}>Limpiar filtros</button>}
+        </div>
+        {empresas.estado === 'error' && <ErrorCarga error={empresas.error} onReintentar={empresas.recargar}/>}
+        {(errorPerfil || cuenta.aviso) && <p className="pnl-campo-error" role="alert">{errorPerfil || cuenta.aviso}</p>}
+        {personas.estado === 'cargando' && <Cargando filas={7}/>}
+        {personas.estado === 'error' && <ErrorCarga onReintentar={personas.recargar} error={personas.error}/>}
+        {personas.estado === 'ok' && <>
+          {visibles.length ? <ul className={vista.lista ? "dg-listado" : "dg-galeria"} aria-label="Contactos">
+            {visibles.map(p => {
+              const global = rolCanonico(p.rol) === 'admin_fom'
+              const tienePerfil = !!(p.empresaId && p.userId)
+              const Nombre = tienePerfil ? 'button' : 'span'
+              return <li key={p.id} className="dg-contacto" data-rol={rolCanonico(p.rol)}>
+                <span className="dg-estado"><i className="dg-punto" data-estado={p.estado}/>{estadoDe(p)}</span>
+                <Nombre className="dg-persona" {...(tienePerfil ? {
+                  type: 'button', disabled: !!abriendoPerfil, onClick: () => abrirPerfil(p),
+                  title: 'Abrir perfil completo de ' + p.nombre,
+                } : {})}>
+                  <Avatar userId={p.userId} iniciales={f.iniciales(p.nombre)} clase="dg-avatar" tam={144}/>
+                  <b>{abriendoPerfil === p.id ? 'Abriendo perfil…' : p.nombre}</b>
+                </Nombre>
+                {p.email && <a className="dg-correo" href={'mailto:' + p.email}>{p.email}</a>}
+                <div className="dg-empresa">
+                  <span className="dg-logo" aria-hidden="true">
+                    {global ? <LogoFom simbolo decorativo/> :
+                      <LogoEmpresa empresaId={p.empresaId} codigo={p.empresaCodigo}
+                        respaldo={<Icono nombre="empresa" tam={18}/>}/>}
+                  </span>
+                  <span><b>{empresaDe(p)}</b>
+                    {!global && p.empresaCodigo && <small>{p.empresaCodigo}</small>}
+                  </span>
+                  <span className="dg-rol">{etiquetaRolSesion(rolCanonico(p.rol))}</span>
+                </div>
+                <AccionesUsuario nombre={p.nombre}>
+                  <div className="dg-menu">
+                    {tienePerfil && <button type="button" disabled={!!abriendoPerfil} onClick={() => abrirPerfil(p)}><Icono nombre="ver" tam={16}/>Abrir perfil completo</button>}
+                    {puedeCambiarRol(p) && <button type="button" onClick={() => setEditandoRol(p)}><Icono nombre="editar" tam={16}/>Cambiar rol</button>}
+                    {!global && p.userId && <button type="button" onClick={() => cuenta.restablecerClave({ ...p, id: p.userId })}><Icono nombre="escudo" tam={16}/>Restablecer clave</button>}
+                    <Link to="/panel/admin/transferencias"><Icono nombre="comparar" tam={16}/>Transferir a otra empresa</Link>
+                    <Link to="/panel/admin/auditoria"><Icono nombre="auditoria" tam={16}/>Ver auditoría</Link>
+                    <Link to="/panel/admin/empresas"><Icono nombre="empresa" tam={16}/>Ver empresas</Link>
+                  </div>
+                </AccionesUsuario>
+              </li>
+            })}
+          </ul> : <Vacio icono="buscar" titulo="Sin resultados" texto="Prueba con otro nombre o cambia los filtros."/>}
+          {paginas > 1 && <div className="dg-paginas">
+            <span>Página {actual} de {paginas}</span>
+            <button type="button" className="pnl-btn sutil" disabled={!desde} onClick={() => setDesde(desde - POR_PAGINA)}>Anterior</button>
+            <button type="button" className="pnl-btn sutil" disabled={actual >= paginas} onClick={() => setDesde(desde + POR_PAGINA)}>Siguiente</button>
+          </div>}
+        </>}
+      </section>
       {creando && <ModalCrear abierto global empresaInicial={empresaId} empresas={empresas.datos ?? []} actor={sesion?.perfil} directorioReal={DIRECTORIO_REAL} alCerrar={() => setCreando(false)} alGuardar={personas.recargar} />}
       {cuenta.modalClave}
       {editandoRol && <ModalCambiarRol key={editandoRol.id} persona={editandoRol} alCerrar={() => setEditandoRol(null)} alGuardar={personas.recargar} />}

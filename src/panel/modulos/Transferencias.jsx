@@ -1,4 +1,8 @@
+import SelectorAsignacion from '../comp/SelectorAsignacion'
+import { useVistaTelefono } from '../comp/movil-navegacion'
+import { DetalleAdaptable } from '../comp/DetalleAdaptable'
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
@@ -7,6 +11,9 @@ import * as f from '../datos/formato'
 import { masNuevoPrimero } from '../datos/orden'
 import { esAdminFom } from '../roles'
 import { Icono } from '../Iconos'
+import { coincideConPlaca, conflictoDeDependencias, dependenciasDeTransferencia } from '../datos/transferenciasVehiculos'
+import RevisionTransferenciaVehiculo from './RevisionTransferenciaVehiculo'
+import './transferencias.css'
 
 // ============================================================
 // TRANSFERENCIAS ENTRE ENTES (doble control)
@@ -40,23 +47,55 @@ const explicar = (mensaje) =>
     ? 'El servidor negó el permiso para esta operación. Solo la puede hacer el administrador FOM o un administrador o supervisor activo de la empresa de origen o de la de destino. Revisa el rol y la empresa de tu cuenta.'
     : mensaje
 
+function rotuloVehiculo(t, placa) {
+  if (!placa) return t.codigoDestino ? `Código en destino ${t.codigoDestino}` : ''
+  return coincideConPlaca(t.codigoDestino, placa) || !t.codigoDestino
+    ? placa
+    : `${placa} · código en destino ${t.codigoDestino}`
+}
+
 export default function Transferencias() {
   const sesion = useSesion()
   const actor = sesion?.perfil
-  const [pestana, setPestana] = useState('identidad')
+  const [parametros, setParametros] = useSearchParams()
+  const pestana = parametros.get('tipo') === 'vehiculo' ? 'vehiculo' : 'identidad'
   const [estado, setEstado] = useState('pending')
   const [aviso, setAviso] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [creando, setCreando] = useState(false)
-  const [seleccionId, setSeleccionId] = useState(null)
+  const telefono = useVistaTelefono()
+  const seleccionId = parametros.get('solicitud')
   const [cerrando, setCerrando] = useState(null) // { t, paso }
+  const [entrega, setEntrega] = useState(null)
 
-  const lista = useDatos(
-    () => (pestana === 'identidad' ? repo.transferencias.identidad.listar({ estado }) : repo.transferencias.vehiculo.listar({ estado })),
-    [pestana, estado],
-  )
+  const consultaActual = `${pestana}:${estado}`
+  const lista = useDatos(async () => {
+    const repositorio = pestana === 'identidad' ? repo.transferencias.identidad : repo.transferencias.vehiculo
+    return { consulta: consultaActual, items: await repositorio.listar({ estado }) }
+  }, [consultaActual])
+  const items = lista.datos?.consulta === consultaActual ? lista.datos.items : null
+  const estadoLista = lista.estado === 'ok' && !items ? 'cargando' : lista.estado
   const empresas = useDatos(() => repo.admin.empresas.listar({}), [])
   const nombreEmpresa = (id) => empresas.datos?.find((e) => e.id === id)?.nombre ?? id?.slice(0, 8) ?? '—'
+
+  function setPestana(tipo) {
+    setAviso('')
+    setParametros(tipo === 'vehiculo' ? { tipo } : {}, { replace: true })
+  }
+
+  function filtrarEstado(nuevoEstado) {
+    setEstado(nuevoEstado)
+    setSeleccionId(null)
+  }
+
+  function setSeleccionId(id) {
+    setParametros(previos => {
+      const siguientes = new URLSearchParams(previos)
+      if (id) siguientes.set('solicitud', id)
+      else siguientes.delete('solicitud')
+      return siguientes
+    }, { replace: true })
+  }
 
   async function actuar(fn, exito) {
     setOcupado(true)
@@ -67,16 +106,41 @@ export default function Transferencias() {
       lista.recargar()
       return true
     } catch (e) {
-      setAviso(explicar(e?.message) || 'No se pudo completar la acción.')
+      if (pestana === 'vehiculo' && conflictoDeDependencias(e)) {
+        setAviso('La transferencia sigue pendiente. Resuelve las dependencias activas en la empresa de origen y vuelve a intentar.')
+        dependencias.recargar()
+      } else setAviso(explicar(e?.message) || 'No se pudo completar la acción.')
       return false
     } finally {
       setOcupado(false)
     }
   }
   // La más nueva arriba (y elegida por defecto).
-  const filas = masNuevoPrimero(lista.datos, 'creadaEn')
-  const seleccion = filas.find(t => t.id === seleccionId) ?? filas[0]
+  const filas = masNuevoPrimero(items, 'creadaEn')
+  const seleccion = filas.find(t => t.id === seleccionId) ?? (telefono ? null : filas[0])
+  const placas = useDatos(() => pestana === 'vehiculo' && items?.length
+    ? repo.transferencias.vehiculo.placas(items)
+    : {}, [pestana, items])
+  const revisarDependencias = pestana === 'vehiculo' && seleccion?.vehiculoId && seleccion.estado === 'pending'
+  const dependencias = useDatos(async () => {
+    if (!revisarDependencias) return null
+    return { id: seleccion.id, items: dependenciasDeTransferencia(await repo.transferencias.vehiculo.dependencias(seleccion)) }
+  }, [revisarDependencias, seleccion?.id, seleccion?.version])
+  const bloqueos = revisarDependencias && !dependencias.error && dependencias.datos?.id === seleccion.id ? dependencias.datos.items : []
+  const rotuloSeleccion = seleccion ? rotuloVehiculo(seleccion, placas.datos?.[seleccion.id]) : ''
   const modulo = () => (pestana === 'identidad' ? repo.transferencias.identidad : repo.transferencias.vehiculo)
+  const siguiente = seleccion && paso(seleccion)
+  const revisarEntrega = siguiente?.clave === 'destination-acceptance' && seleccion?.vehiculoId
+
+  function avanzar() {
+    if (ocupado || !siguiente) return
+    if (revisarEntrega) {
+      setAviso('')
+      setEntrega(seleccion)
+    } else {
+      actuar(() => modulo().decidir(seleccion, siguiente.clave), 'Paso registrado.')
+    }
+  }
 
   return (
     <>
@@ -87,74 +151,78 @@ export default function Transferencias() {
         </button>
       </Cabecera>
 
-      <div className="pnl-cuerpo">
+      <div className="pnl-cuerpo tr-bandeja">
         {aviso && <p className="pnl-campo-error" role="status">{aviso}</p>}
-        <Pestanas opciones={[{ v: 'identidad', t: 'Personas' }, { v: 'vehiculo', t: 'Vehículos' }]} valor={pestana} alCambiar={setPestana} />
-
-        <div className="pnl-admin-dividido"><Tarjeta titulo={pestana === 'identidad' ? 'Transferencias de personas' : 'Transferencias de vehículos'} sinCuerpo>
-          <div className="pnl-card-cuerpo">
+        <div className="pnl-card tr-barra">
+          <Pestanas opciones={[{ v: 'identidad', t: 'Personas' }, { v: 'vehiculo', t: 'Vehículos' }]} valor={pestana} alCambiar={setPestana} />
+          <div className="tr-filtros">
             <Chips
               opciones={[{ v: 'pending', t: 'En curso' }, { v: 'completed', t: 'Completadas' }, { v: 'rejected', t: 'Rechazadas' }, { v: 'cancelled', t: 'Canceladas' }, { v: '', t: 'Todas' }]}
               valor={estado}
-              alCambiar={setEstado}
+              alCambiar={filtrarEstado}
             />
           </div>
-          {lista.estado === 'cargando' && <Cargando filas={4} />}
-          {lista.estado === 'error' && <ErrorCarga onReintentar={lista.recargar} error={{ message: explicar(lista.error?.message) }} />}
-          {lista.estado === 'ok' && (lista.datos.length === 0 ? (
+        </div>
+        <div className="tr-columnas">
+          <Tarjeta titulo={estadoLista === 'ok' ? f.cantidad(filas.length, 'solicitud', 'solicitudes') : 'Solicitudes'} sinCuerpo>
+          {estadoLista === 'cargando' && <Cargando filas={4} />}
+          {estadoLista === 'error' && <ErrorCarga onReintentar={lista.recargar} error={{ message: explicar(lista.error?.message) }} />}
+          {estadoLista === 'ok' && (filas.length === 0 ? (
             <div className="pnl-card-cuerpo">
               <Vacio icono="comparar" titulo="Sin transferencias" texto="No hay movimientos entre empresas con este filtro." />
             </div>
           ) : (
-            <div className="pnl-filas">
+            <div className="tr-solicitudes">
               {filas.map((t) => {
                 const [esT, esC] = ESTADO[t.estado] ?? [t.estado, 'gris']
-                const siguiente = paso(t)
+                const rotulo = rotuloVehiculo(t, placas.datos?.[t.id])
                 return (
-                  <div className={`pnl-fila pnl-transfer-card${seleccion?.id === t.id ? ' seleccionada' : ''}`} key={t.id}>
-                    <Icono nombre={pestana === 'identidad' ? 'gente' : 'camion'} tam={18} />
-                    <div className="pnl-fila-txt">
-                      <b>
-                        {nombreEmpresa(t.origenId)} → {nombreEmpresa(t.destinoId)}
-                        {t.rolDestino ? ` · llega como ${t.rolDestino}` : ''}
-                        {t.codigoDestino ? ` · código ${t.codigoDestino}` : ''}
-                      </b>
-                      <span>
-                        {t.motivo} · abierta {f.desde(t.creadaEn)}
-                        {t.liberadaEn ? ` · liberada ${f.desde(t.liberadaEn)}` : ''}
-                        {t.aceptadaEn ? ` · aceptada ${f.desde(t.aceptadaEn)}` : ''}
-                        {t.completadaEn ? ` · completada ${f.desde(t.completadaEn)}` : ''}
-                      </span>
-                    </div>
+                  <button type="button" className="tr-solicitud" key={t.id} onClick={() => setSeleccionId(t.id)}
+                    aria-pressed={seleccion?.id === t.id}>
+                    <span className="tr-icono"><Icono nombre={pestana === 'identidad' ? 'gente' : 'camion'} tam={19} /></span>
+                    <span className="tr-ruta">
+                      <strong>{rotulo || t.motivo}</strong>
+                      <small>{nombreEmpresa(t.origenId)} → {nombreEmpresa(t.destinoId)}</small>
+                      <small>{f.fechaCorta(t.creadaEn)}</small>
+                    </span>
                     <Tag color={esC}>{esT}</Tag>
-                    <button className="pnl-btn sutil" onClick={()=>setSeleccionId(t.id)} aria-pressed={seleccion?.id === t.id}>Ver detalle</button>
-                    {siguiente && (
-                      <button type="button" className="pnl-btn primario" disabled={ocupado} onClick={() => actuar(() => modulo().decidir(t, siguiente.clave), 'Paso registrado.')}>
-                        {siguiente.texto}
-                      </button>
-                    )}
-                    {t.estado === 'pending' && (
-                      <>
-                        <button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={() => setCerrando({ t, paso: 'rejection' })}>Rechazar</button>
-                        <button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={() => setCerrando({ t, paso: 'cancellation' })}>Cancelar</button>
-                      </>
-                    )}
-                  </div>
+                  </button>
                 )
               })}
             </div>
           ))}
-        </Tarjeta><aside className="pnl-admin-detalle"><Tarjeta titulo="Detalle de la transferencia">
-          {seleccion ? <><h3>{nombreEmpresa(seleccion.origenId)} <span aria-hidden="true">→</span> {nombreEmpresa(seleccion.destinoId)}</h3><Tag color={ESTADO[seleccion.estado]?.[1] ?? 'gris'}>{ESTADO[seleccion.estado]?.[0] ?? seleccion.estado}</Tag>
+        </Tarjeta>
+        <DetalleAdaptable clase="tr-detalle" titulo="Detalle de la transferencia" telefono={telefono} abierto={!!seleccion && !entrega && !cerrando} alCerrar={() => setSeleccionId(null)}>
+          <Tarjeta titulo={telefono ? null : 'Detalle de la transferencia'}>
+          {seleccion ? <>
+            <div className="tr-identidad">
+              <div><h3>{rotuloSeleccion || (pestana === 'vehiculo' ? 'Transferencia de vehículo' : 'Transferencia de persona')}</h3>
+                <p>{nombreEmpresa(seleccion.origenId)} → {nombreEmpresa(seleccion.destinoId)}</p></div>
+              <Tag color={ESTADO[seleccion.estado]?.[1] ?? 'gris'}>{ESTADO[seleccion.estado]?.[0] ?? seleccion.estado}</Tag>
+            </div>
+            {telefono && aviso && <p className="pnl-campo-error" role="status">{aviso}</p>}
             <ol className="pnl-transfer-pasos">
               <li className="hecho"><i>1</i><div><b>Solicitud</b><span>{f.fechaHora(seleccion.creadaEn)}</span></div></li>
               <li className={seleccion.liberadaEn ? 'hecho' : ''}><i>2</i><div><b>Liberación en origen</b><span>{seleccion.liberadaEn ? f.fechaHora(seleccion.liberadaEn) : 'Pendiente'}</span></div></li>
               <li className={seleccion.aceptadaEn ? 'hecho' : ''}><i>3</i><div><b>Aceptación en destino</b><span>{seleccion.aceptadaEn ? f.fechaHora(seleccion.aceptadaEn) : 'Pendiente'}</span></div></li>
             </ol>
+            {bloqueos.length > 0 && <div className="pnl-audit-detalle">
+              <b>Vínculos y operaciones en origen</b>
+              <ul>{bloqueos.map(item => <li key={item.clave}>{item.texto}</li>)}</ul>
+              <p>Consulta qué puede continuar en destino al revisar la entrega.</p>
+              <button type="button" className="pnl-btn sutil" onClick={dependencias.recargar}>Actualizar dependencias</button>
+            </div>}
             <div className="pnl-audit-detalle"><b>Motivo</b><p>{seleccion.motivo}</p>{seleccion.rolDestino && <p>Rol en destino: {seleccion.rolDestino}</p>}</div>
             {seleccion.motivoCierre && <div className="pnl-audit-detalle"><b>Motivo del rechazo o cancelación</b><p>{seleccion.motivoCierre}</p></div>}
+            {seleccion.estado === 'pending' && <div className="tr-acciones">
+              {siguiente && <button type="button" className="pnl-btn primario" disabled={ocupado} onClick={avanzar}>
+                {revisarEntrega ? 'Revisar entrega' : siguiente.texto}
+              </button>}
+              <button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={() => setCerrando({ t: seleccion, paso: 'rejection' })}>Rechazar</button>
+              <button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={() => setCerrando({ t: seleccion, paso: 'cancellation' })}>Cancelar solicitud</button>
+            </div>}
           </> : <Vacio icono="comparar" titulo="Sin transferencias" texto="Cuando exista una solicitud podrás consultar sus pasos aquí." />}
-        </Tarjeta></aside></div>
+        </Tarjeta></DetalleAdaptable></div>
       </div>
 
       {creando && <ModalNueva
@@ -167,6 +235,17 @@ export default function Transferencias() {
         guardar={(datos) => actuar(() => modulo().crear(datos), 'Transferencia abierta: falta que origen libere y destino acepte.')}
       />}
       <ModalCierre cierre={cerrando} alCerrar={() => setCerrando(null)} confirmar={(motivo) => actuar(() => modulo().decidir(cerrando.t, cerrando.paso, motivo), cerrando.paso === 'rejection' ? 'Transferencia rechazada.' : 'Transferencia cancelada.')} />
+      {entrega && <RevisionTransferenciaVehiculo
+        key={entrega.id}
+        transferencia={entrega}
+        rotulo={rotuloVehiculo(entrega, placas.datos?.[entrega.id])}
+        origen={nombreEmpresa(entrega.origenId)}
+        destino={nombreEmpresa(entrega.destinoId)}
+        empresaOrigen={esAdminFom(actor) && empresas.datos?.find(e => e.id === entrega.origenId)}
+        mostrarInventario={esAdminFom(actor)}
+        alCerrar={() => { setEntrega(null); lista.recargar() }}
+        alCompletar={() => { setEntrega(null); setAviso('Transferencia completada.'); lista.recargar() }}
+      />}
     </>
   )
 }
@@ -213,31 +292,24 @@ function ModalNueva({ tipo, abierto, empresas, admin, alCerrar, guardar }) {
 
   return (
     <Modal titulo={tipo === 'identidad' ? 'Transferir una persona' : 'Transferir un vehículo'} abierto={abierto} alCerrar={alCerrar} ancho={560}>
-      <Campo etiqueta="Empresa de origen" ayuda="Primero elige la empresa de la que sale la transferencia." error={error}>
-        <select className="pnl-input" value={d.origenId} disabled={guardando} onChange={e => {
-          const origenId = e.target.value
-          setD(x => ({ ...x, origenId, sujeto: '', destinoId: '', codigoDestino: '' }))
-          setOpciones([])
-          setCargando(Boolean(origenId))
-          setError('')
-        }}>
-          <option value="">Elige la empresa de origen…</option>
-          {empresas.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-        </select>
+      <Campo grupo etiqueta="Empresa de origen" ayuda="Primero elige la empresa de la que sale la transferencia." error={error}>
+        <SelectorAsignacion tipo="empresa" nombre="Empresa de origen" vacio="Elegir origen" opciones={empresas}
+          valor={d.origenId} elegir={origenId => {
+            setD(x => ({ ...x, origenId, sujeto: '', destinoId: '', codigoDestino: '' }))
+            setOpciones([])
+            setCargando(Boolean(origenId))
+            setError('')
+          }} disabled={guardando}/>
       </Campo>
-      {d.origenId && <Campo etiqueta={tipo === 'identidad' ? 'Persona de esta empresa' : 'Vehículo de esta empresa'}>
-        <select className="pnl-input" value={d.sujeto} disabled={guardando || cargando || Boolean(errorCarga) || !opcionesOrigen.length} onChange={set('sujeto')}>
-          <option value="">{cargando ? 'Cargando…' : opcionesOrigen.length ? 'Elige…' : 'No hay elementos disponibles'}</option>
-          {opcionesOrigen.map(o => <option key={o.id} value={o.id}>{o.nombre}</option>)}
-        </select>
+      {d.origenId && <Campo grupo etiqueta={tipo === 'identidad' ? 'Persona de esta empresa' : 'Vehículo de esta empresa'}>
+        <SelectorAsignacion tipo={tipo === 'identidad' ? 'persona' : 'unidad'} nombre="Transferir" vacio={cargando ? 'Cargando…' : opcionesOrigen.length ? 'Elegir' : 'No hay elementos disponibles'} opciones={opcionesOrigen}
+          valor={d.sujeto} elegir={sujeto => setD(x => ({ ...x, sujeto }))} disabled={guardando || cargando || Boolean(errorCarga) || !opcionesOrigen.length}/>
         {errorCarga && <p role="alert" className="pnl-campo-error">{errorCarga} <button type="button" className="pnl-btn sutil" onClick={() => setIntento(x => x + 1)}>Reintentar</button></p>}
         {!cargando && !errorCarga && !opcionesOrigen.length && <p role="status">{tipo === 'identidad' ? 'Esta empresa no tiene personas disponibles para transferir.' : 'Esta empresa no tiene vehículos disponibles para transferir.'}</p>}
       </Campo>}
-      <Campo etiqueta="Empresa de destino">
-        <select className="pnl-input" value={d.destinoId} onChange={set('destinoId')} disabled={guardando || !d.sujeto}>
-          <option value="">Elige la empresa de destino…</option>
-          {empresas.filter(e => e.id !== d.origenId && e.servicioActivo).map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-        </select>
+      <Campo grupo etiqueta="Empresa de destino">
+        <SelectorAsignacion tipo="empresa" nombre="Empresa de destino" vacio="Elegir destino" opciones={empresas.filter(e => e.id !== d.origenId && e.servicioActivo)}
+          valor={d.destinoId} elegir={destinoId => setD(x => ({ ...x, destinoId }))} disabled={guardando || !d.sujeto}/>
       </Campo>
       {tipo === 'identidad' ? (
         <Campo etiqueta="Rol en el destino" ayuda={admin ? 'Solo el administrador FOM puede entregar a alguien como supervisor.' : undefined}>

@@ -24,3 +24,36 @@ export function validarClave(valor, correo = '') {
   if (usuario.length >= 3 && bajo.includes(usuario)) return 'La contraseña no puede contener tu correo.'
   return null
 }
+
+const GRUPOS_CLAVE = [
+  'ABCDEFGHJKLMNPQRSTUVWXYZ',
+  'abcdefghijkmnopqrstuvwxyz',
+  '23456789',
+  '!@#$%*-_',
+]
+const CARACTERES_CLAVE = GRUPOS_CLAVE.join('')
+
+function indiceAleatorio(limite) {
+  const bytes = new Uint32Array(1)
+  globalThis.crypto.getRandomValues(bytes)
+  return bytes[0] % limite
+}
+
+function unaClave() {
+  const caracteres = GRUPOS_CLAVE.map((grupo) => grupo[indiceAleatorio(grupo.length)])
+  while (caracteres.length < 20) caracteres.push(CARACTERES_CLAVE[indiceAleatorio(CARACTERES_CLAVE.length)])
+  for (let i = caracteres.length - 1; i > 0; i -= 1) {
+    const j = indiceAleatorio(i + 1)
+    ;[caracteres[i], caracteres[j]] = [caracteres[j], caracteres[i]]
+  }
+  return caracteres.join('')
+}
+
+/** Una clave temporal que cumple las reglas del servidor (si por azar repite tres iguales, se saca otra). */
+export function generarClaveTemporal(correo = '') {
+  for (let i = 0; i < 20; i += 1) {
+    const clave = unaClave()
+    if (!validarClave(clave, correo)) return clave
+  }
+  throw new Error('No se pudo generar una contraseña válida. Inténtalo de nuevo.')
+}

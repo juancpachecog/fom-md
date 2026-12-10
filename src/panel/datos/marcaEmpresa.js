@@ -16,7 +16,7 @@ export const NOTA_GESTION = 'Gestionando como administrador FOM'
 /** @returns {{nombre: string, empresaId: string|null, esFom: boolean, nota: string, iniciales: string}} */
 export function marcaDe(perfil, { global = false } = {}) {
   const gestion = perfil?.empresaGestion ?? null
-  if (!gestion && global && esAdminFom(perfil)) {
+  if (global && esAdminFom(perfil)) {
     return { nombre: NOMBRE_FOM_GLOBAL, empresaId: null, esFom: true, nota: '', iniciales: 'FO' }
   }
   const nombre = String(gestion?.nombre || perfil?.empresa || '').trim() || 'FOM · Administración'

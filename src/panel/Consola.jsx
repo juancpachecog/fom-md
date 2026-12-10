@@ -1,21 +1,25 @@
+import { createPortal } from 'react-dom'
 import LogoFom from '../components/LogoFom'
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { Link, NavLink, Navigate, Route, Routes, UNSAFE_NavigationContext, useLocation, useNavigate } from 'react-router-dom'
-import { cerrarSesion, esAdminFom, resolverSesion, salirEmpresa, sesionActual } from './auth'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { Link, NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { cerrarSesion, esAdminFom, salirEmpresa, sesionActual } from './auth'
+import SesionFinalizada from './SesionFinalizada'
 import { areaDe, esGestor } from './roles'
+import { reorganizarMenu } from './hardware-navegacion'
 import { useSesion } from './useSesion'
+import { useConfirmar } from './comp/Confirmar'
 import MarcaEmpresa from './comp/MarcaEmpresa'
 import { useApariencia } from './useApariencia'
 import { fondoPorId } from './apariencia-store'
 import FondoPanel from './comp/FondoPanel'
+import { ACCESOS_PENDIENTES, usePendientesPanel } from './datos/pendientesPanel'
 import { useAlertasSinLeer } from './datos/useAlertasSinLeer'
 import { Icono } from './Iconos'
 import { CONECTADO } from './datos/repo'
 import { useAvisosConductor } from './datos/useAvisosConductor'
 import '../styles/apariencia.css'
 import { accesosDe, esPestana, MovilContexto, pestanasDe, tituloDe, useEsMovil } from './comp/movil-navegacion'
-import { MovilBarra, MovilEncabezado, MovilPantalla } from './comp/movil-piezas'
-import { conTransicion, useEntradaPantalla, useFilasUnaVez, useNavegacionSuave } from './movimiento'
+import { MovilEncabezado, MovilPantalla } from './comp/movil-piezas'
 
 import { Cargando } from './comp/ui'
 import { ReceptorMenu } from './comp/GpsPiezas'
@@ -29,6 +33,8 @@ import '../styles/movimiento.css'
 import '../styles/apariencia-fondos.css'
 // El vidrio de las tarjetas (docs/FONDOS.md › Vidrio): opacidad y desenfoque de las superficies del diseño.
 import '../styles/apariencia-vidrio.css'
+import '../styles/consola-glass.css'
+import '../styles/telefono.css'
 
 // Cada módulo se baja cuando se entra a su pantalla (o un poco antes, en los
 // ratos libres): el primer pintado de la consola ya no carga Reportes, Admin,
@@ -47,6 +53,9 @@ const CARGADORES = {
   Documentos: () => import('./modulos/Documentos'),
   Reportes: () => import('./modulos/Reportes'),
   AdminEmpresas: () => import('./modulos/AdminEmpresas'),
+  AdminCicloDatos: () => import('./modulos/AdminCicloDatos'),
+  CatalogoFunciones: () => import('./modulos/CatalogoFunciones'),
+  HardwareTelemetria: () => import('./modulos/HardwareTelemetria'),
   AdminPagos: () => import('./modulos/AdminPagos'),
   AdminGps: () => import('./modulos/AdminGps'),
   AdminUsuarios: () => import('./modulos/AdminUsuarios'),
@@ -76,6 +85,9 @@ const Alertas = lazy(CARGADORES.Alertas)
 const Documentos = lazy(CARGADORES.Documentos)
 const Reportes = lazy(CARGADORES.Reportes)
 const AdminEmpresas = lazy(CARGADORES.AdminEmpresas)
+const AdminCicloDatos = lazy(CARGADORES.AdminCicloDatos)
+const CatalogoFunciones = lazy(CARGADORES.CatalogoFunciones)
+const HardwareTelemetria = lazy(CARGADORES.HardwareTelemetria)
 const AdminPagos = lazy(CARGADORES.AdminPagos)
 const AdminGps = lazy(CARGADORES.AdminGps)
 const AdminUsuarios = lazy(CARGADORES.AdminUsuarios)
@@ -97,7 +109,7 @@ const AdminVehiculos = lazy(CARGADORES.AdminVehiculos)
  * Qué módulo(s) pide cada ruta. Sirve para empezar a bajar la pantalla antes de
  * que se pinte (al abrir el enlace, o al pasar el dedo/ratón por el menú).
  */
-const MODULOS_ADMIN = { empresas: 'AdminEmpresas', plataforma: 'Plataforma', vehiculos: 'AdminVehiculos', transferencias: 'Transferencias', pagos: 'AdminPagos', gps: 'AdminGps', auditoria: 'AdminAuditoria', usuarios: 'AdminUsuarios' }
+const MODULOS_ADMIN = { empresas: 'AdminEmpresas', plataforma: 'Plataforma', vehiculos: 'AdminVehiculos', transferencias: 'Transferencias', pagos: 'AdminPagos', gps: 'AdminGps', auditoria: 'AdminAuditoria', usuarios: 'AdminUsuarios', 'ciclo-datos': 'AdminCicloDatos', funciones: 'CatalogoFunciones', etiquetas: 'CatalogoFunciones', hardware: 'HardwareTelemetria' }
 function modulosDeRuta(pathname, area) {
   const [tramo = '', sub] = pathname.replace(/^\/panel\/?/u, '').replace(/\/+$/u, '').split('/')
   const conductor = area === 'conductor'
@@ -119,6 +131,9 @@ function modulosDeRuta(pathname, area) {
     case 'mi-perfil': return ['MiPerfil']
     case 'configuracion': return ['Configuracion']
     case 'admin': return MODULOS_ADMIN[sub] ? [MODULOS_ADMIN[sub]] : []
+    case 'funciones':
+    case 'etiquetas': return ['CatalogoFunciones']
+    case 'seleccionar-empresa': return ['AdminEmpresas']
     default: return []
   }
 }
@@ -216,6 +231,7 @@ const MENU_ADMIN = {
     { a: '/panel/admin/pagos', icono: 'costos', texto: 'Facturación' },
     { a: '/panel/admin/gps', icono: 'pin', texto: 'Inventario GPS' },
     { a: '/panel/admin/auditoria', icono: 'auditoria', texto: 'Auditoría' },
+    { a: '/panel/admin/ciclo-datos', icono: 'documento', texto: 'Retirada y limpieza' },
   ],
 }
 
@@ -269,7 +285,7 @@ const MENU_POR_AREA = {
 /** Rutas alcanzables por area. Todo lo que no este aqui vuelve al inicio. */
 const RUTAS_POR_AREA = {
   admin: null, // todas
-  operativo: ['', 'mapa', 'alertas', 'seguridad', 'flota', 'jornadas', 'mantenimiento', 'inspecciones', 'documentos', 'personal', 'reportes'],
+  operativo: ['', 'mapa', 'alertas', 'seguridad', 'flota', 'jornadas', 'mantenimiento', 'inspecciones', 'documentos', 'personal', 'reportes', 'funciones', 'etiquetas'],
   gerencial: ['personal', 'reportes'],
   // Más el SOS y otra unidad con PIN (T-167b), que se abren desde Mi unidad y Mi perfil.
   conductor: ['', 'inspeccion', 'mapa', 'alertas', 'mantenimiento'].concat(['sos', 'otra-unidad']),
@@ -278,12 +294,14 @@ const RUTAS_POR_AREA = {
 
 /** Pantallas del conductor que no están en el menú del teléfono: su nombre en la cápsula, como el ScreenHeader de la app. */
 const TITULOS_PROPIOS = {
+  '/panel/admin/gps/nuevo': 'Nuevo GPS',
+  '/panel/admin/gps/pruebas': 'Probar comunicación GPS',
   '/panel/sos': 'Emergencia',
   '/panel/otra-unidad': 'Usar otra unidad (PIN)',
 }
 
 function inicioDe(area) {
-  if (area === 'admin') return '/panel/admin/plataforma'
+  if (area === 'admin') return '/panel/admin/empresas'
   if (area === 'gerencial') return '/panel/personal'
   if (area === 'personal') return '/panel/mapa'
   return '/panel'
@@ -291,22 +309,44 @@ function inicioDe(area) {
 
 /** El menú de esta persona: el mismo para el lateral y para el teléfono. */
 function menuDe(perfil) {
-  return esAdminFom(perfil) && perfil.empresaGestion
+  const menu = esAdminFom(perfil) && perfil.empresaGestion
     ? [MENU_ADMIN, ...MENU]
     : MENU_POR_AREA[areaDe(perfil)] ?? MENU_POR_AREA.conductor
+  return reorganizarMenu(menu, perfil)
 }
 
-function Lateral({ perfil, abierto, cerrar, sinLeer }) {
+function Lateral({ perfil, abierto, cerrar, abrir, alSalir, pendientes: contadores, sinLeer }) {
+  const pendientes = { ...contadores, alertas: sinLeer }
   const menu = menuDe(perfil)
+  const acceso = it => ACCESOS_PENDIENTES.find(p => '/panel/' + p.ruta === it.a)
+  const { pathname } = useLocation()
+  const actual = menu.find(g => g.items.some(it =>
+    it.a === pathname || (it.a !== '/panel' && pathname.startsWith(it.a + '/'))
+  ))?.grupo ?? menu[0]?.grupo
+  const [desplegada, desplegar] = useState(actual)
+  const [consulta, buscar] = useState('')
+  const [pista, mostrarPista] = useState(null)
+  const normalizar = texto => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+  const termino = normalizar(consulta)
+  const grupos = !abierto || !termino ? menu : menu.map(g => ({
+    ...g, items: g.items.filter(it => normalizar(g.grupo + ' ' + it.texto).includes(termino)),
+  })).filter(g => g.items.length)
+  function indicar(e, texto) {
+    if (abierto || !window.matchMedia('(min-width:1025px)').matches) return
+    const r = e.currentTarget.getBoundingClientRect()
+    mostrarPista({ texto, top: r.top + r.height / 2, left: r.right + 19 })
+  }
+  useEffect(() => { buscar(''); mostrarPista(null) }, [abierto, pathname])
+  useEffect(() => { desplegar(actual) }, [actual, abierto])
   const area = areaDe(perfil)
   return (
     <aside id="panel-navigation" className={`pnl-side${abierto ? ' abierto' : ''}`} onKeyDown={e => { if (e.key === 'Escape') cerrar() }}>
       <div className="pnl-side-top">
         <NavLink to="/panel" end className="pnl-marca" onClick={cerrar}>
-          <LogoFom />
+          <LogoFom /><img className="simbolo-rail" src="/brand/fom-symbol.svg" alt="FOM" />
           <em>{esAdminFom(perfil) ? 'Administración' : 'Operación conectada'}</em>
         </NavLink>
-        <button type="button" className="pnl-side-cerrar" aria-label="Cerrar navegación" onClick={cerrar}><Icono nombre="cerrar" tam={20} /></button>
+        <button type="button" className="pnl-side-cerrar" aria-label="Cerrar navegación" onClick={cerrar}><Icono nombre="volver" tam={20} /></button>
       </div>
 
       <div className={`pnl-empresa${esAdminFom(perfil) ? ' es-admin' : ''}`}>
@@ -315,33 +355,73 @@ function Lateral({ perfil, abierto, cerrar, sinLeer }) {
         {perfil.empresaGestion && <Link className="pnl-btn sutil" to="/panel/admin/empresas" onClick={() => { salirEmpresa(); cerrar() }}>Salir de empresa</Link>}
       </div>
 
-      <nav className="pnl-nav" aria-label="Módulos">
-        {menu.map((g) => (
-          <div className="pnl-nav-grupo" key={g.grupo}>
-            <span className="pnl-nav-titulo">{g.grupo}</span>
-            {g.items.map((it) => (
+      <button className="rail-abrir" aria-label="Mostrar secciones" aria-expanded={abierto} onClick={abrir}><Icono nombre="volver" tam={17}/></button>
+      {abierto && <label className="rail-buscar"><Icono nombre="buscar" tam={16}/>
+        <input type="search" placeholder="Buscar sección" aria-label="Buscar sección" value={consulta} onChange={e => buscar(e.target.value)}/>
+      </label>}
+      <nav className="pnl-nav" aria-label="Módulos" onScroll={() => mostrarPista(null)}>
+        {!grupos.length && <p role="status">Sin coincidencias</p>}
+        {grupos.map((g, indice) => {
+          const expandido = !!termino || g.grupo === desplegada
+          const id = 'panel-grupo-' + indice
+          const avisos = g.items.map(acceso).filter(tipo => tipo && pendientes[tipo.ruta] > 0)
+          const enlaces = g.items.map((it) => {
+            const tipo = acceso(it)
+            const cantidad = pendientes[tipo?.ruta]
+            return (
               <NavLink
                 key={it.a}
+                aria-label={it.texto}
+                aria-description={cantidad > 0 ? cantidad + ' pendientes' : undefined}
+                data-pendiente={tipo?.ruta}
                 to={it.a}
                 end={it.fin}
                 onClick={cerrar}
-                onPointerEnter={() => precargarRuta(it.a, area)}
-                onFocus={() => precargarRuta(it.a, area)}
+                onPointerEnter={e => { precargarRuta(it.a, area); indicar(e, it.texto) }}
+                onPointerLeave={() => mostrarPista(null)}
+                onFocus={e => { precargarRuta(it.a, area); indicar(e, it.texto) }}
+                onBlur={() => mostrarPista(null)}
                 className={({ isActive }) => `pnl-nav-item${it.clase ? ` ${it.clase}` : ''}${isActive ? ' activo' : ''}`}
               >
-                <Icono nombre={it.icono} />
-                {it.texto}
-                {it.icono === 'alerta' && sinLeer > 0 && (
-                  <em className="pnl-nav-globo" aria-label={`${sinLeer} sin leer`}>
-                    {sinLeer}
-                  </em>
-                )}
+                <Icono nombre={tipo?.icono ?? it.icono} />
+                <span className="nombre-modulo">{it.texto}</span>
+                {cantidad > 0 && <em className="pnl-nav-globo">{cantidad}</em>}
               </NavLink>
-            ))}
+            )
+          })
+          return <div className="pnl-nav-grupo" key={g.grupo}>
+            {abierto ? <>
+              <button className="pnl-categoria" type="button" aria-expanded={expandido}
+                aria-label={g.grupo} aria-description={!expandido && avisos.length ? avisos.map(a => a.titulo + ': ' + pendientes[a.ruta]).join(', ') : undefined}
+                aria-controls={id} onClick={() => { buscar(''); desplegar(termino || !expandido ? g.grupo : null) }}>
+                <Icono nombre={acceso(g.items[0])?.icono ?? g.items[0].icono} tam={19} />
+                <span className="rail-grupo">{g.grupo}</span>
+                {!expandido && avisos.length > 0 && <span className="rail-avisos">
+                  {avisos.map(({ ruta, icono, titulo }) => <span key={ruta} data-pendiente={ruta}
+                    title={titulo + ' · ' + pendientes[ruta]}>
+                    <Icono nombre={icono} tam={16} />
+                    <b aria-hidden="true">{pendientes[ruta]}</b>
+                  </span>)}
+                </span>}
+                <Icono nombre="volver" tam={17} />
+              </button>
+              <div id={id} className="pnl-opciones" hidden={!expandido}>{enlaces}</div>
+            </> : <>
+              <span className="pnl-nav-titulo">{g.grupo}</span>
+              {enlaces}
+            </>}
           </div>
-        ))}
+        })}
       </nav>
 
+      {pista && !abierto && createPortal(<span className="rail-pista" aria-hidden="true" style={{ left: pista.left, top: pista.top }}>{pista.texto}</span>, document.body)}
+      {!abierto && <div className="rail-cuenta">
+        <NavLink to="/panel/configuracion" aria-label="Configuración" title="Configuración"><Icono nombre="ajustes" tam={19}/></NavLink>
+        <NavLink to="/panel/mi-perfil" aria-label="Mi perfil" title={perfil.nombre}><i className="pnl-avatar">{perfil.iniciales}</i></NavLink>
+        <button type="button" aria-label="Cerrar sesión" title="Cerrar sesión" onClick={alSalir}>
+          <Icono nombre="salir" tam={19}/>
+        </button>
+      </div>}
       <div className="pnl-side-pie">
         {/* Estado del receptor GPS: solo para el Administrador FOM y solo si el servidor lo publica. */}
         {esAdminFom(perfil) && <ReceptorMenu />}
@@ -358,7 +438,7 @@ function Lateral({ perfil, abierto, cerrar, sinLeer }) {
           <Icono nombre="volver" />
           Ir al sitio
         </Link>
-        <button type="button" className="pnl-salir" onClick={cerrarSesion}>
+        <button type="button" className="pnl-salir" onClick={alSalir}>
           <Icono nombre="salir" />
           Cerrar sesión
         </button>
@@ -375,18 +455,23 @@ export default function Consola() {
   const navegar = useNavigate()
   const esMovil = useEsMovil()
   const [menuAbierto, setMenuAbierto] = useState(false)
+  const { confirmar, dialogo: dialogoSalida } = useConfirmar()
+  async function pedirSalida() {
+    setMenuAbierto(false)
+    const acepta = await confirmar({
+      titulo: '¿Cerrar sesión?',
+      texto: 'Para volver a entrar a FOM en este navegador necesitarás tu correo y contraseña.',
+      accion: 'Cerrar sesión',
+      peligro: true,
+    })
+    if (acepta) await cerrarSesion()
+  }
   // Al conductor la campana le cuenta SUS avisos (su unidad, sus órdenes y sus
   // papeles), como la app y como la campana del teléfono; no los de toda la
   // empresa. Los demás roles, sin cambios.
-  const esConductor = areaDe(sesion?.perfil) === 'conductor' && !sesion?.perfil?.empresaGestion
-  const suyos = useAvisosConductor(sesion?.perfil, { activo: esConductor, refresco: pathname })
-  // Transiciones suaves (T-184): toda navegación que cambia de pantalla pasa
-  // por una View Transition; sin la API, la pantalla nueva entra igual.
-  const navegacionSuave = useNavegacionSuave()
-  const principal = useRef(null)
-  useEntradaPantalla(principal)
-  useFilasUnaVez()
-
+  const activo = sesion?.comprobandoConexion ? null : sesion?.perfil
+  const esConductor = areaDe(activo) === 'conductor' && !activo?.empresaGestion
+  const suyos = useAvisosConductor(activo, { activo: esConductor, refresco: pathname })
   useEffect(() => {
     const raiz = document.documentElement
     const anterior = raiz.getAttribute('data-tema')
@@ -403,9 +488,20 @@ export default function Consola() {
 
   // Contador del globo de alertas: una sola cuenta (useAlertasSinLeer), la misma de la bandeja y de Resumen.
   const sinLeer = useAlertasSinLeer({
-    activo: Boolean(sesion?.perfil) && !esConductor && !(esAdminFom(sesion.perfil) && !sesion.perfil.empresaGestion),
-    clave: `${pathname}|${sesion?.perfil?.id}|${sesion?.perfil?.empresaGestion?.id}`,
+    activo: Boolean(activo) && !esConductor && !(esAdminFom(activo) && !activo.empresaGestion),
+    clave: `${pathname}|${activo?.id}|${activo?.empresaGestion?.id}`,
   })
+
+  const empresaOperativa = activo && !sesion.debeCambiarClave && !sesion.errorConexion &&
+    (areaDe(activo) === 'operativo' || (esAdminFom(activo) && activo.empresaGestion))
+  const rutaPanel = pathname.replace(/\/+$/, '')
+  const mapaPersonal = activo && !sesion.debeCambiarClave && !sesion.errorConexion &&
+    areaDe(activo) === 'personal' && rutaPanel === '/panel/mapa'
+  const clavePendientes = empresaOperativa || mapaPersonal
+    ? JSON.stringify([activo.id, activo.empresaGestion?.id, activo.empresaId, activo.empresa, areaDe(activo)])
+    : null
+  const avisos = esConductor ? suyos.noLeidas : sinLeer
+  const panel = usePendientesPanel(clavePendientes, avisos, rutaPanel, !!empresaOperativa)
 
   // Tras la primera pantalla, el resto de módulos de su rol se baja en reposo.
   const areaPrecarga = sesion?.perfil ? areaDe(sesion.perfil) : null
@@ -434,7 +530,9 @@ export default function Consola() {
     )
   }
   if (!sesion) return <Navigate to="/entrar" replace />
-  if (sesion.errorConexion) return <div className="pnl-cargando-sesion" role="alert"><p>{sesion.errorConexion}</p><button className="pnl-btn" onClick={resolverSesion}>Reintentar conexión</button></div>
+  if (sesion.finalizada || sesion.comprobandoConexion || sesion.errorConexion) {
+    return <SesionFinalizada estado={sesion.finalizada} comprobando={sesion.comprobandoConexion} errorConexion={sesion.errorConexion} diseno={diseno} />
+  }
   if (sesion.debeCambiarClave) return <Navigate to="/cambiar-clave-inicial" replace />
 
   const { perfil } = sesion
@@ -444,38 +542,50 @@ export default function Consola() {
   // `pathname` viene del router, no del `window`: asi la guarda vuelve a
   // evaluarse en cada navegacion y no solo al cargar la pagina.
   const primerTramo = pathname.replace(/^\/panel\/?/u, '').split('/')[0]
-  if (area === 'admin' && !perfil.empresaGestion && !['admin', 'mi-perfil', 'configuracion', 'alertas'].includes(primerTramo)) {
-    return <Navigate to="/panel/admin/plataforma" replace />
+  if (area === 'admin' && !perfil.empresaGestion && !['admin', 'mi-perfil', 'configuracion', 'alertas', 'seleccionar-empresa'].includes(primerTramo)) {
+    return <Navigate to="/panel/admin/empresas" replace />
   }
   if (!['mi-perfil', 'configuracion'].includes(primerTramo) && permitidas && !permitidas.includes(primerTramo)) {
     return <Navigate to={inicioDe(area)} replace />
   }
 
-  // En el teléfono: las pestañas del rol abajo y, fuera de ellas, el botón atrás.
+  // El menú superior da acceso a todas las secciones. Las fichas conservan Volver.
   const menu = menuDe(perfil)
   const pestanas = pestanasDe(perfil, area)
-  const enPestana = esPestana(pathname, pestanas)
-  const titulo = TITULOS_PROPIOS[pathname.replace(/\/+$/u, '')] ?? tituloDe(pathname, menu, pestanas)
-  const avisos = esConductor ? suyos.noLeidas : sinLeer
+  const rutaActual = pathname.replace(/\/+$/u, '')
+  const esSeccion = esPestana(pathname, pestanas) || menu.some(g => g.items.some(it => it.a === rutaActual && !it.soloEscritorio))
+  const titulo = TITULOS_PROPIOS[rutaActual] ?? tituloDe(pathname, menu, esMovil ? pestanas : [])
   const etiquetaCampana = esAdminFom(perfil) && !perfil.empresaGestion ? 'Alertas: elegir empresa' : `Alertas: ${avisos} sin leer`
   // Sin historial (se abrió el enlace directo) atrás lleva al inicio: nadie se queda encerrado.
-  const volver = () => (window.history.state?.idx > 0 ? navegacionSuave.navigator.go(-1) : conTransicion(() => navegar(inicioDe(area))))
+  const volver = () => (window.history.state?.idx > 0 ? navegar(-1) : navegar(inicioDe(area)))
   // Lo que es solo de la computadora (el SOS del menú) no va a «Accesos» del teléfono.
   const menuTelefono = menu.map((g) => ({ ...g, items: g.items.filter((it) => !it.soloEscritorio) }))
   const movil = { esMovil, accesos: accesosDe(menuTelefono, pestanas), sinLeer: avisos, perfil, menuAbierto, abrirMenu: () => setMenuAbierto(true) }
   // La barra del teléfono: la empresa bajo el título (el conductor no: su empresa está en Mi
   // perfil). El administrador FOM sin empresa elegida ve la marca FOM global.
-  const marcaMovil = area === 'conductor' ? null : <MarcaEmpresa compacta global={esAdminFom(perfil) && !perfil.empresaGestion} />
+  const vistaGlobal = esAdminFom(perfil) && (!perfil.empresaGestion || rutaActual.startsWith('/panel/admin/'))
+  const cambiarEmpresa = Boolean(perfil.empresaGestion) && !vistaGlobal
+  const marca = <MarcaEmpresa compacta global={vistaGlobal} />
+  const contextoEmpresa = cambiarEmpresa
+    ? <Link to="/panel/admin/empresas" className="pnl-empresa-enlace" aria-label={`Cambiar empresa · ${perfil.empresaGestion.nombre}`} title="Cambiar empresa">
+        {marca}<Icono nombre="volver" tam={14} />
+      </Link>
+    : marca
+  const marcaMovil = area === 'conductor'
+    ? (perfil.empresa && <span className="mv-barra-texto">{perfil.empresa}</span>)
+    : contextoEmpresa
   const sobreMapa = pathname.replace(/\/+$/u, '') === '/panel/mapa'
 
   return (
-    <UNSAFE_NavigationContext.Provider value={navegacionSuave}>
     <MovilContexto.Provider value={movil}>
-    <div className="pnl fom-dark" data-diseno={diseno} data-vidrio={vidrioAtributo} data-fondo={tonoFondo ? fondo : undefined} data-fondo-tono={tonoFondo || undefined} data-area={area} data-screen={pathname.replace('/panel', '') || '/resumen'} data-movil={esMovil ? (enPestana ? 'pestana' : 'pila') : undefined}>
+    <div className="pnl fom-dark panel-actual" data-diseno={diseno} data-vidrio={vidrioAtributo} data-fondo={tonoFondo ? fondo : undefined} data-fondo-tono={tonoFondo || undefined} data-area={area} data-screen={pathname.replace('/panel', '') || '/resumen'} data-movil={esMovil ? (esSeccion ? 'seccion' : 'pila') : undefined}>
       <Lateral
         perfil={perfil}
         abierto={menuAbierto}
+        alSalir={pedirSalida}
+        abrir={()=>setMenuAbierto(true)}
         cerrar={() => setMenuAbierto(false)}
+        pendientes={panel.numeros}
         sinLeer={avisos}
       />
       {menuAbierto && (
@@ -487,20 +597,22 @@ export default function Consola() {
         />
       )}
 
-      <main className="pnl-main" id="contenido" ref={principal}>
-        <div className="pnl-topbar">
+      <main className="pnl-main" id="contenido">
+        <header className="pnl-topbar">
           <div className="pnl-topbar-contexto">
-            {/* ☰ dentro de la misma pieza (solo se ve cuando el menú es hoja, bajo 900 px). */}
             <button type="button" className="pnl-topbar-menu" aria-label="Abrir menú" aria-expanded={menuAbierto} aria-controls="panel-navigation" onClick={() => setMenuAbierto(true)}><Icono nombre="menu" tam={22} /></button>
-            <span className="pnl-contexto"><MarcaEmpresa global={esAdminFom(perfil) && pathname.includes('/admin/')} /></span><span className="pnl-fuente">{CONECTADO ? 'Operación conectada' : 'Datos de demostración'}</span></div>
+            <h1 className="glass-seccion">{titulo}</h1>
+          </div>
           <div className="pnl-topbar-derecha">
+            <div className="pnl-contexto">{contextoEmpresa}</div>
+            <span className="pnl-fuente">{CONECTADO ? 'Operación conectada' : 'Datos de demostración'}</span>
             <Link to="/panel/alertas" className="pnl-notificaciones" aria-label={etiquetaCampana}>
               <Icono nombre="campana" tam={21} />
               {avisos > 0 && <span>{avisos}</span>}
             </Link>
             <Link to="/panel/mi-perfil" className="pnl-topbar-perfil" aria-label="Mi perfil"><span className="pnl-topbar-identidad"><b>{perfil.nombre}</b><small>{perfil.rolNombre}</small></span><i className="pnl-avatar">{perfil.iniciales}</i></Link>
           </div>
-        </div>
+        </header>
         <button
           type="button"
           className="pnl-menu-btn"
@@ -511,7 +623,7 @@ export default function Consola() {
         >
           <Icono nombre="menu" />
         </button>
-        {esMovil && (enPestana
+        {esMovil && (esSeccion
           ? <MovilEncabezado
               seccion={titulo}
               marca={marcaMovil}
@@ -520,8 +632,6 @@ export default function Consola() {
               flotante={sobreMapa}
             />
           : <MovilPantalla
-              // También en Centro de control: la empresa va aquí, bajo el título y con su logo, en
-              // vez de una tarjeta aparte sobre el mapa (el administrador FOM ve en cuál entró).
               titulo={titulo}
               marca={marcaMovil}
               alVolver={volver}
@@ -532,20 +642,20 @@ export default function Consola() {
             (espera 120 ms antes de asomarse, ver movimiento.css). */}
         <Suspense fallback={<div className="pnl-cuerpo"><Cargando filas={4} /></div>}>
         <Routes key={perfil.empresaGestion?.id || 'global'}>
-          <Route path="mi-perfil" element={<MiPerfil />} />
+          <Route path="mi-perfil" element={<MiPerfil alSalir={pedirSalida} />} />
           <Route path="configuracion" element={<Configuracion />} />
           {/* El inicio depende del area: el conductor abre en SU unidad, no en
               el resumen de toda la flota. */}
-          <Route index element={area === 'conductor' ? <MiUnidad /> : <Resumen />} />
-          <Route path="mapa" element={area === 'conductor' ? <MapaConductor /> : <CentroControl />} />
+          <Route index element={area === 'conductor' ? <MiUnidad /> : <Resumen panel={panel} />} />
+          <Route path="mapa" element={area === 'conductor' ? <MapaConductor /> : <CentroControl flotaCompartida={panel.vehiculos} />} />
           <Route path="alertas" element={<Alertas />} />
-          <Route path="flota" element={<Flota />} />
+          <Route path="flota" element={<Flota vehiculos={panel.vehiculos} />} />
           <Route path="flota/:id" element={<ExpedienteVehiculo />} />
           <Route path="seguridad" element={<Seguridad />} />
           <Route path="jornadas" element={<Jornadas />} />
           <Route path="mantenimiento" element={area === 'conductor' ? <MantenimientoConductor /> : <Mantenimiento />} />
           <Route path="mantenimiento/planes" element={<Navigate to="/panel/mantenimiento?vista=planes" replace />} />
-          <Route path="inspecciones" element={<Inspecciones />} />
+          <Route path="inspecciones" element={<Inspecciones panel={panel} />} />
           {/* La diaria del conductor; quien gestiona la flota las ve todas en Inspecciones. */}
           <Route path="inspeccion" element={area === 'conductor' ? <InspeccionConductor /> : <Navigate to="/panel/inspecciones" replace />} />
           {/* El SOS y otra unidad con PIN: del conductor, como en la app (T-167b). */}
@@ -560,6 +670,12 @@ export default function Consola() {
           {esAdminFom(perfil) && (
             <>
               <Route path="admin/empresas" element={<AdminEmpresas />} />
+              <Route path="seleccionar-empresa" element={<Navigate to="/panel/admin/empresas" replace />} />
+              <Route path="admin/ciclo-datos" element={<AdminCicloDatos />} />
+              <Route path="admin/funciones" element={<CatalogoFunciones key="admin-variables" categoria="variable" />} />
+              <Route path="admin/etiquetas" element={<CatalogoFunciones key="admin-etiquetas" categoria="tag" />} />
+              <Route path="admin/hardware/pruebas" element={<HardwareTelemetria vista="pruebas" />} />
+              <Route path="admin/hardware/perfiles" element={<HardwareTelemetria vista="perfiles" />} />
               <Route path="admin/plataforma" element={<Plataforma />} />
               <Route path="admin/vehiculos" element={<AdminVehiculos />} />
               <Route path="admin/transferencias" element={<Transferencias />} />
@@ -569,15 +685,16 @@ export default function Consola() {
             </>
           )}
           {esGestor(perfil) && <Route path="admin/usuarios" element={<AdminUsuarios />} />}
+          {esGestor(perfil) && <Route path="funciones" element={<CatalogoFunciones key="variables" categoria="variable" />} />}
+          {esGestor(perfil) && <Route path="etiquetas" element={<CatalogoFunciones key="etiquetas" categoria="tag" />} />}
           <Route path="*" element={<Navigate to="/panel" replace />} />
         </Routes>
         </Suspense>
       </main>
-      {esMovil && enPestana && <MovilBarra pestanas={pestanas} />}
+      {dialogoSalida}
       {/* El fondo elegido, detrás de todo; en el Centro de control manda el mapa. */}
       {tonoFondo && !sobreMapa && <FondoPanel fondo={fondo} />}
     </div>
     </MovilContexto.Provider>
-    </UNSAFE_NavigationContext.Provider>
   )
 }

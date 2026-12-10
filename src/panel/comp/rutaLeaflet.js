@@ -2,6 +2,8 @@
 // cada punto al pasar el cursor o hacer clic, y la cola de los últimos minutos.
 import * as f from '../datos/formato'
 import { distanciaM, puntoEnRuta } from '../datos/recorrido'
+import { textoVelocidadRecorrido } from './velocidadRecorrido'
+import { leafletDirections } from './routeDirections'
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
@@ -13,9 +15,8 @@ function icono(L, html, ancho = 130) {
 }
 
 /** El texto de un punto del trazado: la hora y, si se sabe, la velocidad. */
-function textoPunto(p, viaje) {
-  const vel = p.velocidadKmh == null ? '' : ` · ${f.velocidad(p.velocidadKmh)}`
-  return `<b>${esc(f.hora(p.hora))}</b>${vel}`
+function textoPunto(p) {
+  return `<b>${esc(f.hora(p.hora))}</b> · ${esc(textoVelocidadRecorrido(p))}`
 }
 
 /**
@@ -30,7 +31,8 @@ export function pintarRuta(L, mapa, { viajes = [], paradas = [], color = '#349bf
   // El inicio o el fin que caen en una parada se cuentan en la propia parada: un solo marcador.
   const enParada = (lugar) => paradas.some((x) => distanciaM(lugar, x) <= 150)
   let popupAbierto = false
-  mapa.on('popupclose', () => { popupAbierto = false })
+  const alCerrarPopup = () => { popupAbierto = false }
+  mapa.on('popupclose', alCerrarPopup)
   const sonda = L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 2, fillColor: color, fillOpacity: 1, interactive: false })
 
   for (const viaje of viajes) {
@@ -44,7 +46,7 @@ export function pintarRuta(L, mapa, { viajes = [], paradas = [], color = '#349bf
       if (!p || popupAbierto) return
       sonda.setLatLng([p.lat, p.lng])
       if (!mapa.hasLayer(sonda)) sonda.addTo(mapa)
-      sonda.unbindTooltip().bindTooltip(textoPunto(p, viaje), { permanent: true, direction: 'bottom', offset: [0, 12], className: 'ruta-hora' }).openTooltip()
+      sonda.unbindTooltip().bindTooltip(textoPunto(p), { permanent: true, direction: 'bottom', offset: [0, 12], className: 'ruta-hora' }).openTooltip()
     })
     zona.on('mouseout', () => sonda.remove())
     zona.on('click', (e) => {
@@ -57,7 +59,7 @@ export function pintarRuta(L, mapa, { viajes = [], paradas = [], color = '#349bf
         .setLatLng([p.lat, p.lng])
         .setContent(
           `<strong>${esc(f.hora(p.hora))}</strong><span>${esc(f.fechaCorta(p.hora))}</span>` +
-            (p.velocidadKmh == null ? '' : `<span>${esc(f.velocidad(p.velocidadKmh))}</span>`) +
+            `<span>${esc(textoVelocidadRecorrido(p))}</span>` +
             `<span>Viaje ${viaje.numero}</span>`,
         )
         .openOn(mapa)
@@ -102,6 +104,13 @@ export function pintarRuta(L, mapa, { viajes = [], paradas = [], color = '#349bf
       )
       .addTo(grupo)
   }
+  const sentido = leafletDirections(L, mapa, viajes, grupo)
+  grupo.once('remove', () => {
+    sentido.remove()
+    sonda.remove()
+    mapa.off('popupclose', alCerrarPopup)
+  })
+
   /** Resalta un viaje (`numero`) y aclara los demás; sin número, todos vuelven a su estilo normal. */
   const resaltar = (numero) => {
     const hay = numero != null
@@ -111,6 +120,7 @@ export function pintarRuta(L, mapa, { viajes = [], paradas = [], color = '#349bf
       if (es) linea.bringToFront()
       marcas.get(n)?.forEach((m) => m.setOpacity(hay && !es ? 0.3 : 1))
     }
+    sentido.highlight(numero)
   }
   return { grupo, limites, resaltar }
 }

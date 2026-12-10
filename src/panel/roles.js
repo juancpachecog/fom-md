@@ -52,6 +52,13 @@ const rolUnico = (rol) => {
   return ROL_DE_SEMILLA[canonico] ?? canonico
 }
 
+// Ser responsable de una unidad no cambia los permisos de la cuenta.
+export function puedeRecibirUnidad(persona) {
+  const rol = rolUnico(persona?.rol)
+  return (rol === 'conductor' || rol === 'supervisor') &&
+    (!persona.estado || ['active', 'activo', 'activa'].includes(persona.estado))
+}
+
 export function etiquetaRolSesion(rol) {
   const unico = rolUnico(rol)
   return unico ? (ETIQUETA_ROL[unico] ?? unico) : 'Usuario de la consola'

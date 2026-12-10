@@ -61,7 +61,7 @@ function validos(puntos) {
     .sort((a, b) => tiempo(a) - tiempo(b))
 }
 
-function largo(puntos) {
+export function largo(puntos) {
   let m = 0
   for (let i = 1; i < puntos.length; i++) m += distanciaM(puntos[i - 1], puntos[i])
   return m
@@ -108,7 +108,6 @@ export function compactarQuietud(puntos, { radioM = RADIO_PARADA_M, velMax = 8 }
         ...p[j],
         lat: grupo.reduce((s, x) => s + x.lat, 0) / grupo.length,
         lng: grupo.reduce((s, x) => s + x.lng, 0) / grupo.length,
-        velocidadKmh: 0,
       })
     } else {
       salida.push(p[i])
@@ -214,6 +213,12 @@ export function colaReciente(puntos, { min = COLA_MIN, minM = 120, maxMin = 60 }
   const amplia = p.slice(i)
   if (amplia.length < 2 || lejos(amplia) < 20) return { puntos: [], ampliada: false }
   return { puntos: amplia, ampliada: true }
+}
+
+/** La velocidad registrada puede faltar incluso cuando hay coordenadas válidas. */
+export function velocidadDelPunto(punto) {
+  const velocidad = punto?.velocidadKmh
+  return Number.isFinite(velocidad) && velocidad >= 0 ? velocidad : null
 }
 
 /** El punto del trazado más cercano a un lugar (donde se hizo clic). */

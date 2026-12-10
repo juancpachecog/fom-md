@@ -129,7 +129,7 @@ test('en marcha a 2 km/h → Detenida; desde 3 km/h o con motionState, En marcha
   assert.equal(estadoSenal({ ...alDia, velocidadKmh: 3 }, AHORA).marcha, 'en_marcha')
   assert.equal(estadoSenal({ ...alDia, estadoMarcha: 'en_marcha' }, AHORA).texto, 'En marcha')
   // El encendido no es un estado.
-  assert.equal(estadoSenal({ ...alDia, ignition: true }, AHORA).texto, 'Detenida')
+  assert.equal(estadoSenal({ ...alDia, ignition: true }, AHORA).texto, 'Sin velocidad GPS')
 })
 
 test('la salida trae lo que necesitan las pantallas', () => {

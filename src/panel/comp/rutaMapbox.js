@@ -3,6 +3,8 @@
 // Es el mismo dibujo que `rutaLeaflet.js`, con capas GeoJSON en vez de polilíneas.
 import * as f from '../datos/formato'
 import { distanciaM, puntoEnRuta } from '../datos/recorrido'
+import { textoVelocidadRecorrido } from './velocidadRecorrido'
+import { mapboxDirections } from './routeDirections'
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
 
@@ -11,8 +13,7 @@ const pin = (clase, letra, texto, detalle = '') =>
 
 /** El texto de un punto del trazado: la hora y, si se sabe, la velocidad. */
 function textoPunto(p) {
-  const vel = p.velocidadKmh == null ? '' : ` · ${f.velocidad(p.velocidadKmh)}`
-  return `<b>${esc(f.hora(p.hora))}</b>${vel}`
+  return `<b>${esc(f.hora(p.hora))}</b> · ${esc(textoVelocidadRecorrido(p))}`
 }
 
 function marcadorHtml(gl, html, lngLat, { anchor = 'left', offset = [-15, 0], zIndex = 0 } = {}) {
@@ -36,6 +37,28 @@ const coleccionDe = (viajes) => ({
   features: viajes.map((viaje) => ({ type: 'Feature', properties: { numero: viaje.numero }, geometry: trazoDe(viaje) })),
 })
 
+// La base oscura separa el recorrido de las carreteras y de los techos claros
+// en satélite. Un halo azul, por debajo del trazo, conserva el contraste de noche.
+function bordeRuta(mapa, id, color) {
+  const layout = { 'line-join': 'round', 'line-cap': 'round' }
+  const capa = { type: 'line', source: id, slot: 'top', layout }
+  mapa.addLayer({ ...capa, id: `${id}-halo`, paint: {
+    'line-color': color, 'line-width': 15, 'line-opacity': .42,
+    'line-blur': 8, 'line-emissive-strength': 1,
+  } })
+  mapa.addLayer({ ...capa, id: `${id}-borde`, paint: {
+    'line-color': '#083669', 'line-width': 8, 'line-opacity': .78, 'line-emissive-strength': 1,
+  } })
+}
+
+function quitarTrazo(mapa, id) {
+  for (const sufijo of ['zona', 'linea', 'borde', 'halo']) {
+    const capa = `${id}-${sufijo}`
+    if (mapa.getLayer(capa)) mapa.removeLayer(capa)
+  }
+  if (mapa.getSource(id)) mapa.removeSource(id)
+}
+
 /**
  * Pinta viajes y paradas y devuelve cómo quitarlos, cómo resaltar uno y cómo
  * cambiarles el trazo sin volver a crear capas (`actualizar`).
@@ -52,13 +75,14 @@ export function pintarRuta(gl, mapa, { viajes = [], paradas = [], color = '#349b
 
   for (const viaje of viajes) limites.push(...viaje.puntos.map((p) => [p.lng, p.lat]))
   mapa.addSource(ID, { type: 'geojson', data: coleccionDe(viajes) })
+  bordeRuta(mapa, ID, color)
   mapa.addLayer({
     id: `${ID}-linea`,
     type: 'line',
     source: ID,
     slot: 'top',
     layout: { 'line-join': 'round', 'line-cap': 'round' },
-    paint: { 'line-color': color, 'line-width': 5, 'line-opacity': 0.95 },
+    paint: { 'line-color': color, 'line-width': 4.5, 'line-opacity': 1, 'line-emissive-strength': 1 },
   })
   mapa.addLayer({
     id: `${ID}-zona`,
@@ -68,6 +92,7 @@ export function pintarRuta(gl, mapa, { viajes = [], paradas = [], color = '#349b
     layout: { 'line-join': 'round', 'line-cap': 'round' },
     paint: { 'line-color': color, 'line-width': 24, 'line-opacity': 0.01 },
   })
+  const sentido = mapboxDirections(mapa, ID)
 
   // La sonda: un punto que sigue el cursor por el trazado con la hora de ese punto.
   const sondaEl = document.createElement('div')
@@ -110,7 +135,7 @@ export function pintarRuta(gl, mapa, { viajes = [], paradas = [], color = '#349b
     alSalir()
     popupActual?.remove()
     popupActual = popup(gl, `<strong>${esc(f.hora(p.hora))}</strong><span>${esc(f.fechaCorta(p.hora))}</span>` +
-      (p.velocidadKmh == null ? '' : `<span>${esc(f.velocidad(p.velocidadKmh))}</span>`) +
+      `<span>${esc(textoVelocidadRecorrido(p))}</span>` +
       `<span>Viaje ${esc(viaje.numero)}</span>`, { offset: 8 })
       .setLngLat([p.lng, p.lat])
       .addTo(mapa)
@@ -153,8 +178,15 @@ export function pintarRuta(gl, mapa, { viajes = [], paradas = [], color = '#349b
   const resaltar = (numero) => {
     if (!mapa.getLayer(`${ID}-linea`)) return
     const hay = numero != null
-    mapa.setPaintProperty(`${ID}-linea`, 'line-opacity', hay ? ['case', ['==', ['get', 'numero'], numero], 0.95, 0.2] : 0.95)
-    mapa.setPaintProperty(`${ID}-linea`, 'line-width', hay ? ['case', ['==', ['get', 'numero'], numero], 8, 5] : 5)
+    const destacar = (activo, normal, atenuado) => hay
+      ? ['case', ['==', ['get', 'numero'], numero], activo, atenuado]
+      : normal
+    mapa.setPaintProperty(`${ID}-linea`, 'line-opacity', destacar(1, 1, 0.30))
+    mapa.setPaintProperty(`${ID}-linea`, 'line-width', destacar(6, 4.5, 3))
+    mapa.setPaintProperty(`${ID}-borde`, 'line-opacity', destacar(.85, .78, .12))
+    mapa.setPaintProperty(`${ID}-borde`, 'line-width', destacar(9, 8, 5))
+    mapa.setPaintProperty(`${ID}-halo`, 'line-opacity', destacar(.58, .42, 0))
+    sentido.highlight(numero)
     for (const [n, marcas] of marcasPorViaje) {
       marcas.forEach((m) => { m.getElement().style.opacity = hay && n !== numero ? '0.3' : '1' })
     }
@@ -179,8 +211,8 @@ export function pintarRuta(gl, mapa, { viajes = [], paradas = [], color = '#349b
     alSalir()
     popupActual?.remove()
     marcadores.forEach((m) => m.remove())
-    for (const capa of [`${ID}-zona`, `${ID}-linea`]) if (mapa.getLayer(capa)) mapa.removeLayer(capa)
-    if (mapa.getSource(ID)) mapa.removeSource(ID)
+    sentido.remove()
+    quitarTrazo(mapa, ID)
   }
 
   return { quitar, limites, resaltar, actualizar }
@@ -200,6 +232,7 @@ export const AZUL_ESTELA_FOM = '#3D9BF5'
 export function pintarCola(gl, mapa, puntos, color = '#349bfa', trazo = null, { continua = false } = {}) {
   const ID = `cola-${Date.now().toString(36)}`
   mapa.addSource(ID, { type: 'geojson', data: datosCola(puntos, trazo) })
+  if (continua) bordeRuta(mapa, ID, color)
   mapa.addLayer({
     id: `${ID}-linea`,
     type: 'line',
@@ -207,7 +240,7 @@ export function pintarCola(gl, mapa, puntos, color = '#349bfa', trazo = null, { 
     slot: 'top',
     layout: { 'line-cap': 'round', 'line-join': 'round' },
     paint: continua
-      ? { 'line-color': color, 'line-width': 7, 'line-opacity': 0.9, 'line-emissive-strength': 1 }
+      ? { 'line-color': color, 'line-width': 4.5, 'line-opacity': 1, 'line-emissive-strength': 1 }
       : { 'line-color': color, 'line-width': 6, 'line-opacity': 0.9, 'line-dasharray': [0.1, 1.8] },
   })
   const primero = puntos[0]
@@ -227,8 +260,7 @@ export function pintarCola(gl, mapa, puntos, color = '#349bfa', trazo = null, { 
     },
     quitar: () => {
       marca.remove()
-      if (mapa.getLayer(`${ID}-linea`)) mapa.removeLayer(`${ID}-linea`)
-      if (mapa.getSource(ID)) mapa.removeSource(ID)
+      quitarTrazo(mapa, ID)
     },
   }
 }

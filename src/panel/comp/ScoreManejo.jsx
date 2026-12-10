@@ -22,7 +22,7 @@ function IconoEvento({ tipo }) {
 /** Solo presentación: los datos llegan de `ManejoConductor` y vienen del servidor. */
 export function TarjetaManejo({
   titulo = 'Índice de manejo seguro', score, dias = 7, alCambiarDias, cargando = false,
-  empresa, logoEmpresa, nota, error, enlaceEventos,
+  empresa, logoEmpresa, nota, error, enlaceEventos, alReintentar,
 }) {
   const [logoFallido, setLogoFallido] = useState(null)
   const logo = logoEmpresa && logoFallido !== logoEmpresa ? logoEmpresa : null
@@ -34,9 +34,15 @@ export function TarjetaManejo({
     ['Aceleraciones bruscas', score?.aceleraciones, 'aceleracion'],
     ['Excesos de velocidad', score?.excesos, 'velocidad'],
   ]
-  const ayuda = cargando ? 'Consultando el período…'
-    : indice === null ? error || 'Sin kilómetros recorridos en este período: el servidor no califica el manejo.'
-      : nota || 'Frenadas, aceleraciones y excesos de velocidad de los recorridos.'
+  const sinDistancia = score?.km === 0
+  const estado = cargando ? 'Consultando' : error ? 'Consulta fallida'
+    : indice !== null ? ETIQUETA[rango] : sinDistancia ? 'Sin km evaluados' : 'Índice no disponible'
+  const ayuda = cargando ? 'Consultando los datos del período seleccionado.'
+    : error || (sinDistancia
+      ? 'El servidor no pudo atribuir kilómetros válidos a esta persona en este período.'
+      : indice === null
+        ? 'El servidor no entregó una calificación para este período.'
+        : nota || 'Frenadas, aceleraciones y excesos registrados durante el período.')
   return (
     <section className="pnl-card sm-card" aria-busy={cargando}>
       <div className={`sm-compacta ${rango}`}>
@@ -54,14 +60,15 @@ export function TarjetaManejo({
         </header>
         <div className="sm-protagonista">
           <div className="sm-indice" aria-label={indice === null ? 'Índice no disponible' : `Índice ${f.numero(indice)} de 100`}><strong>{indice === null ? '—' : f.numero(indice)}</strong><small>/100</small></div>
-          <div><p className="sm-estado"><i aria-hidden="true" />{cargando ? '…' : indice === null ? 'Sin km' : ETIQUETA[rango]}</p>
-            <p className="sm-ayuda">{ayuda}</p></div>
+          <div><p className="sm-estado"><i aria-hidden="true" />{estado}</p>
+            <p className="sm-ayuda" role="status">{ayuda}</p>
+            {alReintentar && <button type="button" className="pnl-btn sutil sm-reintentar" onClick={alReintentar}>Reintentar</button>}</div>
         </div>
         {indice !== null && <div className="sm-escala" aria-hidden="true"><span style={{ width: `${indice}%` }} /></div>}
         <ul className="sm-eventos">{lista.map(([texto, n, icono]) => <li key={texto}>
           <IconoEvento tipo={icono} /><b>{cargando ? '—' : numeroDisponible(n)}</b><span>{texto}</span>
         </li>)}</ul>
-        <footer className="sm-pie"><span><b>{!cargando && Number.isFinite(score?.km) ? f.numero(Math.round(score.km)) : '—'} km</b> evaluados</span>
+        <footer className="sm-pie"><span><b>{!cargando && Number.isFinite(score?.km) ? f.numero(score.km) : '—'} km</b> evaluados</span>
           <span><b>{cargando ? '—' : numeroDisponible(score?.eventosPor100)} eventos</b> por cada 100 km</span>
           {enlaceEventos && !cargando && eventos > 0 && <Link className="sm-ver-eventos" to={`${enlaceEventos}${enlaceEventos.includes('?') ? '&' : '?'}dias=${dias}`}>Ver eventos →</Link>}</footer>
       </div>

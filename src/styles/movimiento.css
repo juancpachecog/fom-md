@@ -54,9 +54,6 @@
 /* ---------- Fotogramas comunes ---------- */
 @keyframes mov-fundido-entra { from { opacity: 0; } }
 @keyframes mov-fundido-sale { to { opacity: 0; } }
-@keyframes mov-subir-entra {
-  from { opacity: 0; transform: translate3d(0, var(--mov-desplazamiento), 0); }
-}
 @keyframes mov-ventana-entra {
   from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.98); }
 }
@@ -65,112 +62,12 @@
 }
 @keyframes mov-hoja-entra { from { transform: translate3d(0, 100%, 0); } }
 @keyframes mov-hoja-sale { to { transform: translate3d(0, 100%, 0); } }
-@keyframes mov-dock-entra { from { opacity: 0; transform: translate3d(0, 100%, 0); } }
-@keyframes mov-dock-sale { to { opacity: 0; transform: translate3d(0, 100%, 0); } }
-@keyframes mov-fila-entra {
-  from { opacity: 0; transform: translate3d(0, var(--mov-desplazamiento), 0); }
-}
-
-/* ============================================================
-   1. CAMBIO DE PANTALLA (View Transitions)
-   ------------------------------------------------------------
-   movimiento.js pone `mov-vt-ruta` en <html> mientras dura. Las piezas
-   fijas (lateral, barra de arriba, encabezado y dock del teléfono) llevan
-   nombre propio para quedarse quietas; solo la pantalla se funde y sube.
-   Sin View Transitions, movimiento.js hace la misma entrada con la Web
-   Animations API (sin la salida).
-   ============================================================ */
-html.mov-vt-ruta .pnl .pnl-main { view-transition-name: mov-pantalla; }
-html.mov-vt-ruta .pnl .pnl-side { view-transition-name: mov-lateral; }
-html.mov-vt-ruta .pnl .pnl-topbar { view-transition-name: mov-barra-sup; }
-html.mov-vt-ruta .pnl .mv-barra { view-transition-name: mov-encabezado; }
-html.mov-vt-ruta .pnl .mv-dock-zona { view-transition-name: mov-dock; }
-
-html.mov-vt-ruta::view-transition-group(*) {
-  animation-duration: var(--mov-normal);
-  animation-timing-function: var(--mov-curva);
-}
-/* El fondo de la página no se anima: cambia de golpe debajo de todo. */
-html.mov-vt-ruta::view-transition-old(root),
-html.mov-vt-ruta::view-transition-new(root) { animation: none; }
-html.mov-vt-ruta::view-transition-old(root) { opacity: 0; }
-
-/* La pantalla: la vieja se apaga rápido, la nueva entra y sube 8 px. Sin
-   estirar el grupo: si cambia el alto, la nueva ya está en su sitio. */
-html.mov-vt-ruta::view-transition-group(mov-pantalla) { animation: none; }
-html.mov-vt-ruta::view-transition-old(mov-pantalla) {
-  animation: mov-fundido-sale var(--mov-rapido) var(--mov-curva-entrada) both;
-}
-html.mov-vt-ruta::view-transition-new(mov-pantalla) {
-  animation: mov-subir-entra var(--mov-normal) var(--mov-curva) both;
-}
-
-/* Lateral, barra de arriba y dock: la vista nueva en vivo, sin fundido (así
-   el indicador del dock se desliza de verdad y no se cruzan dos dibujos). */
-html.mov-vt-ruta::view-transition-group(mov-lateral),
-html.mov-vt-ruta::view-transition-group(mov-barra-sup),
-html.mov-vt-ruta::view-transition-group(mov-dock),
-html.mov-vt-ruta::view-transition-new(mov-lateral),
-html.mov-vt-ruta::view-transition-new(mov-barra-sup),
-html.mov-vt-ruta::view-transition-new(mov-dock) { animation: none; }
-html.mov-vt-ruta::view-transition-old(mov-lateral),
-html.mov-vt-ruta::view-transition-old(mov-barra-sup),
-html.mov-vt-ruta::view-transition-old(mov-dock) { animation: none; opacity: 0; }
-/* El dock solo se mueve cuando aparece (volver a una pestaña) o se va
-   (entrar a una ficha): baja o sube entero. */
-html.mov-vt-ruta::view-transition-old(mov-dock):only-child {
-  opacity: 1;
-  animation: mov-dock-sale var(--mov-normal) var(--mov-curva-entrada) both;
-}
-html.mov-vt-ruta::view-transition-new(mov-dock):only-child {
-  animation: mov-dock-entra var(--mov-hoja) var(--mov-resorte-hoja) both;
-}
-/* El encabezado del teléfono cambia de forma (pestaña ↔ ficha): fundido
-   cruzado en el sitio, sin estirarse. */
-html.mov-vt-ruta::view-transition-group(mov-encabezado) { animation: none; }
-html.mov-vt-ruta::view-transition-old(mov-encabezado) {
-  animation: mov-fundido-sale var(--mov-rapido) var(--mov-curva-entrada) both;
-}
-html.mov-vt-ruta::view-transition-new(mov-encabezado) {
-  animation: mov-fundido-entra var(--mov-normal) var(--mov-curva) both;
-}
-
 /* ---------- Cambio de tema (Azul FOM ↔ Glass gris): fundido entero ---------- */
 html.mov-vt-tema::view-transition-old(root),
 html.mov-vt-tema::view-transition-new(root) {
   animation-duration: var(--mov-lento);
   animation-timing-function: var(--mov-curva-enfasis);
 }
-
-/* ============================================================
-   2. PESTAÑAS DE ABAJO (teléfono): el indicador se desliza
-   ------------------------------------------------------------
-   MovilBarra mide la pestaña activa y mueve `.mv-dock-indicador` con
-   transform. Mientras no se mida, cada pestaña pinta su propia píldora.
-   ============================================================ */
-.mv-dock { position: relative; }
-.mv-dock-indicador {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: var(--app-dock-pildora-ancho);
-  height: var(--app-dock-pildora-alto);
-  border-radius: calc(var(--app-dock-pildora-alto) / 2);
-  background: var(--app-activo-sup);
-  opacity: 0;
-  pointer-events: none;
-  will-change: transform;
-}
-.mv-dock[data-indicador] .mv-dock-indicador { opacity: 1; }
-.mv-dock[data-indicador='listo'] .mv-dock-indicador {
-  transition: transform var(--mov-lento) var(--mov-curva-salida), opacity var(--mov-rapido) var(--mov-curva);
-}
-.mv-dock[data-indicador] .mv-pestana { position: relative; z-index: 1; }
-.mv-dock[data-indicador] .mv-pestana.activa .mv-pildora { background: transparent; }
-.mv-pestana { transition: color var(--mov-rapido) var(--mov-curva); }
-.mv-pestana .mv-pildora { transition: transform var(--mov-lento) var(--mov-resorte-toque); }
-.mv-pestana:active .mv-pildora { transition: transform var(--mov-rapido) var(--mov-curva-salida); }
-.mv-pestana:active .mv-pildora { transform: scale(0.94); }
 
 /* ============================================================
    3. HOJAS Y VENTANAS (Modal de ui.jsx)
@@ -211,56 +108,8 @@ html.mov-vt-tema::view-transition-new(root) {
 /* El velo del menú lateral (computadora angosta) se funde al abrir. */
 .pnl-velo { animation: mov-fundido-entra var(--mov-normal) var(--mov-curva) both; }
 
-/* ============================================================
-   4. LISTAS: las filas aparecen escalonadas UNA sola vez
-   ------------------------------------------------------------
-   movimiento.js marca cada fila con `data-mov-visto` al terminar su
-   entrada. Una fila marcada ya no vuelve a animarse aunque React la mueva
-   de sitio (reordenar, refresco con lo más nuevo arriba) o la vuelva a
-   pintar. Las filas nuevas que llegan con un refresco entran solas.
-   ============================================================ */
-:is(
-  .pnl-tabla > tbody > tr,
-  table.mv-lista > tbody > tr,
-  .pnl-filas > .pnl-fila,
-  .pnl-kanban-lista > *,
-  .pnl-lista-avisos > *,
-  .doc-filas > *,
-  .emp-lista > *,
-  .em-lista > *,
-  .insp-pp-lista > *,
-  .ic-lista > *,
-  .arch-lista > *,
-  .hje-filas > *,
-  .adm-item,
-  .av-fila,
-  .sos-fila,
-  .mv-accesos li,
-  .mv-lista-card > *
-):not([data-mov-visto]) {
-  animation: mov-fila-entra var(--mov-lento) var(--mov-curva) backwards;
-}
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(2) { animation-delay: calc(var(--mov-escalon) * 1); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(3) { animation-delay: calc(var(--mov-escalon) * 2); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(4) { animation-delay: calc(var(--mov-escalon) * 3); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(5) { animation-delay: calc(var(--mov-escalon) * 4); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(6) { animation-delay: calc(var(--mov-escalon) * 5); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(7) { animation-delay: calc(var(--mov-escalon) * 6); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(8) { animation-delay: calc(var(--mov-escalon) * 7); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(9) { animation-delay: calc(var(--mov-escalon) * 8); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(10) { animation-delay: calc(var(--mov-escalon) * 9); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(11) { animation-delay: calc(var(--mov-escalon) * 10); }
-:is(.pnl-tabla > tbody > tr, table.mv-lista > tbody > tr, .pnl-filas > .pnl-fila, .pnl-kanban-lista > *, .pnl-lista-avisos > *, .doc-filas > *, .emp-lista > *, .em-lista > *, .insp-pp-lista > *, .ic-lista > *, .arch-lista > *, .hje-filas > *, .adm-item, .av-fila, .sos-fila, .mv-accesos li, .mv-lista-card > *):not([data-mov-visto]):nth-child(n + 12) { animation-delay: calc(var(--mov-escalon) * 11); }
-
-/* ============================================================
-   5. CARGA → CONTENIDO
-   ------------------------------------------------------------
-   El esqueleto espera 120 ms antes de asomarse: si los datos llegan antes,
-   no parpadea. Lo que llega en su lugar dentro de una tarjeta se funde
-   (las secciones de la pantalla ya suben con pnl-aparecer, panel.css).
-   ============================================================ */
+/* Las pestañas y sus filas se muestran al instante. Se retrasa solo el indicador de carga. */
 .pnl-skeleton { animation: mov-fundido-entra var(--mov-rapido) var(--mov-curva) 120ms backwards; }
-.pnl-card-cuerpo > :not(.pnl-skeleton) { animation: mov-fundido-entra var(--mov-normal) var(--mov-curva) backwards; }
 
 /* ============================================================
    6. AL TOCAR: escala 0,97 rápida
@@ -298,7 +147,5 @@ html.mov-vt-tema::view-transition-new(root) {
   ::view-transition-group(*),
   ::view-transition-old(*),
   ::view-transition-new(*) { animation: none !important; }
-  .mv-dock-indicador,
-  .mv-dock[data-indicador='listo'] .mv-dock-indicador { transition: none; }
   /* El resto de la consola ya lo apaga panel.css (.pnl * a 0,001 ms). */
 }

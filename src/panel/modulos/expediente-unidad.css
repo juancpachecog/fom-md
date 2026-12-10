@@ -82,3 +82,111 @@
   .eu-historial-filtros .pnl-select { flex: 1; min-width: 0; }
   .eu-paginacion { padding: 16px; }
 }
+.eu-editar-grupo {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 13px 15px 15px;
+  border-radius: 16px;
+  border: 1px solid var(--e-borde);
+}
+
+.eu-editar-grupo legend {
+  padding: 0 6px;
+  font-weight: 650;
+}
+
+.eu-editar-grupo .pnl-campo {
+  margin: 0;
+}
+
+.eu-editar .eu-form-acciones {
+  justify-content: flex-end;
+}
+
+.eu-desasignaciones {
+  display: grid;
+  gap: 5px;
+}
+
+.eu-desasignacion, .eu-etiqueta-fila {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--e-borde);
+}
+
+.eu-desasignacion:last-child, .eu-etiqueta-fila:last-child {
+  border-bottom: 0;
+}
+
+.eu-desasignacion > div, .eu-etiqueta-fila > div:first-child {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.eu-desasignacion span, .eu-etiqueta-meta {
+  color: var(--e-texto-2);
+  font-size: 13px;
+}
+
+.eu-etiquetas {
+  margin-top: 16px;
+}
+
+.eu-etiquetas-titulo, .eu-etiquetas-acciones {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.eu-etiquetas-historial {
+  margin-top: 18px;
+}
+
+.eu-etiquetas-historial li + li {
+  margin-top: 8px;
+}
+
+.fleet-gps {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--e-borde);
+}
+
+.fleet-gps dl {
+  margin: 8px 0 0;
+  display: grid;
+  gap: 8px;
+}
+
+.fleet-gps dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.fleet-gps dd {
+  margin: 0;
+}
+
+.fleet-gps small {
+  display: block;
+  color: var(--e-texto-2);
+}
+
+@media (max-width: 560px) {
+  .eu-editar-grupo {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

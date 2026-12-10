@@ -1,3 +1,4 @@
+import * as VS from '../glass/Supervision'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { etiquetaUnidad, nombreUnidad } from '../datos/nombreUnidad'
 import { useSearchParams } from 'react-router-dom'
@@ -160,7 +161,7 @@ const VISTAS = ['resumen', 'historial', 'hallazgos', 'plantillas']
 const NOMBRE_VISTA = { resumen: 'Resumen', historial: 'Historial', hallazgos: 'Hallazgos', plantillas: 'Plantillas' }
 // El Historial se mira de dos modos sobre el mismo mes: por conductor o todas juntas.
 const MODOS = [{ v: 'persona', t: 'Por persona' }, { v: 'todas', t: 'Todas' }]
-export default function Inspecciones() {
+export default function Inspecciones({ panel }) {
   const [params, setParams] = useSearchParams()
   // «Por persona» era una pestaña propia: sus enlaces viejos caen en el Historial.
   const pedida = params.get('vista') === 'personas' ? 'historial' : params.get('vista')
@@ -172,7 +173,7 @@ export default function Inspecciones() {
   return <section className="insp-root">
     <div className="insp-heading"><div><p className="insp-breadcrumb">Inicio › Inspecciones</p><h1>Inspecciones</h1><p>Qué unidades faltan por revisar y qué requiere atención.</p></div></div>
     <nav className="insp-nav" aria-label="Secciones de inspecciones">{VISTAS.map(v => <button type="button" key={v} aria-current={vista === v ? 'page' : undefined} onClick={() => cambiar(v)}>{NOMBRE_VISTA[v]}</button>)}</nav>
-    {vista === 'resumen' ? <Resumen cambiarVista={cambiar}/>
+    {vista === 'resumen' ? <Resumen cambiarVista={cambiar} hoy={panel.inspecciones} vehiculos={panel.vehiculos} pendientes={panel.pendientes}/>
       : vista === 'historial' ? <Historial modo={modo} cambiarModo={m => cambiar('historial', m === 'todas' ? { modo: m } : {})} cambiarVista={cambiar} inspeccionId={inspeccionId}/>
       : <>{vista === 'hallazgos' && <ImprimirHallazgos/>}<ProgramaInspecciones key={vista} vista={vista}/></>}
   </section>
@@ -196,13 +197,11 @@ function ImprimirHallazgos() {
   </div>
 }
 
-function Resumen({ cambiarVista }) {
+function Resumen({ cambiarVista, hoy, vehiculos, pendientes }) {
+  const [clasica,setClasica]=useState(false)
   const [detalle, setDetalle] = useState(null)
   const [faltanTodas, setFaltanTodas] = useState(false)
   // El día completo, desde las 00:00: antes eran las últimas 100 filtradas a hoy, y con una flota grande faltaban las de la mañana.
-  const hoy = useDatos(() => repo.inspecciones.listar({ desde: f.hoyISO(), hasta: f.hoyISO() }), [])
-  const pendientes = useDatos(() => repo.inspecciones.pendientesHoy(), [])
-  const vehiculos = useDatos(() => repo.vehiculos.listar({}), [])
   const base = hoy.datos ?? []
   const abrir = i => setDetalle(i)
   // Requiere tu atención: bloqueadas y con observaciones, de la más reciente a la más antigua.
@@ -214,6 +213,8 @@ function Resumen({ cambiarVista }) {
   const imp = useImpresion()
   return <>
     <AvisoImpresion aviso={imp.aviso}/>
+    <div className="glass-vistas"><button aria-pressed={!clasica} onClick={()=>setClasica(false)}>Por unidad</button><button aria-pressed={clasica} onClick={()=>setClasica(true)}>Indicadores</button></div>
+    {!clasica ? <VS.Inspecciones {...{hoy,vehiculos,pendientes,abrir,imp,verTodas,cambiarVista,BotonImprimirUna}}/> : <>
     {hoy.estado === 'error' ? <ErrorCarga error={hoy.error} onReintentar={hoy.recargar}/> : hoy.estado === 'cargando' || vehiculos.estado === 'cargando' ? <Cargando filas={1}/> : hoy.estado !== 'ok' ? null : <div className="insp-summary">
       {[['Diarias hechas hoy', vehiculos.estado === 'ok' ? diariasHechasHoy(vehiculos.datos, base) : '—','check','info',vehiculos.estado === 'ok' ? vehiculos.datos.length : null],['Aprobadas',base.filter(i => i.resultado === 'aprobada').length,'escudo','ok'],['Con observaciones',base.filter(i => i.resultado === 'aprobada_con_observaciones').length,'editar','aviso'],['Bloqueadas',base.filter(i => i.resultado === 'bloqueada').length,'alerta','malo']].map(([t,n,icono,tono,de]) => <div key={t}><span className={`insp-ibox ${tono}`}><Icono nombre={icono}/></span><span>{t}<b>{n}{de != null && <small> de {de}</small>}</b></span></div>)}
     </div>}
@@ -238,6 +239,7 @@ function Resumen({ cambiarVista }) {
     <aside className="insp-guide"><h2>Cómo funciona</h2>{[['Diaria', 'Cada conductor llena una cada día, desde la app, antes de salir. Aquí ves quién ya la hizo y quién falta; en Historial, el mes de cada persona.'],['Hallazgos', 'Lo que sale mal en una inspección se convierte en un hallazgo con seguimiento.']].map(([t,p],i) => <div key={t}><b>{i+1}</b><span><strong>{t}</strong><p>{p}</p></span></div>)}</aside></div></div>
     {/* «Imprimir el día»: todas las de hoy, una hoja cada una (en la app, «Día»). */}
     <Tarjeta titulo="Últimos resultados de hoy" sinCuerpo accion={<div className="insp-cab-acciones">{hoy.estado === 'ok' && base.length > 0 && <button className="pnl-btn sutil" type="button" disabled={imp.ocupado} onClick={() => imp.imprimir(base)}><Icono nombre="reporte" tam={18}/>{imp.ocupado ? 'Armando…' : 'Imprimir el día'}</button>}<button className="pnl-link" type="button" onClick={verTodas}>Ver todos →</button></div>}>{hoy.estado === 'ok' && (base.length ? <TablaResultados lista={recientes.slice(0,5)} abrir={abrir} imp={imp}/> : <Vacio icono="inspeccion" titulo="Sin resultados hoy" texto="Los resultados aparecerán cuando se registren desde la app."/>)}</Tarjeta>
+      </>}
     {detalle && <DetalleInspeccion key={detalle.id} inspeccion={detalle} imp={imp} alCerrar={() => setDetalle(null)} alHallazgos={() => {setDetalle(null);cambiarVista('hallazgos')}}/>}
   </>
 }

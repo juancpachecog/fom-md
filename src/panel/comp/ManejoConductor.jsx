@@ -22,20 +22,26 @@ export function PastillaConductor({ userId, dias = 7 }) {
 
 /**
  * La tarjeta «Manejo» de una persona, con el selector 7 / 30 días.
- * - `propio`: el de la sesión (`/me/driving-score`). Si no, el de `userId` dentro del ranking.
+ * - `propio`: el de la sesión. Para otro conductor se consulta su expediente.
  * - `inicial`: lo que la pantalla ya leyó para `diasInicial`; con eso no se vuelve a pedir
  *   (`cargandoInicial` mientras la pantalla todavía lo está leyendo).
  */
 export default function ManejoConductor({ userId, propio = false, inicial, diasInicial = 7, cargandoInicial = false, error: errorInicial, ...resto }) {
   const [dias, setDias] = useState(diasInicial)
-  const usarInicial = inicial !== undefined && dias === diasInicial
-  const carga = useDatos(() => {
-    if (usarInicial) return Promise.resolve(null)
-    if (propio) return repo.manejo.miScore({ dias })
-    return repo.manejo.ranking({ dias }).then((lista) => manejoDe(lista, userId))
-  }, [dias, userId, propio, usarInicial])
-  const score = usarInicial ? inicial : carga.datos
+  const [reintento, setReintento] = useState(0)
+  const usarInicial = inicial !== undefined && dias === diasInicial && reintento === 0
+  const clave = JSON.stringify([dias, userId, propio, reintento])
+  const carga = useDatos(async () => {
+    if (usarInicial) return null
+    const score = propio
+      ? await repo.manejo.miScore({ dias })
+      : await repo.manejo.scoreDe({ userId, dias })
+    return { clave, score }
+  }, [clave, usarInicial])
+  const actual = carga.datos?.clave === clave
+  const score = usarInicial ? inicial : actual ? carga.datos.score : null
   const error = usarInicial ? errorInicial : carga.estado === 'error' ? carga.error?.message : ''
+  const cargando = usarInicial ? cargandoInicial : !error && (!actual || carga.estado === 'cargando')
   return <TarjetaManejo {...resto} score={score} dias={dias} alCambiarDias={setDias}
-    cargando={usarInicial ? cargandoInicial : carga.estado === 'cargando'} error={error} />
+    cargando={cargando} error={error} alReintentar={error ? () => setReintento(n => n + 1) : undefined} />
 }

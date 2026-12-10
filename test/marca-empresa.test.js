@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 import { marcaDe, NOTA_GESTION } from '../src/panel/datos/marcaEmpresa.js'
 
 const admin = { rol: 'admin_fom', empresa: 'FOM Operations', empresaId: 'e0' }
+const administrando = { ...admin, empresaGestion: { id: 'e2', nombre: 'Aguas del Sur' } }
 
 test('una persona de empresa ve su empresa con iniciales para el monograma', () => {
   const m = marcaDe({ rol: 'supervisor', empresa: 'Transporte Lago Sur, C.A.', empresaId: 'e1' })
@@ -11,7 +12,7 @@ test('una persona de empresa ve su empresa con iniciales para el monograma', () 
 })
 
 test('el administrador que entró a otra empresa ve esa empresa y la aclaración', () => {
-  const m = marcaDe({ ...admin, empresaId: 'e2', empresa: 'Aguas del Sur', empresaGestion: { id: 'e2', nombre: 'Aguas del Sur' } }, { global: true })
+  const m = marcaDe(administrando)
   assert.equal(m.nombre, 'Aguas del Sur')
   assert.equal(m.empresaId, 'e2')
   assert.equal(m.esFom, false)
@@ -22,6 +23,7 @@ test('el administrador en pantallas globales ve la marca de FOM', () => {
   const m = marcaDe(admin, { global: true })
   assert.equal(m.esFom, true)
   assert.equal(m.empresaId, null)
+  assert.deepEqual(marcaDe(administrando, { global: true }), m)
   assert.equal(marcaDe(admin).esFom, false)
 })
 

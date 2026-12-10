@@ -117,6 +117,84 @@ test('contratos verificados: vínculos, identificadores, ciclos, fechas y errore
   } finally { globalThis.fetch = original }
 })
 
+test('entrega de un vehículo conserva las versiones y comprueba el resultado', async (t) => {
+  const repo = await repositorioConectado()
+  const original = globalThis.fetch
+  t.after(() => { globalThis.fetch = original })
+  const transferencia = { id: 'traslado-prueba', vehicleId: 'unidad-prueba', originTenantId: 'origen', destinationTenantId: 'destino', status: 'pending', version: 0 }
+  const clavePlan = '00000000-0000-4000-8000-000000000041'
+  const claveEntrega = '00000000-0000-4000-8000-000000000042'
+  const llamadas = []
+  let plan = null
+  globalThis.fetch = async (url, { method, headers, body } = {}) => {
+    const ruta = url.split('/api/v1/console')[1]
+    const datos = body ? JSON.parse(body) : undefined
+    llamadas.push({ ruta, method, datos, clave: headers?.['idempotency-key'] })
+    let resultado
+    switch (ruta) {
+      case '/vehicle-transfers':
+        resultado = { transfer: transferencia }
+        break
+      case '/vehicle-transfers/traslado-prueba/handover-preview':
+        resultado = { gpsInstallations: 1, openWorkOrders: 1 }
+        break
+      case '/vehicle-transfers/traslado-prueba/handover-plan':
+        if (method === 'POST') plan = { ...datos, revision: 1 }
+        resultado = { plan }
+        break
+      case '/vehicle-transfers/traslado-prueba/origin-release':
+        Object.assign(transferencia, { version: 1, originReleasedAt: '2026-12-10T12:00:00Z' })
+        resultado = { transfer: transferencia }
+        break
+      case '/vehicle-transfers/traslado-prueba/destination-acceptance':
+        Object.assign(transferencia, { version: 2, status: 'completed' })
+        resultado = { transfer: transferencia }
+        break
+      case '/vehicle-transfers/traslado-prueba':
+        resultado = { transfer: transferencia }
+        break
+      default:
+        assert.fail(`Ruta inesperada ${ruta}`)
+    }
+    return new Response(JSON.stringify(resultado))
+  }
+  const servicio = repo.transferencias.vehiculo
+  const { id } = await servicio.crear({ vehiculoId: 'unidad-prueba', origenId: 'origen', destinoId: 'destino', codigoDestino: 'PRUEBA', motivo: 'Traslado de prueba' })
+  const solicitud = await servicio.detalle(id)
+  assert.equal((await servicio.inventarioEntrega(solicitud)).openWorkOrders, 1)
+  assert.equal(await servicio.planEntrega(solicitud), null)
+  const liberada = await servicio.decidir(solicitud, 'origin-release')
+  const opciones = { gps: 'continue', driver: 'continue_principal', orders: 'continue', expectedRevision: 0 }
+  const { plan: guardado } = await servicio.guardarPlanEntrega(liberada, opciones, clavePlan)
+  assert.equal((await servicio.planEntrega(liberada)).revision, guardado.revision)
+  assert.equal((await servicio.decidir(liberada, 'destination-acceptance', undefined, claveEntrega, guardado.revision)).estado, 'completed')
+  assert.equal((await servicio.detalle(id)).estado, 'completed')
+  assert.deepEqual(llamadas.find(x => x.clave === clavePlan)?.datos, opciones)
+  assert.deepEqual(llamadas.find(x => x.clave === claveEntrega)?.datos, { expectedVersion: 1, expectedPlanRevision: 1 })
+})
+
+test('instalación, desmontaje y cierre de orden llegan a las rutas y registros elegidos', async (t) => {
+  const repo = await repositorioConectado()
+  const original = globalThis.fetch
+  t.after(() => { globalThis.fetch = original })
+  const llamadas = []
+  globalThis.fetch = async (url, { method, body } = {}) => {
+    llamadas.push({ ruta: url.split('/api/v1/console')[1], method, datos: JSON.parse(body || '{}') })
+    return new Response(JSON.stringify({ workOrder: { status: 'cerrada' } }))
+  }
+  await repo.admin.gps.instalar('gps-sintetico', { vehiculoId: 'unidad-sintetica' })
+  await repo.admin.gps.desmontar('instalacion-sintetica', 'Retiro de prueba', 'Taller de prueba')
+  const orden = await repo.odts.cambiarEstado('orden-sintetica', 'cerrada', {
+    estadoActual: 'en_calidad', nota: 'Cierre de prueba', notaSolucion: 'Frenos comprobados', costo: 25, moneda: 'USD',
+  })
+  assert.equal(orden.estado, 'cerrada')
+  assert.deepEqual(llamadas, [
+    { ruta: '/gps-devices/gps-sintetico/installation', method: 'POST', datos: { vehicleId: 'unidad-sintetica' } },
+    { ruta: '/gps-installations/instalacion-sintetica/remove', method: 'PATCH', datos: { notes: 'Retiro de prueba', storageLocation: 'Taller de prueba' } },
+    { ruta: '/work-orders/orden-sintetica/status', method: 'PATCH', datos: { expectedStatus: 'en_calidad', status: 'cerrada', note: 'Cierre de prueba', resolutionNote: 'Frenos comprobados', resolutionCost: 25, resolutionCurrency: 'USD' } },
+  ])
+})
+
 test('toda acción que invoca el panel existe en el repositorio conectado', async () => {
   const repo = await repositorioConectado()
   const acciones = accionesInvocadas()

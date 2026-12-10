@@ -1,0 +1,62 @@
+.estado-flota {
+  display: grid;
+  grid-template-columns: minmax(65px, min(32%, 112px)) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(8px, 1vw, 16px);
+  min-width: 0;
+  color: var(--e-texto);
+}
+.estado-flota button {
+  border: 0;
+  cursor: pointer;
+  background: none;
+  color: inherit;
+  padding: 0;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+.estado-flota button:focus-visible { outline: 2px solid #92cfff; outline-offset: 2px }
+.estado-flota .estado-flota-total {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  line-height: 1.1;
+  container-type: inline-size;
+}
+.estado-flota-total svg { position: absolute; width: 100%; height: 100%; inset: 0 }
+.estado-flota-total b { font-size: clamp(16px, 30cqw, 30px); font-weight: 650; letter-spacing: -.04em }
+.estado-flota-total:hover, .estado-flota-total[aria-pressed=false] { background: #ffffff09 }
+.estado-flota-leyenda { display: grid; gap: 1px; min-width: 0 }
+.estado-flota-leyenda button {
+  display: grid;
+  grid-template-columns: 7px minmax(0, 1fr) auto;
+  align-items: center;
+  text-align: left;
+  gap: 9px;
+  border-radius: 10px;
+  min-height: 30px;
+  padding: 0 10px;
+}
+.estado-flota-leyenda button:hover { background: #ffffff0c }
+.estado-flota-leyenda button[aria-pressed=true] {
+  background: color-mix(in srgb, var(--estado-tono) 16%, transparent);
+  color: var(--estado-tono);
+}
+.estado-flota-leyenda button i { width: 7px; height: 7px; border-radius: 50%; background: var(--estado-tono) }
+.estado-flota-leyenda button span { font-size: 13px; font-weight: 500 }
+.estado-flota-leyenda button b { font-size: 15px; font-weight: 650 }
+.cc-explorador .estado-flota { padding-bottom: 7px }
+.cc-explorador[data-vista=lista] .estado-flota { grid-template-columns: 27% minmax(0, 1fr) }
+.cc-explorador[data-vista=lista] .estado-flota-leyenda button { min-height: 27px }
+@media (max-height: 660px) {
+  .cc-explorador[data-vista=lista] .estado-flota-leyenda { grid-template-columns: 1fr 1fr }
+  .cc-explorador[data-vista=lista] .estado-flota { grid-template-columns: 62px minmax(0, 1fr); gap: 4px }
+  .cc-explorador[data-vista=lista] .estado-flota-leyenda button { gap: 5px; padding: 0 4px }
+  .cc-explorador[data-vista=lista] .estado-flota-leyenda button span { font-size: 11px }
+}
+@media (max-width: 767px) {
+  .estado-flota-leyenda button { min-height: 40px }
+}

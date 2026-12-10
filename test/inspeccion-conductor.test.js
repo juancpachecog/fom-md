@@ -8,7 +8,7 @@ import { build } from 'vite'
 // T-167a: la inspección diaria del conductor desde la web, igual que la app
 //  · las reglas de la pantalla (qué falta para enviar, fin de semana);
 //  · la demostración: formato, envío, bloqueo, ODT, una por día y avisos;
-//  · conectado: las MISMAS rutas de `/api/v1/mobile` que la app;
+//  · conectado: las rutas de conductor web autenticadas por cookie;
 //  · la navegación: «Inspección» en la barra del teléfono y en el menú.
 // ============================================================
 
@@ -219,14 +219,14 @@ test('conectado: usa las rutas de la app y manda el mismo cuerpo', async () => {
     })
     const vehiculo = { id: 'v1', tipo: 'camioneta', numero: 'U-001', placa: 'Z69FC7W' }
     const plantilla = await insp.plantilla(vehiculo)
-    assert.equal(llamadas[0].url, '/fom-api/api/v1/mobile/vehicles/v1/inspection-templates')
+    assert.equal(llamadas[0].url, '/fom-api/api/v1/console/driver-operations/vehicles/v1/inspection-templates')
     assert.deepEqual(plantilla.categorias.map((c) => c.nombre), ['Frenos', 'Luces'])
     assert.equal(plantilla.categorias[0].items[0].ayuda, 'Sin ruido')
 
     // Al conductor FOM puede no dejarle leer la lista: se deja hacerla y se avisa.
     const antes = await insp.diariaDeHoy('v1', { empresaId: YO.empresaId })
     assert.equal(antes.estado, 'sin_comprobar')
-    assert.match(llamadas.at(-1).url, /^\/fom-api\/api\/v1\/mobile\/inspections\?vehicleId=v1&limit=20&offset=0$/u)
+    assert.match(llamadas.at(-1).url, /^\/fom-api\/api\/v1\/console\/driver-operations\/inspections\?vehicleId=v1&limit=20&offset=0$/u)
 
     const respuestas = [
       { itemId: 'a', estado: 'falla', nota: ' No frena ', fotos: [] },
@@ -234,7 +234,7 @@ test('conectado: usa las rutas de la app y manda el mismo cuerpo', async () => {
     ]
     const r = await insp.enviar({ vehiculo, plantilla, respuestas, ubicacion: 'Vía a La Concepción' }, YO)
     const envio = llamadas.find((l) => l.metodo === 'POST' && l.url.endsWith('/vehicles/v1/inspections'))
-    assert.equal(envio.url, '/fom-api/api/v1/mobile/vehicles/v1/inspections')
+    assert.equal(envio.url, '/fom-api/api/v1/console/driver-operations/vehicles/v1/inspections')
     assert.deepEqual(envio.cuerpo, cuerpoInspeccion({ plantilla, respuestas, ubicacion: 'Vía a La Concepción' }))
     assert.deepEqual(envio.cuerpo, {
       templateId: 'tpl-1',
@@ -244,7 +244,7 @@ test('conectado: usa las rutas de la app y manda el mismo cuerpo', async () => {
         { templateItemId: 'b', itemState: 'falla', requestedWorkOrder: true },
       ],
     })
-    const aviso = llamadas.find((l) => l.url.endsWith('/api/v1/mobile/notices'))
+    const aviso = llamadas.find((l) => l.url.endsWith('/api/v1/console/driver-operations/notices'))
     assert.equal(aviso.cuerpo.kind, 'inspection_blocked')
     assert.equal(aviso.cuerpo.inspectionId, 'i-1')
     assert.equal(r.resultado.estado, 'bloqueada')

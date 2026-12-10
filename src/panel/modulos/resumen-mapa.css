@@ -1,0 +1,70 @@
+/* Resumen de escritorio. La lista tiene su propio desplazamiento. */
+.rs-tablero {
+  display:grid;align-items:stretch;grid-template-columns:clamp(330px,29%,460px) minmax(0,1fr);
+  grid-template-rows:minmax(350px,1fr) auto auto;
+  grid-template-areas:"lista mapa" "ficha mapa" "ficha tareas";
+  gap:14px;height:clamp(590px,calc(100dvh - 105px),1250px);margin-top:10px;
+  color:var(--e-texto);font-variant-numeric:tabular-nums;
+}
+.rs-tablero>section,.rs-ficha,.rs-vacia {min-width:0;min-height:0;border-radius:22px;overflow:hidden;background:var(--e-sup);box-shadow:var(--apariencia-sombra)}
+.rs-tablero h2{font-size:18px;line-height:1.25;letter-spacing:-.025em;margin:0}
+.rs-tablero small{font-size:12px;color:var(--e-texto-2);font-weight:450}
+.rs-tablero :where(a):not(:where(.pnl-mapa *)){color:inherit;text-decoration:none}
+.rs-tablero button:not(.pnl-btn):not(.mapboxgl-ctrl-group *){cursor:pointer}
+.rs-unidades{grid-area:lista;display:flex;flex-direction:column;padding:18px 12px 4px}
+.rs-unidades h2{display:flex;gap:9px;align-items:center;margin:0 6px 13px}
+.rs-unidades h2 small{background:var(--e-activo-sup);color:var(--e-activo-texto);border-radius:12px;padding:3px 7px;font-weight:700}
+.rs-unidades label{display:flex;align-items:center;gap:9px;padding:0 12px;background:var(--e-sup-baja);border-radius:12px;color:var(--e-texto-2);margin:0 4px 8px}
+.rs-unidades label:focus-within{outline:2px solid var(--e-primario)}
+.rs-unidades input{width:100%;min-width:0;height:38px;background:none;border:0;outline:none;color:var(--e-texto);font:inherit;font-size:13px}
+.rs-unidades input::placeholder{color:var(--e-texto-2)}
+.rs-unidades .estado-flota {grid-template-columns:minmax(70px,27%) 1fr;padding:1px 5px 10px;border-bottom:1px solid var(--e-borde);margin-bottom:5px}
+.rs-unidades .estado-flota-leyenda button{min-height:24px}
+.rs-unidades .lista-flota-mapa button{padding-block:10px}
+.rs-unidades .lista-flota-mapa{flex:1 1 0}
+.rs-unidades .estado-flota-total b{font-size:23px}
+.rs-tablero .rs-ficha,.rs-vacia{grid-area:ficha;position:relative;padding:17px 18px;display:grid;grid-template-columns:1fr 43%;grid-template-rows:auto 1fr auto;align-items:center;gap:10px 6px;min-height:198px}
+.rs-ficha h2{font-size:22px}
+.rs-ficha .rs-abrir{position:absolute;right:14px;top:13px;display:grid;place-items:center;width:28px;height:28px;background:var(--e-sup-alta);border-radius:50%}
+.rs-ficha:hover .rs-abrir{background:var(--e-activo-sup)}
+.rs-foto{grid-column:2;grid-row:1/3;align-self:end;display:flex}
+.rs-lugar,.rs-conductor{display:flex;align-items:center;gap:8px;font-size:13px;overflow-wrap:anywhere}
+.rs-lugar svg{flex:none;color:var(--e-primario)}
+.rs-conductor{grid-column:1/-1;border-top:1px solid var(--e-borde);padding-top:11px}
+.rs-conductor i{display:grid;place-items:center;background:var(--e-sup-alta);font:600 11px/1 var(--e-fuente,system-ui);border-radius:50%;height:30px;width:30px;flex:none}
+.rs-conductor small{margin-left:auto}
+.rs-mapa{grid-area:mapa;isolation:isolate;position:relative}
+.rs-mapa .pnl-mapa .mapboxgl-ctrl-bottom-right{margin:0 15px 100px 0}
+.rs-ampliar,.rs-tramo,.rs-lecturas>div{display:flex;align-items:center;justify-content:center;gap:10px;background:color-mix(in srgb,var(--e-sup) 90%,#14253c 10%);box-shadow:0 5px 15px #08131e30,inset 0 0 0 1px #ffffff19;backdrop-filter:blur(16px)}
+.rs-ampliar,.rs-tramo{position:absolute;top:16px;z-index:405;min-height:40px;border-radius:20px}
+.rs-ampliar{right:123px;width:40px}
+.rs-mapa .rs-tramo{left:16px;font-size:13px;padding:0 14px}
+.rs-tramo i{background:#46acff;height:4px;width:19px;border-radius:3px}
+.rs-tramo button{color:inherit;font:inherit;border:0;background:none;text-decoration:underline}
+.rs-lecturas{position:absolute;z-index:402;bottom:29px;left:15px;right:15px;display:grid;grid-template-columns:repeat(3,1fr);gap:9px;pointer-events:none}
+.rs-lecturas>div{padding:13px 8px;border-radius:17px;min-width:0}
+.rs-lecturas b{display:block;font-size:clamp(17px,1.45vw,24px);line-height:1.25}
+.rs-pendientes{grid-area:tareas;display:flex;align-items:center;padding:14px 17px;gap:14px;min-height:70px}
+.rs-pendientes h2{white-space:nowrap;font-size:16px}
+.rs-pendientes a{display:flex;flex:1;justify-content:center;align-items:center;gap:7px;font-size:13px;padding:9px 5px;border-radius:11px}
+.rs-pendientes a:hover{background:var(--e-sup-alta)}
+.rs-pendientes svg{color:var(--e-activo-texto);flex:none}
+.rs-pendientes b{font-size:12px;border-radius:10px;padding:3px 6px;background:var(--e-sup-baja)}
+.rs-pendientes b[data-aviso=true]{color:#ffacaa;background:#ef5b601c}
+.rs-pendientes a:first-of-type b[data-aviso=true]{color:#ffce7c;background:#ffc25e20}
+@media(max-width:1310px){
+ .rs-pendientes{gap:6px;display:grid;grid-template-columns:repeat(4,1fr);padding:10px 14px}
+ .rs-pendientes h2{grid-column:1/-1}
+ .rs-pendientes a{justify-content:flex-start;font-size:12px}
+}
+@media(max-width:1110px){
+ .rs-pendientes{grid-template-columns:1fr 1fr}
+ .rs-tramo{max-width:47%}
+ .rs-lecturas svg{display:none}
+ .rs-tablero{grid-template-rows:minmax(350px,1fr) auto auto;height:clamp(630px,calc(100dvh - 115px),1100px)}
+}
+@media(max-width:940px){
+ .rs-tablero{grid-template-columns:1fr 1fr;height:auto;grid-template-rows:450px auto 235px;grid-template-areas:"mapa mapa" "lista lista" "ficha tareas"}
+ .rs-unidades{height:460px}
+ .rs-pendientes{grid-template-columns:1fr}
+}

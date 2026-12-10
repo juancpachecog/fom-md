@@ -1,0 +1,163 @@
+.directorio-fom{--espacio:clamp(15px,1.5vw,24px);--sombra:var(--apariencia-sombra,0 6px 18px #10141f20);min-width:0;display:grid;gap:16px;align-content:start;color:var(--e-texto)}
+.directorio-fom :is(button,select){cursor:pointer;font:inherit;color:inherit}
+.directorio-fom :is(button,select):focus-visible{outline:2px solid var(--e-primario);outline-offset:2px}
+.directorio-fom button:disabled{opacity:.55;cursor:wait}
+.directorio-fom :is(h2,h3,p,ul){margin:0}
+.directorio-fom h2{font-size:20px;line-height:1.23;letter-spacing:-.45px}
+.dir-pulso,.dir-espacio{display:grid;gap:16px;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr)}
+.dir-espacio{align-items:start}
+.dir-panel,.dir-total,.dir-tipos{min-width:0;background:var(--e-sup);box-shadow:var(--sombra);border-radius:23px;border:1px solid var(--e-borde);backdrop-filter:var(--apariencia-blur,none)}
+.dir-total,.dir-tipos,.dir-total>button,.dir-tipos button,.dir-segmentos button,.dir-listado header,.dir-listado footer,.dir-busqueda,.dir-portada,.dir-atajos button,.dir-tabs{display:flex;align-items:center}
+.dir-pulso button,.dir-fila,.dir-tabs button,.dir-atajos button,.dir-limpiar{background:none;border:none;padding:0;text-align:left}
+.dir-total{padding:18px var(--espacio);gap:clamp(18px,3vw,50px)}
+.dir-total>button{gap:12px;font-weight:600}
+.dir-total>button b{font-size:39px;line-height:1;letter-spacing:-1.4px}
+.dir-total>button span{font-size:16px}
+.dir-segmentos{display:grid;grid-template-columns:1fr 1fr;gap:9px 8px;flex:1}
+.dir-barra{grid-column:1/-1;width:100%;height:7px;border-radius:8px;background:#faac55;overflow:hidden}
+.dir-barra i{display:block;height:100%;border-radius:inherit;background:#42da9f}
+.dir-segmentos button{gap:6px;white-space:nowrap;font-size:13px;color:var(--e-texto-2)}
+.dir-segmentos button:last-child{justify-self:end}
+.dir-segmentos button[aria-pressed=true]{text-decoration:underline;text-underline-offset:4px;color:var(--e-texto)}
+.dir-segmentos button i{width:7px;height:7px;border-radius:50%;background:#42da9f}
+.dir-segmentos button:last-child i{background:#faac55}
+.dir-tipos{padding:8px;gap:4px}
+.dir-tipos button{flex:1;gap:12px;padding:10px 12px;min-width:0;border-radius:16px}
+.dir-tipos svg,.dir-atajos svg:first-child{color:var(--e-primario);width:19px;height:19px;flex:none}
+.dir-tipos span{display:grid;gap:2px;font-size:13px;color:var(--e-texto-2)}
+.dir-tipos b{color:var(--e-texto);font-size:23px;line-height:1.15}
+.dir-listado{padding:var(--espacio) 12px 12px}
+.dir-listado header,.dir-listado footer,.dir-busqueda{justify-content:space-between;gap:10px;padding-inline:12px}
+.dir-listado h2 small{font-weight:500;font-size:14px;color:var(--e-texto-2);margin-left:4px}
+.dir-listado select{border-radius:13px;border:1px solid var(--e-borde);background:var(--e-sup-baja);padding:9px 12px;font:inherit;font-size:13px;min-height:40px;max-width:100%}
+.dir-busqueda{margin:16px 0}
+.dir-busqueda .pnl-buscar{flex:1;min-width:0}
+.dir-busqueda input{width:100%;min-width:0}
+.dir-listado .dir-limpiar{color:var(--e-primario);font-size:13px;margin:0 12px 10px}
+.dir-listado ul{padding:0;list-style:none;max-height:clamp(360px,54dvh,860px);overflow:auto;scrollbar-width:thin;display:grid;gap:3px;scroll-padding:6px}
+.dir-fila{display:grid;grid-template-columns:auto minmax(0,1fr) auto 18px;align-items:center;gap:14px;border-radius:16px;width:100%;padding:12px;min-height:74px}
+.dir-fila>svg,.dir-atajos svg:last-child{color:var(--e-texto-3);opacity:.8}
+.dir-logo{display:grid;place-items:center;height:46px;width:46px;border-radius:15px;background:var(--e-sup-baja);overflow:hidden;font-size:15px;font-weight:650;color:var(--e-activo-texto);letter-spacing:.2px;border:1px solid var(--e-borde)}
+.dir-logo img,.dir-logo svg{width:100%;height:100%;object-fit:contain;display:block}
+.dir-logo .logo-fom{width:65%;height:auto}
+.dir-nombre{min-width:0;display:grid;gap:5px}
+.dir-nombre strong,.dir-nombre small{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.dir-nombre strong{font-size:15px;font-weight:600}
+.dir-nombre small,.dir-portada p,.dir-listado footer{font-size:13px;color:var(--e-texto-2)}
+.dir-listado .dir-estado,.dir-portada .dir-estado{display:inline-flex;align-items:center;font-size:12px;font-weight:550;gap:6px;line-height:1.3}
+.dir-estado:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.dir-estado[data-estado=Activo]:before{background:#42da9f}
+.dir-estado[data-estado=Suspendido]:before{background:#faac55}
+.dir-listado footer{border-top:1px solid var(--e-borde);margin-top:10px;padding-block:15px 5px}
+.dir-ficha{position:sticky;top:14px;padding:var(--espacio)}
+.dir-detalle{display:grid;gap:18px;min-width:0}
+.dir-portada{gap:18px}
+.dir-portada>div{min-width:0}
+.dir-portada h2{font-size:clamp(21px,1.8vw,29px);letter-spacing:-.8px;overflow-wrap:anywhere;margin:5px 0}
+.dir-portada .dir-logo{width:84px;height:84px;flex:none;font-size:26px;border-radius:23px}
+.dir-detalle .emp-entrar{width:100%;margin:0;display:flex;justify-content:center;gap:10px;min-height:46px;color:var(--e-sobre-primario,#081625);font-weight:650}
+.dir-tabs{border-radius:15px;padding:4px;background:var(--e-sup-baja);gap:3px}
+.dir-tabs button{min-height:39px;flex:1;text-align:center;border-radius:12px;font-size:14px;font-weight:550;color:var(--e-texto-2)}
+.dir-atajos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.dir-atajos button{border-radius:15px;gap:11px;min-height:60px;padding:12px 14px;background:var(--e-sup-baja);border:1px solid var(--e-borde);font-size:14px;font-weight:550}
+.dir-atajos span{flex:1;overflow-wrap:anywhere}
+.dir-atajos svg:last-child{flex:none}
+.directorio-fom .dir-detalle :is(.emp-contacto,.emp-gestion){padding:0}
+.dir-detalle .emp-contacto dl{margin:6px 0 14px}
+.dir-detalle .emp-contacto dd{text-align:right}
+.dir-detalle .emp-gestion h3,.dir-detalle .emp-contacto h3{font-size:16px}
+.dir-detalle .emp-gestion details{padding-top:14px;border-top:1px solid var(--e-borde)}
+.dir-detalle .emp-gestion :is(.pnl-btn,label){min-height:46px;display:flex;align-items:center;gap:10px}
+.dir-detalle .emp-gestion summary{cursor:pointer}
+.directorio-fom :is(.dir-fila,.dir-tipos button,.dir-tabs button,.dir-atajos button):hover{background:var(--e-sup-alta)}
+.directorio-fom :is(.dir-fila,.dir-tipos button,.dir-tabs button)[aria-pressed=true]{background:var(--e-activo-sup);color:var(--e-activo-texto)}
+@media(prefers-reduced-motion:no-preference){
+ .dir-contenido,.dir-portada{animation:dir-abre .23s ease-out both}
+ .dir-atajos button,.dir-fila,.dir-tipos button{transition:background .16s ease,transform .16s ease}
+ .dir-atajos button:active,.dir-fila:active{transform:scale(.985)}
+ @keyframes dir-abre{from{opacity:.1;transform:translateY(5px)}to{opacity:1;transform:none}}
+}
+@media(max-width:1180px){.dir-tipos button{gap:7px;padding:10px 6px}.dir-atajos button{gap:8px;padding:10px}.dir-atajos svg:last-child{display:none}.dir-total{gap:18px}.dir-total>button{flex-direction:column;gap:4px}.dir-total>button span{font-size:13px}.dir-fila{gap:9px;padding:10px}.dir-busqueda,.dir-listado header{padding-inline:4px}}
+@media(max-width:1000px){.dir-pulso,.dir-espacio{grid-template-columns:1fr 1fr;gap:10px}.dir-tipos button{justify-content:center}.dir-tipos svg,.dir-fila>svg{display:none}.dir-fila{grid-template-columns:auto minmax(0,1fr) auto}.dir-listado select{padding-inline:6px}.dir-atajos{grid-template-columns:1fr}.dir-atajos button{min-height:47px}.dir-atajos svg:last-child{display:block}.dir-portada .dir-logo{width:60px;height:60px}.dir-tabs button{font-size:13px}}
+@media(max-width:800px){.dir-espacio,.dir-pulso{grid-template-columns:1fr}.dir-total>button{flex-direction:row;gap:9px}.dir-tipos button{padding:8px}.dir-tipos svg{display:block}.dir-listado ul{max-height:none}.dir-ficha{position:static}.dir-fila{gap:10px;padding:10px 5px}.dir-listado select{font-size:12px}.dir-listado h2{font-size:18px}.dir-listado .dir-estado{font-size:11px}.dir-movil .dir-atajos{grid-template-columns:1fr 1fr}.dir-movil .dir-atajos button{min-height:63px;flex-direction:column;justify-content:center;text-align:center;font-size:13px}.dir-movil .dir-atajos svg:last-child{display:none}.dir-movil .dir-atajos span{flex:none}.dir-total{gap:13px}.dir-total>button b{font-size:30px}.dir-total>button span,.dir-segmentos button{font-size:12px}.dir-panel,.dir-total,.dir-tipos{border-radius:19px}.dir-tipos span{font-size:12px}.dir-tipos b{font-size:20px}.dir-tipos{padding:5px}.dir-listado .dir-logo{width:39px;height:39px;border-radius:13px}.dir-nombre small{font-size:12px}.dir-busqueda .pnl-buscar input{font-size:16px}.dir-listado .dir-busqueda{margin-block:12px}}
+@media(max-width:430px){.dir-total>button{flex-direction:column;gap:2px}.dir-tipos svg{display:none}.dir-tipos button{text-align:center}.dir-pulso .dir-tipos button{padding-inline:2px}.dir-tipos span{font-size:11px}.dir-listado header{flex-wrap:wrap}.dir-listado{padding:13px 9px}.dir-segmentos button{font-size:11px}.dir-movil .dir-tabs button{font-size:12px}}
+
+
+
+.dir-atajos button>svg:last-child{transform:rotate(180deg)}
+@media(max-width:767px){
+ .panel-actual[data-movil]:has(.emp-root .pnl-modal-fondo:not(.saliendo)) .mv-dock-zona{visibility:hidden;pointer-events:none}
+ .panel-actual[data-movil] .emp-root .pnl-cuerpo{display:block;padding-inline:16px}
+ .panel-actual[data-movil] .emp-root .pnl-cuerpo>.ios-dir{animation:none;transform:none}
+ .emp-root .pnl-modal-fondo:has(.dir-movil,.ios-filtros){align-items:flex-end;z-index:1300;padding:0;background:#0a101961;backdrop-filter:blur(9px)}
+ .emp-root .pnl-modal-fondo:has(.dir-movil,.ios-filtros) .pnl-modal{margin:0;max-height:94dvh;width:100%;border-radius:30px 30px 0 0;border:1px solid #ffffff21;background:color-mix(in srgb,var(--e-sup) 93%,#1a1b20);padding-bottom:env(safe-area-inset-bottom)}
+ .emp-root .pnl-modal-fondo:has(.dir-movil) .pnl-modal-cab{border-bottom:0;min-height:44px;padding:10px 18px 0;justify-content:flex-end}
+ .emp-root .pnl-modal-fondo:has(.dir-movil) .pnl-modal-cab h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+ .emp-root .pnl-modal-fondo:has(.dir-movil) .pnl-modal-cuerpo{padding:0 18px 22px}
+ .ios-dir,.ios-dir-alta,.dir-movil{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+ .ios-dir-alta,.ios-dir-titulo,.ios-saldo,.ios-estado>div button,.ios-buscar{display:flex;align-items:center;justify-content:space-between}
+ .emp-root .ios-dir-alta{padding:13px 18px 15px;gap:12px}
+ .emp-root .ios-dir-alta h1{margin:0;font-size:33px;letter-spacing:-1.2px;line-height:1.14;font-weight:700}
+ .ios-dir-alta button,.ios-dir button,.ios-dir input{border:0;background:none;color:inherit;font:inherit}
+ .ios-dir-alta button{cursor:pointer;display:flex;align-items:center;gap:5px;font-size:15px;font-weight:600;color:#fff;border-radius:25px;min-height:42px;padding:0 16px 0 11px;background:#096dda;box-shadow:inset 0 1px #ffffff42,0 4px 10px #16294532}
+ .ios-dir-alta button svg{width:18px}
+ .directorio-fom.ios-dir{gap:0;min-width:0}
+ .ios-dir .ios-estado,.ios-dir .ios-lista,.ios-buscar .pnl-buscar,.ios-buscar>button,.ios-filtros select{background:var(--e-sup);box-shadow:inset 0 1px #ffffff1c,0 6px 16px #11182615;backdrop-filter:blur(22px) saturate(125%)}
+ .ios-estado{display:grid;grid-template-columns:clamp(88px,25vw,106px) 1fr;align-items:center;gap:clamp(16px,5vw,24px);padding:17px 20px;border-radius:25px}
+ .ios-estado .ios-anillo{padding:0;display:grid;place-items:center;position:relative;aspect-ratio:1}
+ .ios-anillo svg{width:100%;height:100%;transform:rotate(0)}
+ .ios-anillo span{position:absolute;display:grid;place-items:center;font-size:12px;color:var(--e-texto-2);gap:1px}
+ .ios-anillo b{font-size:32px;letter-spacing:-1px;color:var(--e-texto);line-height:1.04}
+ .ios-estado h2{font-size:16px;letter-spacing:-.42px;margin:3px 0 6px}
+ .ios-estado>div button{width:100%;gap:8px;min-height:40px;padding:2px 0;color:var(--e-texto-2);font-size:14px}
+ .ios-estado>div button+button{border-top:1px solid var(--e-borde)}
+ .ios-estado>div button i{width:8px;height:8px;border-radius:50%;background:#41da9f}
+ .ios-estado>div button:last-child i{background:#ffb563}
+ .ios-estado>div button b{margin-left:auto;color:var(--e-texto);font-variant-numeric:tabular-nums}
+ .ios-estado>div button svg,.ios-lista button>svg{transform:rotate(180deg);opacity:.58}
+ .ios-estado>div button[aria-pressed=true]{color:#86caff}
+ .ios-buscar{gap:10px;margin:15px 0 0}
+ .ios-buscar .pnl-buscar{border:none;border-radius:18px;flex:1;min-width:0;width:auto;max-width:none;height:47px;display:flex;align-items:center}
+ .ios-buscar .pnl-buscar input{background:transparent;border:0;box-shadow:none;font-size:16px;width:100%;min-width:0}
+ .ios-buscar .pnl-buscar input::placeholder{color:var(--e-texto-3)}
+ .ios-buscar>button{position:relative;width:47px;height:47px;border-radius:50%;display:grid;place-items:center}
+ .ios-buscar>button i{position:absolute;top:2px;right:2px;background:#43aaff;width:10px;height:10px;border-radius:50%}
+ .ios-dir-titulo{padding:11px 4px 4px}
+ .ios-dir-titulo h2{font-size:21px;letter-spacing:-.65px}
+ .ios-dir-titulo h2 span{font-size:16px;font-weight:500;opacity:.8;margin-left:2px}
+ .ios-dir-titulo button{min-height:44px;font-size:14px;font-weight:550;padding:0 4px 0 12px}
+ .ios-dir .ios-criterio{font-size:13px;padding:0 4px 12px}
+ .ios-dir .ios-lista{scroll-margin-bottom:110px;list-style:none;padding:0 0 0 14px;overflow:hidden;border-radius:24px}
+ .ios-lista li+li{position:relative}
+ .ios-lista li+li:before{content:"";position:absolute;left:56px;right:0;top:0;height:1px;background:var(--e-borde)}
+ .ios-lista button{scroll-margin-block:85px 112px;width:100%;padding:12px 12px 12px 0;min-height:75px;text-align:left;display:grid;grid-template-columns:44px minmax(0,1fr) auto 13px;gap:10px;align-items:center}
+ .ios-lista .dir-logo{width:44px;height:44px;border:0;background:#465365;color:#e6f3ff;font-size:14px;border-radius:15px;letter-spacing:0}
+ .ios-lista li:nth-child(3n+2) .dir-logo{background:#374955}
+ .ios-lista li:nth-child(3n+3) .dir-logo{background:#514e65}
+ .ios-lista .dir-nombre{gap:4px}
+ .ios-lista .dir-nombre strong{font-size:15px;letter-spacing:-.25px}
+ .ios-lista .dir-nombre small{font-size:13px;color:var(--e-texto-3)}
+ .ios-lista .dir-estado{font-size:12px;letter-spacing:-.1px;color:var(--e-texto-2)}
+ .ios-lista .dir-estado:before{display:none}
+ .ios-lista .dir-estado[data-estado=Activo]{color:#64e4af}
+ .ios-lista .dir-estado[data-estado=Suspendido]{color:#ffc37b}
+ .ios-saldo{padding:18px 6px;font-size:14px}
+ .ios-filtros{display:grid;gap:14px}
+ .dir-movil .dir-detalle{gap:16px}
+ .dir-movil .dir-portada{display:grid;justify-items:center;gap:10px;text-align:center}
+ .dir-movil .dir-portada .dir-logo{width:76px;height:76px;border-radius:22px}
+ .dir-movil .dir-portada h2{font-size:23px;letter-spacing:-.8px}
+ .dir-movil .dir-portada .dir-estado{margin:0}
+ .dir-movil .dir-detalle .emp-entrar{border-radius:18px;background:#096dda;color:white;font-size:16px;font-weight:600}
+ .dir-movil .dir-tabs{border-radius:15px;background:#10151c60}
+ .dir-movil .dir-tabs button{font-size:13px;min-height:36px}
+ .dir-movil .dir-tabs button[aria-pressed=true]{background:#ffffff20;color:white;box-shadow:0 1px 6px #0002}
+ .dir-movil .dir-atajos{display:block;border-radius:20px;background:var(--e-sup-baja);overflow:hidden;padding-left:16px}
+ .dir-movil .dir-atajos button{display:flex;align-items:center;flex-direction:row;gap:12px;text-align:left;width:100%;min-height:50px;background:none;border:0;border-radius:0;padding:12px 15px 12px 0;font-size:15px;font-weight:500}
+ .dir-movil .dir-atajos button span{flex:1}
+ .dir-movil .dir-atajos button+button{border-top:1px solid var(--e-borde)}
+ .dir-movil .dir-atajos button svg:last-child{display:block}
+ .dir-movil .dir-atajos button svg:first-child{color:#61b6ff}
+ .dir-movil .dir-atajos button:active,.ios-lista button:active{background:#ffffff0d}
+}
+@media(max-width:365px){.ios-estado{gap:12px;padding:14px}.ios-estado h2{font-size:15px}.ios-lista button{gap:7px}.ios-lista .dir-estado{font-size:11px}.ios-lista .dir-nombre strong{font-size:14px}.ios-lista .dir-logo{width:39px;height:39px}.ios-lista button{grid-template-columns:39px minmax(0,1fr) auto 10px}}

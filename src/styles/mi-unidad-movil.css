@@ -8,8 +8,8 @@
    ============================================================ */
 @media (max-width: 767px) {
   .mvu {
-    /* La barra de pestañas de abajo: 64 + 8 + 8 y el borde del teléfono. */
-    --mvu-dock: calc(80px + env(safe-area-inset-bottom));
+    /* El mapa llega al borde. Solo las acciones dejan sitio al gesto del sistema. */
+    --mvu-dock: env(safe-area-inset-bottom);
     position: fixed;
     inset: 0;
     overflow: hidden;
@@ -27,7 +27,7 @@
 
   /* ---- Mapa: la unidad en medio de lo que se ve (el lienzo sube, no cambia de alto) ---- */
   /* z-index 0: el mapa es su propio mundo de capas. Sin él, los paneles de Leaflet (400 a 1000) pintaban POR ENCIMA de la hoja (z 20) y su borde de abajo tapaba el tirador y el contador. */
-  .mvu-mapa { position: absolute; z-index: 0; isolation: isolate; top: 0; left: 0; right: 0; bottom: var(--mvu-dock); overflow: hidden; }
+  .mvu-mapa { position: absolute; z-index: 0; isolation: isolate; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; }
   .mvu-mapa-lienzo { position: absolute; left: 0; right: 0; transition: top var(--app-d-lento) var(--app-curva); }
   .mvu-mapa-lienzo > .pnl-mapa { border: 0; border-radius: 0; height: 100%; }
   /* Los controles arriba, bajo el encabezado, aunque el lienzo esté subido (controlesArriba de la app). */

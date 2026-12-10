@@ -12,6 +12,7 @@
 // ============================================================
 import { aRutaPorEnte, SIN_RUTA_POR_ENTE } from './rutaPorEnte'
 import { placasEnRespuesta } from './placas'
+import { avisarComunicacion } from './eventosComunicacion'
 
 const BASE = (import.meta.env?.VITE_FOM_API || '').replace(/\/+$/, '')
 
@@ -150,14 +151,22 @@ async function pedirUnaVez(rutaPedida, { metodo = 'GET', cuerpo, señal, idempot
   } catch (error) {
     clearTimeout(tope)
     if (control.signal.reason === 'tope') {
+      if (!/\/auth\//u.test(ruta)) avisarComunicacion({ tipo: 'red' })
       throw new Error('El servidor tardó demasiado en responder. Revisa la conexión e inténtalo de nuevo.')
     }
     if (error.name === 'AbortError') throw error
+    if (!/\/auth\//u.test(ruta)) avisarComunicacion({ tipo: 'red' })
     throw new Error(traducir(0))
   }
 
-  clearTimeout(tope)
-  const texto = await respuesta.text()
+  let texto
+  try { texto = await respuesta.text() }
+  catch (error) {
+    if (error.name === 'AbortError' && control.signal.reason !== 'tope') throw error
+    if (!/\/auth\//u.test(ruta)) avisarComunicacion({ tipo: 'red' })
+    throw new Error(control.signal.reason === 'tope'
+      ? 'El servidor tardó demasiado en responder. Revisa la conexión e inténtalo de nuevo.' : traducir(0))
+  } finally { clearTimeout(tope) }
   let datos = null
   if (texto) {
     try {
@@ -168,6 +177,8 @@ async function pedirUnaVez(rutaPedida, { metodo = 'GET', cuerpo, señal, idempot
   }
 
   if (!respuesta.ok) {
+    if (!/\/auth\//u.test(ruta) && (respuesta.status === 401 || respuesta.status >= 500))
+      avisarComunicacion({ tipo: respuesta.status === 401 ? 'sesion' : 'servidor', estado: respuesta.status })
     // El estado viaja pegado al error: un 401 en el LOGIN significa «clave
     // incorrecta», y el mismo 401 en cualquier otra ruta significa «sesion
     // caida». Sin el numero, quien llama no puede distinguirlos y termina
@@ -206,7 +217,7 @@ export const api = {
   // acceso de la app móvil.
   entrar: (email, password) =>
     pedir(`${CONSOLA}/auth/login`, { metodo: 'POST', cuerpo: { email, password } }),
-  sesion: () => pedir(`${CONSOLA}/auth/session`),
+  sesion: (opciones = {}) => pedir(`${CONSOLA}/auth/session`, opciones),
   salir: () => pedir(`${CONSOLA}/auth/logout`, { metodo: 'POST' }),
   cambiarClaveInicial: (currentPassword, newPassword) =>
     pedir(`${CONSOLA}/auth/password`, {
@@ -343,6 +354,7 @@ export const api = {
   miScoreManejo: (days = 7) => pedir(`${CONSOLA}/me/driving-score?days=${days}`),
   /** Score de todos los conductores de la empresa (supervisor / administrador). */
   scoresManejo: (days = 7) => pedir(`${CONSOLA}/driving-scores?days=${days}`),
+  scoreManejoDe: (userId, days = 7) => pedir(`${CONSOLA}/drivers/${encodeURIComponent(userId)}/driving-score?days=${days}`),
   /** Mis eventos de manejo (solo el conductor en sesión). days: 7 | 30 | 90; limit hasta 100. */
   misEventosManejo: (days = 7, limit = 50) => pedir(`${CONSOLA}/me/driving-events?days=${days}&limit=${limit}`),
   /** Eventos de manejo de un conductor, del más nuevo al más viejo (supervisor / administrador). */
@@ -461,7 +473,9 @@ export const api = {
   },
 
   /** Ficha de un vehículo, con su última situación conocida. */
-  vehiculo: (vehiculoId) => pedir(`${CONSOLA}/vehicles/${vehiculoId}`),
+  vehiculo: (vehiculoId, enteId) => pedir(enteId
+    ? `${CONSOLA}/tenants/${encodeURIComponent(enteId)}/vehicles/${encodeURIComponent(vehiculoId)}`
+    : `${CONSOLA}/vehicles/${vehiculoId}`),
 
   /** Última posición válida del vehículo. */
   posicionDeVehiculo: (vehiculoId) =>
@@ -591,10 +605,16 @@ Object.assign(api, {
     pedir(`${CONSOLA}/identity-transfers/${id}/${paso}`, { metodo: 'POST', cuerpo, idempotente: true }),
   transferenciasDeVehiculo: ({ status, tenantId, limit = 100 } = {}) =>
     pedir(`${CONSOLA}/vehicle-transfers${consulta({ status, tenantId, limit })}`),
+  transferenciaDeVehiculo: (id) => pedir(`${CONSOLA}/vehicle-transfers/${encodeURIComponent(id)}`),
+  inventarioDeEntrega: (id) =>
+    pedir(`${CONSOLA}/vehicle-transfers/${encodeURIComponent(id)}/handover-preview`),
+  planEntregaVehiculo: (id) => pedir(`${CONSOLA}/vehicle-transfers/${encodeURIComponent(id)}/handover-plan`),
+  guardarPlanEntregaVehiculo: (id, cuerpo, idempotencia) =>
+    pedir(`${CONSOLA}/vehicle-transfers/${encodeURIComponent(id)}/handover-plan`, { metodo: 'POST', cuerpo, idempotente: true, idempotencia }),
   crearTransferenciaDeVehiculo: (cuerpo) =>
     pedir(`${CONSOLA}/vehicle-transfers`, { metodo: 'POST', cuerpo, idempotente: true }),
-  decidirTransferenciaDeVehiculo: (id, paso, cuerpo) =>
-    pedir(`${CONSOLA}/vehicle-transfers/${id}/${paso}`, { metodo: 'POST', cuerpo, idempotente: true }),
+  decidirTransferenciaDeVehiculo: (id, paso, cuerpo, idempotencia) =>
+    pedir(`${CONSOLA}/vehicle-transfers/${id}/${paso}`, { metodo: 'POST', cuerpo, idempotente: true, idempotencia }),
 
   // --- Lecturas de toda la plataforma (solo administrador FOM) -------------
   personasDePlataforma: ({ q, limit = 50, offset = 0 } = {}) =>
@@ -604,7 +624,9 @@ Object.assign(api, {
   auditoria: ({ entityType, action, limit = 200, offset = 0 } = {}) =>
     pedir(`${CONSOLA}/audit${consulta({ entityType, action, limit, offset })}`),
   /** Archivar una unidad: primero qué lo impide, luego el archivo con clave de idempotencia. */
-  preflightArchivoVehiculo: (vehicleId) => pedir(`${CONSOLA}/vehicles/${vehicleId}/archive-preflight`),
+  preflightArchivoVehiculo: (vehicleId, enteId) => pedir(enteId
+    ? `${CONSOLA}/tenants/${encodeURIComponent(enteId)}/vehicles/${encodeURIComponent(vehicleId)}/archive-preflight`
+    : `${CONSOLA}/vehicles/${vehicleId}/archive-preflight`),
   archivarVehiculo: (vehicleId, cuerpo) =>
     pedir(`${CONSOLA}/vehicles/${vehicleId}/archive`, { metodo: 'POST', cuerpo, idempotente: true }),
   /** Quién ejecuta la orden (aprobada → asignada, o reasignar). */
@@ -633,13 +655,11 @@ Object.assign(api, {
 })
 
 // ============================================================
-// La inspección DIARIA del conductor (T-167a): las MISMAS rutas que la app
-// (src/services/inspeccionService.ts de FOM-DRIVER). La consola no tiene
-// versión propia de estas: el formato de la unidad, el envío, la lista de la
-// unidad y el aviso al supervisor viven en `/api/v1/mobile`. No pasan por
-// `/tenants/{id}`: son del conductor en sesión, nunca de otra empresa.
+// Operación del conductor: la consola usa la cookie de sesión y el servidor
+// aplica los mismos servicios de campo, asignaciones y SOS que usa la app.
+// El ámbito se resuelve con la identidad autenticada del conductor.
 // ============================================================
-const MOVIL = '/api/v1/mobile'
+const CONDUCTOR = `${CONSOLA}/driver-operations`
 
 Object.assign(api, {
   /**
@@ -649,59 +669,57 @@ Object.assign(api, {
    * `submittedAt`; el viejo ignora el parámetro y manda todas, sin esos campos.
    */
   formatosDeInspeccion: (vehicleId, { soloHoy = false } = {}) =>
-    pedir(`${MOVIL}/vehicles/${encodeURIComponent(vehicleId)}/inspection-templates${soloHoy ? '?scope=today' : ''}`),
+    pedir(`${CONDUCTOR}/vehicles/${encodeURIComponent(vehicleId)}/inspection-templates${soloHoy ? '?scope=today' : ''}`),
   /** Envía la inspección: `{ templateId, location?, answers }` → `{ inspectionId, result, workOrderIds }`. */
-  enviarInspeccionDiaria: (vehicleId, cuerpo) =>
-    pedir(`${MOVIL}/vehicles/${encodeURIComponent(vehicleId)}/inspections`, { metodo: 'POST', cuerpo }),
+  enviarInspeccionDiaria: (vehicleId, cuerpo, idempotencia) =>
+    pedir(`${CONDUCTOR}/vehicles/${encodeURIComponent(vehicleId)}/inspections`, { metodo: 'POST', cuerpo, idempotente: true, idempotencia }),
   /** Las inspecciones de una unidad, de la más nueva a la más vieja (al conductor puede responderle 403). */
   inspeccionesDeUnidad: (vehicleId, { limit = 20, offset = 0 } = {}) =>
-    pedir(`${MOVIL}/inspections${consulta({ vehicleId, limit, offset })}`),
+    pedir(`${CONDUCTOR}/inspections${consulta({ vehicleId, limit, offset })}`),
   /** Una inspección con sus hallazgos (`{ inspection, findings }`). */
-  inspeccionDeUnidad: (id) => pedir(`${MOVIL}/inspections/${encodeURIComponent(id)}`),
+  inspeccionDeUnidad: (id) => pedir(`${CONDUCTOR}/inspections/${encodeURIComponent(id)}`),
   /** La orden que generó la inspección (`{ workOrder }`). */
-  ordenDeInspeccion: (id) => pedir(`${MOVIL}/work-orders/${encodeURIComponent(id)}`),
+  ordenDeInspeccion: (id) => pedir(`${CONDUCTOR}/work-orders/${encodeURIComponent(id)}`),
   /** Aviso del conductor a su supervisor: unidad bloqueada o «pide otra unidad». */
-  avisarAlSupervisor: (cuerpo) => pedir(`${MOVIL}/notices`, { metodo: 'POST', cuerpo }),
+  avisarAlSupervisor: (cuerpo, idempotencia) =>
+    pedir(`${CONDUCTOR}/notices`, { metodo: 'POST', cuerpo, idempotente: true, idempotencia }),
 })
 
 // ============================================================
-// EL SOS DEL CONDUCTOR (T-167b): las MISMAS rutas que la app
-// (src/services/emergencyService.ts de FOM-DRIVER). El supervisor sigue
-// leyendo y atendiendo por la consola (`emergencias`, más arriba): es el mismo
-// aviso visto desde el otro lado.
+// SOS del conductor. La pantalla de supervisión atiende el mismo aviso.
 // ============================================================
 Object.assign(api, {
   /** Los avisos en curso que ve quien tiene la sesión (al conductor, solo los suyos): `{ items }`. */
-  emergenciasDelConductor: (status) => pedir(`${MOVIL}/emergencies${consulta({ status, limit: 100 })}`),
+  emergenciasDelConductor: (status) => pedir(`${CONDUCTOR}/emergencies${consulta({ status, limit: 100 })}`),
   /**
    * Manda el aviso: `{ vehicleId?, kind, kindOther?, detail, reporterLatitude?, reporterLongitude? }`
    * → `{ emergency }`. La clave es la del intento: si el conductor reintenta tras
    * un corte, FOM devuelve el mismo aviso en vez de crear otro.
    */
   enviarEmergencia: (cuerpo, clave) =>
-    pedir(`${MOVIL}/emergencies`, { metodo: 'POST', cuerpo, idempotente: true, idempotencia: clave }),
+    pedir(`${CONDUCTOR}/emergencies`, { metodo: 'POST', cuerpo, idempotente: true, idempotencia: clave }),
   /** Falsa alarma: la retira quien la creó, mientras nadie la haya tomado. */
-  cancelarEmergencia: (id) => pedir(`${MOVIL}/emergencies/${encodeURIComponent(id)}/cancel`, { metodo: 'POST' }),
+  cancelarEmergencia: (id, idempotencia) =>
+    pedir(`${CONDUCTOR}/emergencies/${encodeURIComponent(id)}/cancel`, { metodo: 'POST', cuerpo: {}, idempotente: true, idempotencia }),
   /** Ya pasó: la cierra quien la mandó (o quien la tomó), una vez tomada. */
-  terminarEmergencia: (id) => pedir(`${MOVIL}/emergencies/${encodeURIComponent(id)}/resolve`, { metodo: 'POST' }),
+  terminarEmergencia: (id, idempotencia) =>
+    pedir(`${CONDUCTOR}/emergencies/${encodeURIComponent(id)}/resolve`, { metodo: 'POST', cuerpo: {}, idempotente: true, idempotencia }),
 })
 
 // ============================================================
-// OTRA UNIDAD CON PIN (T-167b): las rutas de pin-unidad.tsx de la app
-// (fomConduccion.ts). El conductor secundario elige una de SUS unidades, da
-// su PIN y FOM abre su sesión de conducción; al dejarla, todo vuelve al titular.
+// Otra unidad con PIN. El servicio verifica la asignación y abre la jornada.
 // ============================================================
 Object.assign(api, {
   /** MIS asignaciones vigentes, en páginas: `{ items: [{ assignmentId, role, vehicleId, vehicleCode, vehiclePlate }], page }`. */
-  misAsignaciones: ({ limit = 100, offset = 0 } = {}) => pedir(`${MOVIL}/drivers/me${consulta({ limit, offset })}`),
+  misAsignaciones: ({ limit = 100, offset = 0 } = {}) => pedir(`${CONDUCTOR}/drivers/me${consulta({ limit, offset })}`),
   /** La sesión de conducción abierta de quien tiene la sesión: `{ session }` (o `null`). */
-  sesionDeConduccion: () => pedir(`${MOVIL}/driver-sessions/current`),
+  sesionDeConduccion: () => pedir(`${CONDUCTOR}/driver-sessions/current`),
   /** Toma la unidad: el secundario da su PIN. */
-  tomarUnidad: (vehicleId, pin) =>
-    pedir(`${MOVIL}/vehicles/${encodeURIComponent(vehicleId)}/driver-sessions`, { metodo: 'POST', cuerpo: pin ? { pin } : {} }),
+  tomarUnidad: (vehicleId, pin, idempotencia) =>
+    pedir(`${CONDUCTOR}/vehicles/${encodeURIComponent(vehicleId)}/driver-sessions`, { metodo: 'POST', cuerpo: pin ? { pin } : {}, idempotente: true, idempotencia }),
   /** Deja la unidad: cierra esa sesión. */
-  terminarSesionDeConduccion: (sesionId) =>
-    pedir(`${MOVIL}/driver-sessions/${encodeURIComponent(sesionId)}/end`, { metodo: 'POST' }),
+  terminarSesionDeConduccion: (sesionId, idempotencia) =>
+    pedir(`${CONDUCTOR}/driver-sessions/${encodeURIComponent(sesionId)}/end`, { metodo: 'POST', cuerpo: {}, idempotente: true, idempotencia }),
 })
 
 export default api

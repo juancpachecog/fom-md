@@ -299,14 +299,15 @@ export function Modal({ titulo, abierto, alCerrar, children, ancho = 520 }) {
 }
 
 /** Campo de formulario con etiqueta y error. */
-export function Campo({ etiqueta, error, children, ayuda }) {
+export function Campo({ etiqueta, error, children, ayuda, grupo = false }) {
+  const Contenedor = grupo ? 'div' : 'label'
   return (
-    <label className="pnl-campo">
+    <Contenedor className="pnl-campo">
       <span>{etiqueta}</span>
       {children}
       {ayuda && !error && <em className="pnl-campo-ayuda">{ayuda}</em>}
       {error && <em className="pnl-campo-error">{error}</em>}
-    </label>
+    </Contenedor>
   )
 }
 

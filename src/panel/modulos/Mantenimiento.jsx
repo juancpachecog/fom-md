@@ -1,8 +1,9 @@
+import { Bandeja } from '../glass/PestanasUnidad'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { nombreUnidad } from '../datos/nombreUnidad'
 import { Link, useSearchParams } from 'react-router-dom'
 import Planes from './Planes'
-import VehicleVisual from '../../components/VehicleVisual'
+import { ImagenModelo as VehicleVisual } from '../comp/VistaModelo'
 import './mantenimiento.css'
 import '../../styles/movil-modulos.css'
 import repo from '../datos/repo'
@@ -172,19 +173,41 @@ function cargarMantenimiento() {
   )
 }
 
+const SECCIONES_TALLER = [
+  ['todas', 'llave', 'Todas las órdenes'],
+  ['tablero', 'resumen', 'Tablero'],
+  ['planes', 'sync', 'Planes'],
+  ['acciones', 'reloj', 'Servicios'],
+]
+
 export default function Mantenimiento() {
+  const [creando, setCreando] = useState(false)
   const [params, setParams] = useSearchParams()
-  // «Todas las órdenes» ya no es pestaña: es lo mismo que Órdenes › Lista (enlaces viejos caen ahí).
-  const vista = params.get('vista') === 'planes' ? 'planes' : 'ordenes'
-  function cambiar(v) { setParams(v === 'ordenes' ? {} : { vista: v }) }
-  // En la vista de teléfono, sin la miga de pan: la pestaña de abajo ya dice dónde estás (como la app).
+  const vista = SECCIONES_TALLER.find(([id]) => id === params.get('vista'))?.[0] ?? 'todas'
   const esMovil = useVistaTelefono()
-  return <div className="mnt-root">
-    <div className="mnt-heading"><div>{!esMovil && <span className="mnt-breadcrumb">Inicio › Mantenimiento</span>}<h1>Mantenimiento</h1><p>Qué necesita atención y qué sigue.</p></div></div>
+  const conOrdenes = vista === 'todas' || vista === 'tablero'
+  const nuevaOrden = <button type="button" className="pnl-btn primario" aria-label="Nueva orden de trabajo" onClick={() => setCreando(true)}>
+    <Icono nombre="mas" tam={18}/>{esMovil ? 'Nueva' : 'Nueva orden'}
+  </button>
+
+  return <div className="mnt-root taller-supervisor">
+    <div className="mnt-heading"><div><h1>Mantenimiento</h1>{esMovil && conOrdenes && nuevaOrden}</div></div>
     <nav className="mnt-nav" aria-label="Secciones de mantenimiento">
-      {[['ordenes', 'llave', 'Órdenes'], ['planes', 'sync', 'Planes']].map(([v, icono, t]) => <button key={v} type="button" aria-current={vista === v ? 'page' : undefined} className={vista === v ? 'activo' : ''} onClick={() => cambiar(v)}><Icono nombre={icono} tam={18}/>{t}</button>)}
+      {SECCIONES_TALLER.map(([id, icono, texto]) => (
+        <button type="button" key={id} aria-current={vista === id ? 'page' : undefined}
+          className={vista === id ? 'activo' : ''} onClick={() => {
+            if (vista === id) return
+            setCreando(false)
+            setParams({ vista: id })
+          }}>
+          <Icono nombre={icono} tam={17}/>{esMovil && id === 'todas' ? 'Órdenes' : texto}
+        </button>
+      ))}
     </nav>
-    {vista === 'ordenes' ? <Ordenes key={vista} enLista={params.get('vista') === 'todas'} /> : <Planes key={vista} vista={vista} integrado />}
+    {conOrdenes ? <>
+      {!esMovil && nuevaOrden}
+      <Ordenes tablero={vista === 'tablero'} creando={creando} setCreando={setCreando} enLista={params.get('vista') === 'todas'} />
+    </> : <Planes key={vista} vista={vista} integrado />}
   </div>
 }
 
@@ -202,28 +225,39 @@ function useDiaDeHoy() {
   return dia
 }
 
-function Ordenes({ enLista = false }) {
+function Ordenes({ tablero, enLista = false, creando, setCreando }) {
   const sesion = useSesion()
   const { datos, estado, error, recargar } = useDatos(cargarMantenimiento, [])
   const [q, setQ] = useState('')
   const [tipo, setTipo] = useState('')
   // Fecha de reporte: atajo («hoy», «7d», «30d», «rango») y, si es rango, sus dos días.
   const [fecha, setFecha] = useState(SIN_FECHA)
-  const [vista, setVista] = useState(enLista ? 'lista' : 'atencion')
+  const [vista, setVista] = useState('atencion')
   const [grupo, setGrupo] = useState('')
-  const [params] = useSearchParams()
-  const [detalleId, setDetalleId] = useState(() => params.get('orden'))
-  const [creando, setCreando] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const detalleId = params.get('orden')
+  function setDetalleId(id) {
+    const nuevos = new URLSearchParams(params)
+    if (id) nuevos.set('orden', id)
+    else nuevos.delete('orden')
+    setParams(nuevos, { replace: true })
+  }
   const [aviso, setAviso] = useState('')
   const esMovil = useVistaTelefono()
   const odts = datos?.odts ?? []
   const vehiculos = datos?.vehiculos ?? []
+  const porId = useMemo(() => new Map(vehiculos.map(v => [v.id, v])), [vehiculos])
+  const conFiltros = Boolean(q.trim() || tipo || hayFiltroFecha(fecha))
+  const limpiar = () => { setQ(''); setTipo(''); setFecha(SIN_FECHA); setGrupo('') }
   // Lo que deja pasar la búsqueda y el tipo, sin mirar fecha ni estado: de aquí salen las
   // cuentas del filtro de fecha. Siempre de la más nueva a la más vieja, como la app.
   const sinFecha = useMemo(() => masNuevasPrimero(odts.filter(o => {
     if (tipo && o.tipo !== tipo) return false
-    return [o.id, o.descripcion, o.vehiculoNombre, o.creadorNombre, etiqueta('tipo_falla', o.tipoFalla)].join(' ').toLowerCase().includes(q.trim().toLowerCase())
-  })), [odts, q, tipo])
+    const unidad = porId.get(o.vehiculoId)
+    return [o.id, o.descripcion, o.vehiculoNombre, unidad?.placa, unidad?.alias,
+      o.creadorNombre, o.responsableNombre, etiqueta('tipo_falla', o.tipoFalla)]
+      .join(' ').toLowerCase().includes(q.trim().toLowerCase())
+  })), [odts, q, tipo, porId])
   // Y además la fecha de reporte: de aquí salen las cuentas del control de estado. Filtrar no reordena.
   // `hoy` en las dependencias: a la medianoche «Hoy» y «7 días» se vuelven a contar.
   const hoy = useDiaDeHoy()
@@ -235,21 +269,31 @@ function Ordenes({ enLista = false }) {
   const filtrosArriba = <div className="mnt-filtrar"><FiltroEstado odts={sinEstado} valor={grupo} alCambiar={setGrupo}/><FiltroFecha odts={sinFecha} valor={fecha} alCambiar={setFecha}/><FiltroTipo odts={odts} valor={tipo} alCambiar={setTipo}/></div>
   const cambioVista = <div className="mnt-view"><button type="button" aria-pressed={vista === 'atencion'} onClick={() => setVista('atencion')}>Prioridades</button><button type="button" aria-pressed={vista === 'lista'} onClick={() => setVista('lista')}>Lista</button></div>
   return <div className="mnt-content">
-    <div className="mnt-toolbar"><div><h2>Órdenes de trabajo</h2><p>De la falla reportada a la unidad lista para volver.</p></div><button className="pnl-btn primario" type="button" onClick={() => setCreando(true)}><Icono nombre="mas" tam={18}/>Nueva ODT</button></div>
     {aviso && <div className="mnt-success" role="status"><Icono nombre="check" tam={20}/>{aviso}</div>}
     {estado === 'cargando' && <Cargando filas={6}/>}
     {estado === 'error' && <ErrorCarga onReintentar={recargar} texto={error?.message}/>}
     {estado === 'ok' && <>
       {/* Arriba de todo, lo que le toca hacer a quien tiene la sesión (solo si es responsable de alguna). */}
       <OdtAsignadas odts={odts} perfil={sesion?.perfil ?? null} alCambiar={recargar} alAbrir={setDetalleId}/>
+      {!tablero ? (
+        <Bandeja ordenes={sinEstado} todas={odts} limpiarFiltros={limpiar} conFiltros={conFiltros}
+          vehiculos={vehiculos} abrir={setDetalleId} modoInicial={enLista ? 'fecha' : 'prioridad'}
+          alCrear={()=>setCreando(true)} movil={esMovil}
+          herramientas={<>
+            <input type="search" aria-label="Buscar orden, placa o persona" placeholder="Buscar orden, placa o persona" value={q} onChange={e=>setQ(e.target.value)}/>
+            <FiltroFecha odts={sinFecha} valor={fecha} alCambiar={setFecha}/>
+            <FiltroTipo odts={odts} valor={tipo} alCambiar={setTipo}/>
+          </>}/>
+      ) : <>
       {esMovil ? <CifrasMovil odts={odts}/> : <Indicadores odts={odts}/>}
       <div className="mnt-overview"><div><Tarjeta titulo={esMovil ? 'Necesita tu atención' : 'Órdenes de trabajo'} accion={<div className="mnt-attention-tools">{cambioVista}<Buscador valor={q} alCambiar={setQ} placeholder="Buscar orden o unidad…"/></div>} sinCuerpo>{filtrosArriba}<div className="mnt-lista-cuerpo">{vista === 'atencion' ? <PorEstado odts={visibles} alAbrir={setDetalleId} alCrear={() => setCreando(true)}/> : <Tarjetas odts={visibles} alAbrir={setDetalleId} tanda={30}/>}</div></Tarjeta></div><aside className="mnt-guide"><h3>Cómo avanza una ODT</h3><p className="mnt-guide-intro">Del reporte al cierre, en tres pasos.</p>{ESTADOS_VISIBLES.map((g,i) => <div className="mnt-guide-step" key={g.clave}><b>{i+1}</b><div><Tag color={g.color}>{g.etiqueta}</Tag><p>{PASOS_GUIA[g.clave]}</p></div></div>)}<Link to="/panel/mantenimiento?vista=planes" className="pnl-link">Prepara tus servicios con un plan →</Link></aside></div>
+      </>}
       {/* En el teléfono, debajo de la lista como en la app: los pasos de una ODT y cuántas unidades están al día. */}
       {esMovil && <><ComoAvanzaMovil pasos={PASOS_GUIA}/><UnidadesAlDiaMovil odts={odts} vehiculos={vehiculos}/></>}
       {!esMovil && <details className="mnt-legacy"><summary>Consultar reglas heredadas</summary><ReglasHeredadas/></details>}
     </>}
     <Modal titulo="Detalle de la orden" abierto={Boolean(detalle)} alCerrar={() => setDetalleId(null)} ancho={1080}>{detalle && <Detalle key={detalle.id} odt={detalle} perfil={sesion?.perfil ?? null} vehiculo={vehiculos.find(v => v.id === detalle.vehiculoId)} recargar={recargar} alCerrar={() => setDetalleId(null)}/>}</Modal>
-    <Modal titulo="Nueva ODT" abierto={creando} alCerrar={() => setCreando(false)} ancho={840}>{creando && <NuevaOdt vehiculos={vehiculos} creadorId={sesion?.perfil?.id ?? null} recargar={recargar} alCerrar={() => setCreando(false)} alCrear={nombre => setAviso(`ODT creada para ${nombre}. Ya puedes revisarla.`)}/>}</Modal>
+    <Modal titulo="Nueva orden de trabajo" abierto={creando} alCerrar={() => setCreando(false)} ancho={840}>{creando && <NuevaOdt vehiculos={vehiculos} creadorId={sesion?.perfil?.id ?? null} recargar={recargar} alCerrar={() => setCreando(false)} alCrear={nombre => setAviso(`Orden creada para ${nombre}. Ya puedes revisarla.`)}/>}</Modal>
   </div>
 }
 
@@ -544,7 +588,7 @@ function Detalle({ odt, perfil, vehiculo, recargar, alCerrar }) {
     }
   }
 
-  if (pendiente) return <div className="mnt-action-dialog"><aside className="mnt-action-context"><VehicleVisual modelo={vehiculo?.modelo ?? ''}/><h3>{odt.vehiculoNombre}</h3><p>{odt.descripcion}</p><hr/><span className="mnt-muted">Estado actual</span><EstadoOdt estado={odt.estado}/><p>El cambio y la nota quedarán registrados en la orden.</p>{pendiente.a === 'cerrada' && <p>La solución se conserva como historial de la unidad.</p>}{pendiente.a === 'asignar' && <p>Solo el responsable asignado podrá iniciar, pausar y entregar el trabajo.</p>}</aside><div>
+  if (pendiente) return <div className="mnt-action-dialog"><aside className="mnt-action-context"><VehicleVisual unidad={vehiculo}/><h3>{odt.vehiculoNombre}</h3><p>{odt.descripcion}</p><hr/><span className="mnt-muted">Estado actual</span><EstadoOdt estado={odt.estado}/><p>El cambio y la nota quedarán registrados en la orden.</p>{pendiente.a === 'cerrada' && <p>La solución se conserva como historial de la unidad.</p>}{pendiente.a === 'asignar' && <p>Solo el responsable asignado podrá iniciar, pausar y entregar el trabajo.</p>}</aside><div>
         <section ref={confirmacionRef} className="mnt-confirm mnt-action-form">
           <h3>{pendiente.t}</h3><p>{pendiente.a === 'cancelada' ? 'La orden quedará cancelada y no admitirá más cambios.' : pendiente.a === 'asignar' ? 'El responsable verá el trabajo en su app.' : pendiente.a === 'pausa' ? 'El tiempo trabajado deja de contar hasta que reanudes.' : pendiente.a === 'entrega' ? 'El supervisor la revisa y la cierra con el costo.' : `Confirma este paso para ${odt.vehiculoNombre}.`}</p>
           {pendiente.a === 'asignar' && (
@@ -617,7 +661,7 @@ function Detalle({ odt, perfil, vehiculo, recargar, alCerrar }) {
         <p>Referencia de la orden: <code>{odt.id.slice(0, 8)}</code></p>
       </header>
 
-      <div className="mnt-unit"><VehicleVisual modelo={vehiculo?.modelo ?? ''} compacta/><div><b>{odt.vehiculoNombre}</b><span>{[vehiculo?.marca, vehiculo?.modelo].filter(Boolean).join(' ') || 'Unidad de la flota'}</span></div></div>
+      <div className="mnt-unit"><VehicleVisual unidad={vehiculo} compacta/><div><b>{odt.vehiculoNombre}</b><span>{[vehiculo?.marca, vehiculo?.modelo].filter(Boolean).join(' ') || 'Unidad de la flota'}</span></div></div>
       <section className={`mnt-resolution${odt.estado === 'cerrada' && !odt.notaSolucion ? ' incompleta' : ''}`} aria-label="Situación del trabajo">
         <div className="mnt-resolution-heading"><Icono nombre={odt.estado === 'cerrada' ? (odt.notaSolucion ? 'check' : 'alerta') : 'llave'} tam={24}/><h3>{odt.estado === 'cerrada' ? 'Resultado del trabajo' : 'Estado del trabajo'}</h3></div>
         {odt.estado === 'cerrada' ? <>
@@ -816,7 +860,7 @@ export function NuevaOdt({ vehiculos, creadorId, recargar, alCerrar, alCrear, si
     {paso === 1 ? <>
       <h3>¿Qué unidad necesita atención?</h3><p>Selecciona el vehículo para continuar.</p>
       <Buscador valor={busqueda} alCambiar={setBusqueda} placeholder="Buscar por placa o nombre…"/>
-      <div className="mnt-vehicle-options">{vehiculos.filter(v => [v.alias,v.placa,v.marca,v.modelo].join(' ').toLowerCase().includes(busqueda.trim().toLowerCase())).map(v => <button key={v.id} type="button" aria-pressed={vehiculoId === v.id} onClick={() => setVehiculoId(v.id)}><VehicleVisual modelo={v.modelo ?? ''} compacta/><span><b>{nombreUnidad(v)}</b><small>{v.alias} · {v.marca} {v.modelo}</small><small>{v.conductorNombre || 'Sin conductor asignado'}</small></span><i>{vehiculoId === v.id ? '✓' : ''}</i></button>)}</div>
+      <div className="mnt-vehicle-options">{vehiculos.filter(v => [v.alias,v.placa,v.marca,v.modelo].join(' ').toLowerCase().includes(busqueda.trim().toLowerCase())).map(v => <button key={v.id} type="button" aria-pressed={vehiculoId === v.id} onClick={() => setVehiculoId(v.id)}><VehicleVisual unidad={v} compacta/><span><b>{nombreUnidad(v)}</b><small>{v.alias} · {v.marca} {v.modelo}</small><small>{v.conductorNombre || 'Sin conductor asignado'}</small></span><i>{vehiculoId === v.id ? '✓' : ''}</i></button>)}</div>
       <div className="mnt-form-footer"><span>{elegido ? `Seleccionada: ${nombreUnidad(elegido)}` : 'Selecciona una unidad'}</span><button type="button" className="pnl-btn primario" disabled={!vehiculoId} onClick={() => setPaso(2)}>Continuar →</button></div>
     </> : <div className="mnt-new-layout"><div className="pnl-filas">
       <Campo
@@ -902,7 +946,7 @@ export function NuevaOdt({ vehiculos, creadorId, recargar, alCerrar, alCrear, si
           ← Cambiar unidad
         </button>)}
       </div>
-    </div><aside className="mnt-new-context"><VehicleVisual modelo={elegido?.modelo ?? ''}/><h3>{elegido && nombreUnidad(elegido)}</h3><p>{elegido?.marca} {elegido?.modelo}</p><p>{elegido?.conductorNombre || 'Sin conductor asignado'}</p><hr/><b>¿Qué sigue?</b><p>La orden quedará abierta para revisarla y asignar el trabajo.</p></aside></div>}
+    </div><aside className="mnt-new-context"><VehicleVisual unidad={elegido}/><h3>{elegido && nombreUnidad(elegido)}</h3><p>{elegido?.marca} {elegido?.modelo}</p><p>{elegido?.conductorNombre || 'Sin conductor asignado'}</p><hr/><b>¿Qué sigue?</b><p>La orden quedará abierta para revisarla y asignar el trabajo.</p></aside></div>}
   </div>
 }
 

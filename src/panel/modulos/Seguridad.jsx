@@ -1,3 +1,4 @@
+import * as VS from '../glass/Supervision'
 import { useState } from 'react'
 import { etiquetaUnidad } from '../datos/nombreUnidad'
 import { Link } from 'react-router-dom'
@@ -77,6 +78,7 @@ export default function Seguridad() {
     }
   }
 
+  const [detalle,setDetalle] = useState(false)
   const activas = abiertas.datos?.length ?? null
   const evAbiertos = eventos.datos?.pagina?.total ?? eventos.datos?.length ?? null
 
@@ -84,7 +86,8 @@ export default function Seguridad() {
     <>
       <Cabecera titulo="Eventos y SOS" bajada="Lo que disparó una regla y las emergencias levantadas desde la app." />
 
-      <div className="pnl-cuerpo">
+      <div className="pnl-cuerpo sv-seg"><div className="glass-vistas"><button type="button" aria-pressed={!detalle} onClick={()=>setDetalle(false)}>Actividad</button><button type="button" aria-pressed={detalle} onClick={()=>setDetalle(true)}>Indicadores y tabla</button></div>
+        {detalle ? <>
         <div className="pnl-grid k3">
           <Kpi
             titulo="Emergencias activas"
@@ -172,6 +175,7 @@ export default function Seguridad() {
           </Tarjeta>
         )}
 
+        </> : <VS.Seguridad {...{eventos,estadoEvento,setEstadoEvento,severidad,setSeveridad,pestana,setPestana,activas,reglas,actuar,ocupado,aviso}}/>}
         {pestana === 'sos' && (
           <Tarjeta titulo="Emergencias" sinCuerpo>
             <div className="pnl-card-cuerpo">

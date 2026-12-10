@@ -6,20 +6,49 @@ import { useSesion } from '../useSesion'
 import { esAdminFom, esGestor, etiquetaRolSesion } from '../roles'
 import { salirEmpresa } from '../auth'
 import {
-  Cabecera, Cargando, ErrorCarga, Tarjeta, Vacio,
+  Cargando, ErrorCarga, Tarjeta, Vacio,
 } from '../comp/ui'
 import * as f from '../datos/formato'
 import { Icono } from '../Iconos'
 import './usuarios-perfil.css'
+import './perfiles-telefono.css'
+import Avatar from '../comp/Avatar'
+import MiniFoto from '../comp/MiniFoto'
+import { etiquetaUnidad } from '../datos/nombreUnidad'
 import { useVistaTelefono } from '../comp/movil-navegacion'
 import { AccionesCuentaMovil } from './AdminUsuarios'
 
 import { PESTANAS, PestanasPerfil, MetricasPerfil, Identidad, FichaDatos, UnidadAsignada, Conduccion, Inspecciones, Documentos, ModalPerfil } from '../comp/PerfilUsuario'
 
+const vistasPersona = [{ v: 'resumen', t: 'Resumen' }, ...PESTANAS]
+
+function PersonaMovil({ persona, unidad, editar }) {
+  const telefono = persona.telefono?.replace(/[^+0-9]/g, '')
+  const correo = persona.email?.trim()
+  return <section className="pf-portada pf-persona">
+    <div className="pf-identidad">
+      <Avatar userId={persona.userId ?? persona.id} iniciales={f.iniciales(persona.nombre)} nombre={persona.nombre} clase="pf-avatar" tam={160}/>
+      <div><h1>{persona.nombre}</h1><p>{etiquetaRolSesion(persona.rol)}</p></div>
+      {editar && <button type="button" className="pf-editar" aria-label={persona.perfilCompleto ? 'Editar datos' : 'Completar perfil'} onClick={editar}><Icono nombre="editar" tam={18}/></button>}
+    </div>
+    {(telefono || correo) && <div className="pf-contacto">
+      {telefono && <a href={'tel:' + telefono}><Icono nombre="llamar" tam={17}/>Llamar</a>}
+      {correo && <a href={'mailto:' + correo}><Icono nombre="mensaje" tam={17}/>Correo</a>}
+    </div>}
+    {unidad?.id ? <Link to={'/panel/flota/' + encodeURIComponent(unidad.id)} className="pf-vinculo">
+      <MiniFoto unidad={unidad} ancho={86} alto={56}/>
+      <span><small>Unidad asignada</small><b>{etiquetaUnidad(unidad)}</b></span>
+      <Icono nombre="volver" tam={18}/>
+    </Link> : <span className="pf-vinculo"><Icono nombre="camion" tam={20}/>Sin unidad asignada</span>}
+  </section>
+}
+
 export default function ExpedienteConductor() {
   const { id } = useParams()
   const [parametros, setParametros] = useSearchParams()
-  const pestana = PESTANAS.some(t => t.v === parametros.get('vista')) ? parametros.get('vista') : 'datos'
+  const esMovil = useVistaTelefono()
+  const opciones = esMovil ? vistasPersona : PESTANAS
+  const pestana = opciones.some(t => t.v === parametros.get('vista')) ? parametros.get('vista') : opciones[0].v
   const setPestana = vista => setParametros(actual => { const siguiente = new URLSearchParams(actual); siguiente.set('vista', vista); return siguiente }, { replace: true })
   const sesion = useSesion()
   // Marca de tiempo del último guardado: sirve de disparador del aviso.
@@ -41,19 +70,19 @@ export default function ExpedienteConductor() {
 
   const [editandoPerfil, setEditandoPerfil] = useState(false)
   // En el teléfono la lista de Usuarios no tiene el menú «⋮» (como la app): sus acciones van aquí.
-  const esMovil = useVistaTelefono()
+  const unidadActual = (flota.datos ?? []).find(v => v.id === p?.unidad?.id) ?? p?.unidad
 
   const asignar = async (vehiculoId) => {
     if (!vehiculoId) return
     await repo.vehiculos.asignarConductor(vehiculoId, id)
-    await ficha.recargar()
+    await Promise.all([ficha.recargar(), flota.recargar()])
     setGuardado(Date.now())
   }
 
   const quitar = async () => {
     if (!p?.unidad) return
     await repo.vehiculos.asignarConductor(p.unidad.id, null)
-    await ficha.recargar()
+    await Promise.all([ficha.recargar(), flota.recargar()])
     setGuardado(Date.now())
   }
 
@@ -76,23 +105,13 @@ export default function ExpedienteConductor() {
     [flota.datos, p]
   )
 
-  const bajada = p
-    ? [etiquetaRolSesion(p.rol), p.unidad ? [p.unidad.alias, p.unidad.placa].filter(Boolean).join(' · ') : 'Sin unidad'].join(' · ')
-    : 'Expediente de la persona'
+  const volver = <Link to={regreso} className="persona-volver" onClick={() => { if (vieneDePlataforma) salirEmpresa() }}>
+    <Icono nombre="volver" tam={16} />{vieneDePlataforma ? 'Usuarios generales' : 'Usuarios'}
+  </Link>
 
   return (
-    <div className="usr-perfil">
-      <div className="usr-regreso">
-        <Link to={regreso} className="pnl-volver" onClick={() => { if (vieneDePlataforma) salirEmpresa() }}>
-          <Icono nombre="volver" tam={16} />{vieneDePlataforma ? 'Usuarios generales' : 'Usuarios'}
-        </Link>
-      </div>
-      <Cabecera titulo={p?.nombre ?? 'Perfil de usuario'} bajada={bajada}>
-        {p && puedeEditar && <button type="button" className="pnl-btn primario" onClick={() => setEditandoPerfil(true)}>
-          <Icono nombre="editar" tam={16} />{p.perfilCompleto ? 'Editar datos' : 'Completar perfil'}
-        </button>}
-      </Cabecera>
-
+    <div className={esMovil ? "usr-perfil pf-usuario" : "usr-perfil"}>
+      {(esMovil || !p) && <div className="usr-regreso">{volver}</div>}
       <div className="pnl-cuerpo">
 
         {ficha.estado === 'cargando' && <Cargando filas={6} />}
@@ -116,20 +135,32 @@ export default function ExpedienteConductor() {
 
         {ficha.estado === 'ok' && p && (
           <>
-            <Identidad persona={p} />
-            <MetricasPerfil persona={p} />
-
-            <PestanasPerfil valor={pestana} alCambiar={setPestana} />
+            <div className={esMovil ? 'persona-telefono' : 'persona-distribucion'}>
+              {esMovil ? <PersonaMovil persona={p} unidad={unidadActual} editar={puedeEditar ? () => setEditandoPerfil(true) : null} />
+                : <aside className="persona-lateral">
+                    <Identidad persona={p} regreso={volver} acciones={puedeEditar &&
+                      <button type="button" className="pnl-btn" onClick={() => setEditandoPerfil(true)}>
+                        <Icono nombre="editar" tam={16} />{p.perfilCompleto ? 'Editar datos' : 'Completar perfil'}
+                      </button>}
+                    />
+                    <MetricasPerfil persona={p} alVerInspecciones={() => setPestana('inspecciones')} />
+                  </aside>}
+              <div className="persona-contenido">
+            <PestanasPerfil opciones={opciones} valor={pestana} alCambiar={setPestana} />
             <section className="usr-panel-pestana" id={`usr-panel-${pestana}`} role="tabpanel" aria-labelledby={`usr-tab-${pestana}`}>
+            {pestana === 'resumen' && <MetricasPerfil persona={p} alVerInspecciones={() => setPestana('inspecciones')} />}
             {pestana === 'datos' && (
-              <div className="pnl-grid dos-tercios">
-                <FichaDatos persona={p} />
+              <div className="persona-bloques">
+                <FichaDatos persona={p} mostrarContacto={esMovil} alVerDocumentos={() => setPestana('documentos')} />
                 <UnidadAsignada
                   persona={p}
-                  unidadActual={(flota.datos ?? []).find(v => v.id === p.unidad?.id) ?? p.unidad}
+                  unidadActual={unidadActual}
                   puedeEditar={puedeEditar}
                   unidades={unidades}
-                  cargandoFlota={flota.estado !== 'ok'}
+                  key={id}
+                  cargandoFlota={flota.estado === 'cargando'}
+                  errorFlota={flota.estado === 'error' || flota.errorRefresco || flota.datos?.conductoresFallo}
+                  reintentar={flota.recargar}
                   guardado={guardado > 0}
                   alAsignar={asignar}
                   alQuitar={quitar}
@@ -141,6 +172,8 @@ export default function ExpedienteConductor() {
             {pestana === 'inspecciones' && <Inspecciones inspecciones={inspecciones} error={p.inspeccionesError} />}
             {pestana === 'documentos' && <Documentos persona={p} alActualizar={ficha.recargar} documentos={p.documentos ?? []} error={p.documentosError} />}
             </section>
+              </div>
+            </div>
             {/* Solo quien puede editar a la persona; la regla fina por acción es `accionesDeCuenta`. */}
             {esMovil && puedeEditar && <AccionesCuentaMovil persona={p} alCambiar={ficha.recargar} />}
           </>

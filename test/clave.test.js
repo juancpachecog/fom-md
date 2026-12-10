@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { validarClave, MIN_CLAVE } from '../src/lib/clave.js'
+import { generarClaveTemporal, validarClave, MIN_CLAVE } from '../src/lib/clave.js'
 
 test('mínimo de 16 caracteres, el de fom-core', () => {
   assert.equal(MIN_CLAVE, 16)
@@ -24,4 +24,18 @@ test('una frase larga con una palabra común sí es válida', () => {
 test('no admite espacios en los extremos ni claves enormes', () => {
   assert.match(validarClave(' Ab1!xyzwvutsrqpo'), /espacios/)
   assert.match(validarClave('Ab1!' + 'x'.repeat(130)), /128/)
+})
+
+test('la clave temporal se vuelve a generar si el primer intento tiene caracteres repetidos', t => {
+  const aleatorio = globalThis.crypto.getRandomValues.bind(globalThis.crypto)
+  // La primera mezcla deja una secuencia de letras A. Después se usa el generador normal.
+  let llamadas = 0
+  t.mock.method(globalThis.crypto, 'getRandomValues', bytes => {
+    llamadas += 1
+    return llamadas <= 39 ? bytes.fill(0) : aleatorio(bytes)
+  })
+  const correo = 'persona@example.com'
+  const clave = generarClaveTemporal(correo)
+  assert.ok(llamadas > 39)
+  assert.equal(validarClave(clave, correo), null)
 })

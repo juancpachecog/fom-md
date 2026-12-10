@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
@@ -15,6 +15,7 @@ import { ComandosMeitrackFicha } from './AdminGpsMeitrack'
 import './admin-gps.css'
 import { locationStatus } from '../meitrack/location-status.js'
 import { MeitrackClockReadback } from '../meitrack/MeitrackClockReadback.jsx'
+import { IntervaloGps } from '../comp/IntervaloGps'
 
 // ============================================================
 // PROBAR SEÑAL (T-95, tablero GW3)
@@ -44,6 +45,7 @@ function ComandosSmsCoban({ equipo, clave, alCambiarClave }) {
   const comandos = armarComandos({ clave, apn: equipo.apn ?? '', ip: IP_RECEPTOR, puerto: PUERTO_RECEPTOR, transporte: equipo.transport ?? 'tcp' })
   const linea = equipo.linea || equipo.simPhone
   const copiar = async (c) => {
+    if (c.falta || !c.texto) return
     setFallo('')
     try {
       await navigator.clipboard.writeText(c.texto)
@@ -54,7 +56,7 @@ function ComandosSmsCoban({ equipo, clave, alCambiarClave }) {
     }
   }
   return (
-    <section className="gp-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '22px 24px 10px' }} aria-labelledby="gp-cmd-t">
+    <><section className="gp-card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: '22px 24px 10px' }} aria-labelledby="gp-cmd-t">
       <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, marginBottom: 6, flexWrap: 'wrap' }}>
         <div className="gp-titulo">
           <p className="gp-k">{alCambiarClave ? 'Comandos SMS' : 'Paso 3 de 3'}</p>
@@ -83,15 +85,16 @@ function ComandosSmsCoban({ equipo, clave, alCambiarClave }) {
             <code>{c.visible}</code>
             <span className="gp-hint">{c.respuesta}</span>
           </div>
-          <button type="button" className="gp-btn2" aria-label={`Copiar comando ${Number(c.n)}`} onClick={() => copiar(c)}>
+          <button type="button" className="gp-btn2" disabled={!!c.falta} title={c.falta || undefined} aria-label={`Copiar comando ${Number(c.n)}`} onClick={() => copiar(c)}>
             <IcoGps nombre={copiado === c.n ? 'check' : 'copiar'} />{copiado === c.n ? 'Copiado' : 'Copiar'}
           </button>
         </div>
       ))}
       {fallo && <p className="gp-error" role="alert">{fallo}</p>}
-      {!IP_RECEPTOR && <span className="gp-hint" style={{ paddingTop: 6 }}>Falta la IP del receptor en la configuración del sitio: escríbela en el comando 02 antes de enviarlo.</span>}
+      {comandos.some(c => c.falta) && <span className="gp-hint" role="status" style={{ paddingTop: 6 }}>El receptor no está configurado en el sitio. El comando 02 está bloqueado hasta corregir la configuración.</span>}
       <span className="gp-hint" style={{ padding: '10px 0 6px', borderTop: '1px solid var(--e-borde, #262e39)' }}>Los puntos son la clave SMS: se pone al copiar y no se guarda.</span>
-    </section>
+      <IntervaloGps integrado modelo={equipo.modelo} clave={String(clave ?? '').trim() || '123456'} />
+    </section></>
   )
 }
 
@@ -101,20 +104,26 @@ export function PruebaSenal({ equipo, alTerminar }) {
   const ahora = useAhora(5_000)
   const instalado = Boolean(equipo.vehiculoId)
   const neutral = esMeitrack(equipo)
-  const [prueba, setPrueba] = useState({ estado: neutral ? 'recepcion' : instalado ? 'abriendo' : 'sin-instalar', sesionId: null, error: '' })
+  const [prueba, setPrueba] = useState({ estado: 'disponible', sesionId: null, error: '' })
   const [resultado, setResultado] = useState(null)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
-  const abierta = useRef(false)
+  const abriendo = useRef(false)
 
-  // Abre la prueba una sola vez por pantalla (el servidor retoma la vigente si ya había una).
-  useEffect(() => {
-    if (neutral || !instalado || abierta.current) return
-    abierta.current = true
-    repo.admin.gps.iniciarPrueba(equipo.id)
-      .then((r) => setPrueba({ estado: 'abierta', sesionId: r.sesionId, error: '' }))
-      .catch((e) => setPrueba({ estado: 'error', sesionId: null, error: e.message }))
-  }, [equipo.id, instalado, neutral])
+  async function iniciar() {
+    if (neutral || !instalado || abriendo.current || prueba.sesionId) return
+    abriendo.current = true
+    setPrueba({ estado: 'abriendo', sesionId: null, error: '' })
+    try {
+      const r = await repo.admin.gps.iniciarPrueba(equipo.id)
+      if (!r.sesionId) throw new Error('La prueba no devolvió una sesión. Vuelve a consultar el equipo.')
+      setPrueba({ estado: 'abierta', sesionId: r.sesionId, error: '' })
+    } catch (e) {
+      setPrueba({ estado: 'error', sesionId: null, error: e.message })
+    } finally {
+      abriendo.current = false
+    }
+  }
 
   const tele = useDatos(() => repo.admin.gps.telemetria(equipo.id, { limite: 20 }), [equipo.id], resultado ? 0 : 10_000)
   const ultima = tele.datos?.mensajes?.[0] ?? null
@@ -126,7 +135,7 @@ export function PruebaSenal({ equipo, alTerminar }) {
   const reciente = checks[0].ok
 
   const completar = async (aprobada) => {
-    if (neutral) return
+    if (neutral || !prueba.sesionId || ocupado) return
     setOcupado(true)
     setError('')
     try {
@@ -184,7 +193,7 @@ export function PruebaSenal({ equipo, alTerminar }) {
       {error && <div className="gp-aviso error" role="alert">{error}</div>}
       {neutral && <div className="gp-aviso info" role="status"><div><b>{locationStatus(tele.datos?.ubicacion).title}</b><p>{locationStatus(tele.datos?.ubicacion).detail}</p><span className="gp-hint">La recepción, la ubicación publicada y las funciones físicas son comprobaciones distintas.</span></div></div>}
 
-      {!neutral && !resultado && prueba.estado === 'sin-instalar' && (
+      {!neutral && !resultado && !instalado && (
         <>
           <div className="gp-aviso info">
             Para activarlo, instálalo en una unidad: el servidor registra la prueba con el equipo ya montado. La señal se sigue viendo aquí mientras tanto.
@@ -194,6 +203,11 @@ export function PruebaSenal({ equipo, alTerminar }) {
       )}
       {!neutral && !resultado && prueba.estado === 'abriendo' && <span className="gp-hint">Abriendo la prueba…</span>}
       {!neutral && !resultado && prueba.estado === 'error' && <div className="gp-aviso error" role="alert">{prueba.error}</div>}
+      {!neutral && instalado && !resultado && ['disponible', 'error'].includes(prueba.estado) && (
+        <button type="button" className="gp-btn ancho" onClick={iniciar}>
+          {prueba.estado === 'error' ? 'Reintentar apertura' : 'Iniciar prueba de activación'}
+        </button>
+      )}
       {!neutral && !resultado && prueba.estado === 'abierta' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <button type="button" className="gp-btn ancho" disabled={!reciente || ocupado} onClick={() => completar(true)}>
@@ -231,7 +245,7 @@ export function ProbarGps() {
   return (
     <div className="gp">
       <Cabeza
-        ruta={[['Administración FOM'], ['Inventario GPS', RAIZ_GPS], [g?.vehiculoNombre?.split(' · ')[0] || g?.imei || 'Equipo', `${RAIZ_GPS}/${id}`], ['Probar señal']]}
+        ruta={[['Hardware y telemetría'], ['Equipos GPS', RAIZ_GPS], [g?.vehiculoNombre?.split(' · ')[0] || g?.imei || 'Equipo', `${RAIZ_GPS}/${id}`], ['Probar señal']]}
         titulo="Probar señal"
         bajada={g ? `${nombreEquipo(g)} · ${nombreProtocolo(g.protocolo)}. ${esMeitrack(g) ? 'Comprueba los mensajes recibidos del equipo.' : 'Envía los comandos si hace falta y espera su señal.'}` : 'Consulta la recepción del equipo.'}
         acciones={<button type="button" className="gp-btn2" onClick={() => navegar(`${RAIZ_GPS}/${id}`)}>Volver al equipo</button>}
@@ -242,7 +256,7 @@ export function ProbarGps() {
         <div className="gp-grid l400">
           <div style={{display:'flex',flexDirection:'column',gap:16}}><ComandosSms equipo={g} clave={clave} alCambiarClave={setClave} />
             {esMeitrack(g)&&<MeitrackClockReadback key={g.imei+g.firmwareVersion} imei={g.imei} firmware={g.firmwareVersion}/>}</div>
-          <PruebaSenal equipo={g} />
+          <PruebaSenal key={g.id} equipo={g} />
         </div>
       )}
     </div>

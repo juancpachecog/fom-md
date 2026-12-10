@@ -9,7 +9,7 @@ import { build } from 'vite'
 //    paquete; sin API siguen ahí;
 //  · cerrar sesión borra las claves del panel, los avisos del conductor, la
 //    base `fom-hojas` y las memorias, y recarga en /entrar;
-//  · si el servidor no confirma la salida, se avisa y no se dice que salió;
+//  · si el servidor no confirma la salida, se ocultan los datos y se guarda el reintento;
 //  · la memoria de rankings es por persona, no solo por empresa.
 // ============================================================
 
@@ -64,9 +64,9 @@ const LO_QUE_SE_QUEDA = {
   'otra-web': 'no es nuestra',
 }
 
-/** El navegador de la prueba: almacenes, IndexedDB, `location` y `alert`, anotando lo que pasa. */
+/** El navegador de la prueba registra los almacenes, IndexedDB y la recarga. */
 function navegador(local = {}, sesion = {}) {
-  const notas = { bases: [], recargas: [], avisos: [] }
+  const notas = { bases: [], recargas: [] }
   globalThis.localStorage = almacen(local)
   globalThis.sessionStorage = almacen(sesion)
   globalThis.indexedDB = {
@@ -78,11 +78,10 @@ function navegador(local = {}, sesion = {}) {
     },
   }
   globalThis.location = { search: '', replace: (a) => notas.recargas.push(a) }
-  globalThis.alert = (m) => notas.avisos.push(m)
   return notas
 }
 function limpiarNavegador() {
-  for (const k of ['localStorage', 'sessionStorage', 'indexedDB', 'location', 'alert']) delete globalThis[k]
+  for (const k of ['localStorage', 'sessionStorage', 'indexedDB', 'location']) delete globalThis[k]
 }
 
 let cargas = 0
@@ -117,7 +116,6 @@ test('vitrina: salir borra lo de la sesión, la base de hojas y recarga en /entr
   assert.deepEqual(sessionStorage.claves(), ['ajena'])
   assert.deepEqual(notas.bases, ['fom-hojas'])
   assert.deepEqual(notas.recargas, ['/entrar'])
-  assert.deepEqual(notas.avisos, [])
 })
 
 // ---------------------------------------------------------------- conectado
@@ -158,7 +156,7 @@ async function conectado() {
   return m
 }
 
-test('conectado: si el servidor no confirma la salida, se avisa, la sesión sigue y no se borra nada', async (t) => {
+test('conectado: el fallo al salir oculta los datos y deja una revocación pendiente', async (t) => {
   const fetchOriginal = globalThis.fetch
   const notas = navegador({ ...LO_QUE_DEJA_UNA_SESION })
   t.after(() => { globalThis.fetch = fetchOriginal; limpiarNavegador() })
@@ -169,11 +167,12 @@ test('conectado: si el servidor no confirma la salida, se avisa, la sesión sigu
   const r = await m.cerrarSesion()
   assert.equal(r.ok, false)
   assert.match(r.error, /No pudimos cerrar tu sesión en el servidor/)
-  assert.deepEqual(notas.avisos, [r.error])
-  assert.equal(m.perfilActual()?.correo, 'ana@fom.com.ve', 'no se dice que salió')
+  assert.equal(m.perfilActual(), null)
+  assert.deepEqual(m.sesionActual().finalizada, { motivo: 'manual', pendiente: true })
+  assert.equal(localStorage.getItem('fom.session.salida-pendiente'), '1')
   assert.deepEqual(notas.recargas, [])
-  assert.deepEqual(notas.bases, [])
-  assert.equal(localStorage.claves().length, Object.keys(LO_QUE_DEJA_UNA_SESION).length)
+  assert.deepEqual(notas.bases, ['fom-hojas'])
+  assert.ok(Object.keys(LO_QUE_DEJA_UNA_SESION).every(clave => !localStorage.getItem(clave)))
 
   // Un 401 al salir es que el servidor ya no tenía la sesión: eso sí es haber salido.
   srv.salida = 401

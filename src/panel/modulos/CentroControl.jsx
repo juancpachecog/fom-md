@@ -1,38 +1,108 @@
+import ListaFlotaMapa from '../comp/ListaFlotaMapa'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { nombreUnidad } from '../datos/nombreUnidad'
+import { agruparFlota } from '../datos/flotaPanel'
 import { useSearchParams } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
+import { suspenderInactividadEnMonitor } from '../auth'
+import { lecturaKmSeleccionado } from '../datos/kmHoy'
 import {
   Buscador, Cargando, ErrorCarga, Vacio,
 } from '../comp/ui'
 import Mapa from '../comp/Mapa'
-import FichaUnidad, { estadoUnidad } from '../comp/FichaUnidad'
-import { COLOR } from '../datos/catalogos'
+import FichaUnidad from '../comp/FichaUnidad'
+import EstadoFlota, { estadosVisibles } from '../comp/EstadoFlota'
 import PanelRecorrido from '../comp/PanelRecorrido'
 import { analizar, COLA_MIN, colaReciente } from '../datos/recorrido'
-import { esCallada, estadoSenal, ordenarSinSenal, useMinuto, useUnidadesAlDia } from '../datos/sinSenal'
+import { useUnidadesAlDia } from '../datos/sinSenal'
 import { leerEnlaceEvento } from '../datos/eventosManejo'
 import { BloqueManejoBrusco, useManejoBrusco } from '../comp/ManejoBrusco'
 import * as f from '../datos/formato'
 import { Icono } from '../Iconos'
 import MarcaEmpresa from '../comp/MarcaEmpresa'
+import { esAdminFom } from '../roles'
+import { useSesion } from '../useSesion'
+import SeleccionEmpresa from './SeleccionEmpresa'
 import { useMovil } from '../comp/movil-navegacion'
 import '../../styles/control-map.css'
+import '../../styles/centro-escritorio.css'
+import '../../styles/centro-herramientas.css'
 
-/**
- * Los filtros de estado, con su cifra y su color. La clave es la de `estadoUnidad` (la regla única
- * de sinSenal.js) y el color sale del mismo catálogo que pinta el mapa: el chip ES la leyenda.
- * Las cuatro primeras siempre se ven; «Sin ubicación» y «Sin GPS», solo si hay alguna (o si están elegidas).
- */
-const ESTADOS = [
-  { v: '', t: 'Todas', fijo: true },
-  { v: 'en_marcha', t: 'En marcha', color: COLOR.marcha_estado.en_marcha, fijo: true },
-  { v: 'parada', t: 'Detenidas', color: COLOR.marcha_estado.parada, fijo: true },
-  { v: 'sin_senal', t: 'Sin señal', color: COLOR.conexion.sin_senal, fijo: true },
-  { v: 'sin_ubicacion', t: 'Sin ubicación', color: COLOR.conexion.sin_ubicacion },
-  { v: 'sin_gps', t: 'Sin GPS', color: COLOR.conexion.sin_gps },
-]
+function MonitorMapa() {
+  const [activo, setActivo] = useState(false)
+  const [aviso, setAviso] = useState('')
+  const reanudarInactividad = useRef(null)
+  function detenerMonitor() {
+    const reanudar = reanudarInactividad.current
+    reanudarInactividad.current = null
+    reanudar?.()
+  }
+  useEffect(() => {
+    if (!activo) return
+    let vigente = true
+    let bloqueo
+    function liberarPantalla() {
+      const anterior = bloqueo
+      bloqueo = null
+      anterior?.release().catch(() => { /* El navegador puede haberlo liberado. */ })
+    }
+    async function mantenerPantalla() {
+      if (document.visibilityState !== 'visible' || (bloqueo && !bloqueo.released)) return
+      try {
+        const nuevo = await navigator.wakeLock.request('screen')
+        if (!vigente || document.visibilityState !== 'visible' || (bloqueo && !bloqueo.released)) {
+          await nuevo.release()
+          return
+        }
+        bloqueo = nuevo
+        setAviso('')
+      } catch {
+        if (vigente) setAviso('El navegador no pudo mantener la pantalla encendida.')
+      }
+    }
+    const alSalir = () => {
+      vigente = false
+      liberarPantalla()
+      detenerMonitor()
+      setActivo(false)
+    }
+    mantenerPantalla()
+    document.addEventListener('visibilitychange', mantenerPantalla)
+    window.addEventListener('pagehide', alSalir)
+    return () => {
+      vigente = false
+      document.removeEventListener('visibilitychange', mantenerPantalla)
+      window.removeEventListener('pagehide', alSalir)
+      liberarPantalla()
+      detenerMonitor()
+    }
+  }, [activo])
+
+  function alternarMonitor() {
+    setAviso('')
+    if (activo) {
+      detenerMonitor()
+      setActivo(false)
+      return
+    }
+    const reanudar = suspenderInactividadEnMonitor()
+    if (!reanudar) {
+      setAviso('Modo monitor no disponible para esta sesión.')
+      return
+    }
+    reanudarInactividad.current = reanudar
+    setActivo(true)
+  }
+
+  return <div className="control-live control-monitor">
+    <div><Icono nombre="reloj" tam={15} />Actualización cada 15 s</div>
+    <button type="button" className="pnl-btn sutil" role="switch" aria-checked={activo}
+      onClick={alternarMonitor}>
+      <Icono nombre={activo ? 'check' : 'mapa'} tam={15} />Modo monitor
+    </button>
+    {aviso && <small role="status">{aviso}</small>}
+  </div>
+}
 
 /**
  * Conserva el MISMO objeto mientras su contenido no cambie. Cada refresco trae objetos nuevos aunque
@@ -45,14 +115,8 @@ function useEstable(valor, firma) {
   if (f !== guardado.current.f) guardado.current = { f, v: valor }
   return guardado.current.v
 }
-/** ¿La unidad coincide con lo escrito en el buscador? Placa, alias, número, marca, modelo o conductor. */
-function coincide(v, texto) {
-  if (!texto) return true
-  return [v.placa, v.alias, v.numero, v.marca, v.modelo, v.conductorNombre].join(' ').toLowerCase().includes(texto)
-}
-
 // El conductor entra en la firma: el buscador también filtra por su nombre.
-const firmaFlota = (lista) => lista.map((v) => `${v.id}:${v.lat}:${v.lng}:${v.estadoMarcha}:${v.velocidadKmh}:${v.ultimoReporte}:${v.posicionEn}:${v.recepcionGpsAt}:${v.conductorNombre}`).join('|') + (lista.incompleta ? '|incompleta' : '') + (lista.conductoresFallo ? '|sinconductores' : '')
+const firmaFlota = (lista) => lista.map((v) => `${v.id}:${v.placa}:${v.alias}:${v.numero}:${v.areaId}:${v.marca}:${v.modelo}:${v.tipo}:${v.color}:${v.rumbo}:${v.lat}:${v.lng}:${v.ubicacionTexto}:${v.estadoMarcha}:${v.velocidadKmh}:${v.ultimoReporte}:${v.posicionEn}:${v.recepcionGpsAt}:${v.conductorNombre}`).join('|') + (lista.incompleta ? '|incompleta' : '') + (lista.conductoresFallo ? '|sinconductores' : '')
 const firmaPuntos = (p) => `${p.length}|${p[0]?.hora}|${p.at(-1)?.hora}|${p.at(-1)?.lat}|${p.at(-1)?.lng}`
 const firmaAnalisis = (a) => `${firmaPuntos(a.puntos)}|${a.viajes.length}|${a.paradas.length}`
 
@@ -79,7 +143,9 @@ function equiposGps() {
   return promesa
 }
 
-export default function CentroControl() {
+export default function CentroControl({ flotaCompartida: flota }) {
+  const perfil = useSesion()?.perfil
+  const [selectorAbierto, setSelectorAbierto] = useState(false)
   // El ☰ va dentro de la barra flotante (abre el menú de Consola).
   const movil = useMovil()
   const [q, setQ] = useState('')
@@ -87,12 +153,19 @@ export default function CentroControl() {
   const [areaId, setAreaId] = useState('')
   const [menuArea, setMenuArea] = useState(false)
   const [seleccionado, setSeleccionado] = useState(null)
-  const [listaAbierta, setListaAbierta] = useState(false)
+  const [escritorio, setEscritorio] = useState(() => window.matchMedia('(min-width: 1025px)').matches)
+  const [listaAbierta, setListaAbierta] = useState(escritorio)
+  useEffect(() => {
+    const media = window.matchMedia('(min-width: 1025px)')
+    const ajustar = () => { setEscritorio(media.matches); setMenuArea(false) }
+    media.addEventListener('change', ajustar)
+    return () => media.removeEventListener('change', ajustar)
+  }, [])
   const [viendoRecorrido, setViendoRecorrido] = useState(false)
   const [horas, setHoras] = useState(24)
   const [foco, setFoco] = useState(null)
   const [viajeActivo, setViajeActivo] = useState(null)
-  useEffect(() => { setViendoRecorrido(false); setFoco(null); setViajeActivo(null) }, [seleccionado])
+  useEffect(() => { setViendoRecorrido(false); setFoco(f => !seleccionado && f?.flota ? f : null); setViajeActivo(null) }, [seleccionado])
   // Modo «manejo brusco»: se guarda la unidad para la que se abrió, así al cambiar de unidad se
   // apaga solo y un enlace puede abrirlo junto con la unidad que elige (sin que el reinicio de
   // arriba, que corre después, lo vuelva a cerrar).
@@ -100,13 +173,13 @@ export default function CentroControl() {
   const viendoManejo = Boolean(seleccionado) && manejoDe === seleccionado
 
   const areas = useDatos(() => repo.areas(), [])
-  // Seguimiento en vivo: se vuelve a preguntar por la flota cada 15 segundos.
-  // Los equipos reportan cada 1–5 minutos, así que consultar más seguido no
-  // adelanta nada; con este ritmo una posición nueva aparece sola en menos de
-  // 15 s desde que llega a la base, sin que nadie recargue.
-  // Se pide la flota entera y el buscador, el área y el estado filtran aquí lo
-  // ya cargado: antes cada letra escrita era un pedido al servidor.
-  const flota = useDatos(() => repo.vehiculos.listar({}), [], 15000)
+  const kmDia = useDatos(async () => ({
+    vehiculoId: seleccionado,
+    metrica: seleccionado && repo.vehiculos.kmHoy ? await repo.vehiculos.kmHoy(seleccionado) : null,
+  }), [seleccionado], 60_000)
+  const kmHoy = lecturaKmSeleccionado(kmDia, seleccionado)
+  // La consola refresca la flota compartida cada 15 s en esta vista.
+  // El área, el estado y el texto se filtran localmente.
   // La ficha solo necesita de más el IMEI del equipo, que la flota no trae: se saca del inventario
   // de equipos GPS (un solo pedido) al elegir la unidad. Antes se pedía el expediente entero (~8
   // pedidos, todas las páginas de ODT). Lo vivo (posición, velocidad, señal) ya llega con la
@@ -153,17 +226,12 @@ export default function CentroControl() {
   // Área y buscador primero; sobre eso se cuentan los estados (la cifra de cada chip) y se filtra
   // por el estado elegido. El estado es el de `estadoUnidad` (regla única): la marcha solo existe
   // con señal, así que una unidad callada nunca pasa el filtro de «En marcha» ni de «Detenidas».
-  const porEstado = useMemo(() => {
-    const grupos = new Map(ESTADOS.map((e) => [e.v, []]))
-    alDia.forEach((v) => {
-      if ((areaId && v.areaId !== areaId) || !coincide(v, texto)) return
-      grupos.get('').push(v)
-      grupos.get(estadoUnidad(v).clave)?.push(v)
-    })
-    return grupos
-  }, [alDia, areaId, texto])
+  const porEstado = useMemo(
+    () => agruparFlota(alDia, { areaId, consulta: texto }),
+    [alDia, areaId, texto],
+  )
   const lista = porEstado.get(estado) ?? porEstado.get('')
-  const chipsEstado = ESTADOS.filter((e) => e.fijo || e.v === estado || porEstado.get(e.v).length > 0)
+  const chipsEstado = estadosVisibles(porEstado, estado)
 
   // Enlace de un evento de manejo (perfil, Alertas, Eventos y SOS, expediente):
   // `?unidad=…&evento=…` elige la unidad en cuanto llega la flota y se limpia de la dirección.
@@ -189,7 +257,7 @@ export default function CentroControl() {
   const conductorEnlace = pedidoEvento?.unidad === seleccionado ? pedidoEvento.conductor : null
   const conductorId = conductorEnlace ?? lista.find((v) => v.id === seleccionado)?.conductorPrincipalId ?? null
   const asignados = useDatos(
-    async () => (viendoManejo ? { id: seleccionado, lista: await repo.vehiculos.usuariosAsignados(seleccionado).catch(() => []) } : null),
+    async () => (viendoManejo ? { id: seleccionado, lista: await repo.vehiculos.usuariosAsignados(seleccionado) } : null),
     [viendoManejo, seleccionado]
   )
   const asignadosAlDia = asignados.datos?.id === seleccionado ? asignados.datos.lista : []
@@ -197,13 +265,16 @@ export default function CentroControl() {
     vehiculoId: seleccionado,
     userId: viendoManejo ? conductorId : null,
     userIds: viendoManejo ? asignadosAlDia.map((u) => u.id) : null,
+    asignacionesCargando: viendoManejo && asignados.estado === 'cargando',
+    asignacionesNoDisponibles: viendoManejo && (asignados.estado === 'error' || Boolean(asignados.errorRefresco)),
+    reintentarAsignaciones: asignados.recargar,
     pedido: pedidoEvento,
     // Se vuela al evento del enlace después de que el mapa encuadre la cola de la unidad.
     listoParaVolar: colaActual || cola.estado === 'error',
   })
 
   // El manejo brusco se mira unidad por unidad, desde su ficha («Ver manejo brusco»).
-  const elegirUnidad = (id) => setSeleccionado(id)
+  const elegirUnidad = setSeleccionado
 
   // Si el usuario cambia un filtro y deja fuera la unidad abierta, se cierra el detalle. Un refresco
   // de la flota NO la cierra (antes, con un filtro activo, la ficha se cerraba sola cada 15 s en
@@ -239,7 +310,16 @@ export default function CentroControl() {
   // La lista va encima: sus datos son de hace menos de 15 s; los del expediente, de cuando se eligió.
   const unidad = unidadLista ? { ...unidadDetalle, ...unidadLista, ubicacionGps: unidadDetalle?.ubicacionGps ?? unidadLista.ubicacionGps } : null
   const sinPunto = lista.filter(v => !Number.isFinite(v.lat) || !Number.isFinite(v.lng)).length
-  const estadosVisibles = [...new Map(lista.map(v => { const e = estadoUnidad(v); return [e.clave, e] })).values()]
+  const puntos = lista.filter(v => Number.isFinite(v.lat) && Number.isFinite(v.lng))
+  const centrarFlota = () => {
+    setSeleccionado(null)
+    setFoco({ flota: true, limites: puntos.map(v => [v.lat, v.lng]) })
+  }
+  const alternarLista = () => {
+    setListaAbierta(seleccionado ? true : !listaAbierta)
+    setSeleccionado(null)
+    setMenuArea(false)
+  }
 
   // En el teléfono la ficha y la lista son hojas a lo ancho que tapan el pie del mapa. Se mide
   // cuánto tapan (`--hoja-alto`) para subir encima el logo de Mapbox, que su licencia exige ver.
@@ -248,7 +328,7 @@ export default function CentroControl() {
   useEffect(() => {
     const seccion = raiz.current
     if (!seccion || typeof ResizeObserver === 'undefined') return undefined
-    const hojas = () => seccion.querySelectorAll(':scope > .control-panel')
+    const hojas = () => seccion.querySelectorAll('.control-panel')
     const medir = () => {
       const caja = seccion.getBoundingClientRect()
       let alto = 0
@@ -258,7 +338,7 @@ export default function CentroControl() {
         // Las de abajo a lo ancho (teléfono) empujan el logo hacia arriba.
         if (r.width >= caja.width * 0.6 && caja.bottom - r.bottom < 120) alto = Math.max(alto, caja.bottom - r.top)
         // La ficha lateral de escritorio que llega al pie empuja el logo a su derecha.
-        else if (r.left - caja.left < 80 && caja.bottom - r.bottom < 120) izquierda = Math.max(izquierda, r.right - caja.left)
+        else if (r.left - caja.left < 130 && caja.bottom - r.bottom < 120) izquierda = Math.max(izquierda, r.right - caja.left)
       })
       seccion.style.setProperty('--hoja-alto', `${Math.round(alto)}px`)
       seccion.style.setProperty('--hoja-izq', `${Math.round(izquierda)}px`)
@@ -277,6 +357,21 @@ export default function CentroControl() {
   // Con cualquiera de los dos modos la hoja se compacta (sin foto ni datos extra) y crece.
   const enModo = viendoRecorrido || viendoManejo
 
+  const filtrosArea = <>
+          {opcionesArea.length > 1 && (
+            <button type="button" className={`pnl-chip control-chip control-chip-area${areaId ? ' activo' : ''}`} id="control-area-boton"
+              aria-haspopup="menu" aria-expanded={menuArea} aria-controls="control-area-menu" aria-label={`Área: ${areaElegida.t}`}
+              onClick={() => setMenuArea((v) => !v)}>
+              <Icono nombre="pin" tam={15}/><span>{areaElegida.t}</span><IconoAbajo />
+            </button>
+          )}
+          {sinPunto > 0 && (
+            <button type="button" className="pnl-chip control-chip control-chip-aviso" onClick={() => { setListaAbierta(true); setSeleccionado(null) }}>
+              {sinPunto} sin posición · Ver
+            </button>
+          )}
+  </>
+
   return (
     <section className="control-map" aria-label="Centro de control" ref={raiz}>
       <div className="control-map-canvas">
@@ -284,12 +379,9 @@ export default function CentroControl() {
           cola={seleccionado && !viendoRecorrido ? colaPuntos : null} viajes={analisis?.viajes} paradas={analisis?.paradas} foco={foco} viajeActivo={viajeActivo} alElegirViaje={(n) => setViajeActivo((a) => (a === n ? null : n))}
           eventosManejo={viendoManejo ? manejo.visibles : null}
           eventoActivo={manejo.elegido} alElegirEvento={manejo.elegir} encuadrarEventos={false}
-          alto="100%" ficha={false} leyenda={false} espacioFicha herramientas />
+          alto="100%" ficha={false} leyenda={false} espacioFicha herramientas selectorVista estelaFom agruparVehiculos />
       </div>
-      {/* Arriba, lo justo: UNA barra que flota sobre el mapa (☰, el nombre de la pantalla con la
-          empresa debajo y el buscador en píldora con la lista dentro) y una fila de chips que es a
-          la vez filtro, cifra y leyenda del mapa. En el teléfono el ☰, el título y la empresa van
-          en la barra de la consola (Consola.jsx) y aquí solo queda el buscador. */}
+      <div className="cc-explorador" data-vista={seleccionado ? 'ficha' : listaAbierta ? 'lista' : 'compacta'}>
       <div className="control-search">
         {movil?.abrirMenu && (
           <button type="button" className="control-menu" aria-label="Abrir menú" aria-expanded={!!movil.menuAbierto}
@@ -299,17 +391,26 @@ export default function CentroControl() {
         )}
         <div className="control-search-heading">
           <h1>Centro de control</h1>
-          <MarcaEmpresa compacta className="control-empresa" />
+          {esAdminFom(perfil) ? <button className="control-elegir-empresa" type="button" aria-label="Cambiar empresa"
+            onClick={() => setSelectorAbierto(true)}><MarcaEmpresa compacta className="control-empresa" /><IconoAbajo /></button>
+            : <MarcaEmpresa compacta className="control-empresa" />}
         </div>
+        <button className="cc-desplegar" type="button" aria-expanded={listaAbierta && !seleccionado}
+          aria-label={seleccionado ? 'Volver a unidades' : listaAbierta ? 'Contraer unidades' : 'Mostrar unidades'}
+          onClick={alternarLista}>
+          {seleccionado ? <Icono nombre="volver" tam={18} /> : listaAbierta ? <IconoAbajo /> : <IconoLista />}
+          <span>{seleccionado ? 'Volver a unidades' : listaAbierta ? 'Ocultar' : 'Unidades'}</span>
+        </button>
         <div className="control-buscador">
-          <Buscador valor={q} alCambiar={setQ} placeholder="Placa, alias o conductor…" />
-          <button className="control-lista-btn" type="button" aria-label="Lista de unidades" title="Lista de unidades" aria-expanded={listaAbierta && !seleccionado} aria-controls="control-unidades" onClick={() => { setListaAbierta(v => !v); setSeleccionado(null) }}>
+          <Buscador valor={q} alCambiar={v => { setQ(v); if (v && window.matchMedia('(min-width: 1025px)').matches) { setListaAbierta(true); setSeleccionado(null) } }} placeholder="Placa, alias o conductor…" />
+          <button className="control-lista-btn" type="button" aria-label="Lista de unidades" title="Lista de unidades" aria-expanded={listaAbierta && !seleccionado} aria-controls="control-unidades" onClick={alternarLista}>
             <IconoLista /><span>Unidades</span>
           </button>
         </div>
       </div>
       <div className="control-filters">
-        <div className="pnl-chips control-chips" role="group" aria-label="Filtrar unidades por estado">
+        {escritorio ? <EstadoFlota estados={chipsEstado} grupos={porEstado} estado={estado} elegir={setEstado} listo={flota.estado === 'ok'} />
+          : <div className="pnl-chips control-chips" data-estados={chipsEstado.length} role="group" aria-label="Filtrar unidades por estado">
           {chipsEstado.map((e) => {
             const n = flota.estado === 'ok' ? porEstado.get(e.v).length : null
             return (
@@ -319,19 +420,9 @@ export default function CentroControl() {
               </button>
             )
           })}
-          {opcionesArea.length > 1 && (
-            <button type="button" className={`pnl-chip control-chip control-chip-area${areaId ? ' activo' : ''}`} id="control-area-boton"
-              aria-haspopup="menu" aria-expanded={menuArea} aria-controls="control-area-menu" aria-label={`Área: ${areaElegida.t}`}
-              onClick={() => setMenuArea((v) => !v)}>
-              {areaElegida.t}<IconoAbajo />
-            </button>
-          )}
-          {sinPunto > 0 && (
-            <button type="button" className="pnl-chip control-chip control-chip-aviso" onClick={() => { setListaAbierta(true); setSeleccionado(null) }}>
-              {sinPunto} sin posición · Ver
-            </button>
-          )}
-        </div>
+          {filtrosArea}
+        </div>}
+        {escritorio && (opcionesArea.length > 1 || sinPunto > 0) && <div className="cc-ambito">{filtrosArea}</div>}
         {menuArea && <MenuArea opciones={opcionesArea} valor={areaId} alElegir={(v) => { setAreaId(v); setMenuArea(false) }} alCerrar={cerrarMenuArea} />}
         {incompleta && <p className="control-aviso" role="status">Lista incompleta: la flota es más grande de lo que se pudo leer.</p>}
         {flota.estado === 'ok' && datosFlota?.conductoresFallo && <p className="control-aviso" role="status">No se pudo leer quién conduce cada unidad. <button type="button" onClick={flota.recargar}>Reintentar</button></p>}
@@ -354,13 +445,13 @@ export default function CentroControl() {
       </div>}
       {listaAbierta && flota.estado === 'ok' && lista.length > 0 && !seleccionado && <aside className="control-panel" id="control-unidades" aria-label="Unidades de la flota">
         <div className="control-panel-heading"><h2>Unidades <span>{lista.length}</span></h2><button type="button" aria-label="Cerrar lista de unidades" onClick={() => setListaAbierta(false)}><Icono nombre="cerrar" /></button></div>
-        <ListaUnidades vehiculos={lista} seleccionado={seleccionado} alSeleccionar={elegirUnidad} />
+        <ListaFlotaMapa vehiculos={lista} seleccionado={seleccionado} alSeleccionar={elegirUnidad} />
       </aside>}
       {seleccionado && <aside className={`control-panel control-unit${enModo ? ' con-ruta' : ''}`} aria-label="Detalle de la unidad">
-        <FichaUnidad unidad={unidad} alCerrar={() => setSeleccionado(null)} alVerRecorrido={alternarRecorrido} viendoRecorrido={viendoRecorrido}
+        <FichaUnidad variante="panel cc-ficha" unidad={unidad} kmHoy={kmHoy} alCerrar={() => setSeleccionado(null)} alVerRecorrido={alternarRecorrido} viendoRecorrido={viendoRecorrido}
           alVerManejo={alternarManejo} viendoManejo={viendoManejo} />
         {viendoManejo && <BloqueManejoBrusco m={manejo} />}
-        {!enModo && colaPuntos.length > 1 && <p className="control-detail-note ruta-cola-nota" role="status">{colaInfo?.ampliada ? 'Línea punteada: su último trayecto (ahora está detenida).' : `Línea punteada: los últimos ${COLA_MIN} min de camino.`} Pulsa «Ver recorrido» para el día completo.</p>}
+        {!enModo && colaPuntos.length > 1 && <p className="control-detail-note ruta-cola-nota" role="status">{colaInfo?.ampliada ? 'Último trayecto antes de detenerse.' : `Últimos ${COLA_MIN} min de recorrido.`}</p>}
         {!enModo && cola.estado === 'error' && <p className="control-detail-note" role="status">No se pudieron cargar los últimos 5 minutos. <button type="button" onClick={cola.recargar}>Reintentar</button></p>}
         {!enModo && cola.estado !== 'error' && (!colaActual || cola.estado === 'cargando') && <p className="control-detail-note" role="status">Cargando los últimos 5 minutos…</p>}
         {!enModo && colaActual && cola.estado === 'ok' && colaPuntos.length < 2 && <p className="control-detail-note" role="status">{cola.datos.puntos.length > 1 ? 'Sin movimiento registrado en el tramo reciente.' : 'No hay suficientes posiciones para dibujar el recorrido reciente.'} Puedes consultar el día completo en «Ver recorrido».</p>}
@@ -368,13 +459,19 @@ export default function CentroControl() {
         {viendoRecorrido && dia.estado === 'error' && <p className="control-detail-note">No se pudo cargar el recorrido. <button onClick={dia.recargar}>Reintentar</button></p>}
         {detalle.estado === 'error' && <p className="control-detail-note">No se pudo cargar la ficha de la unidad. <button onClick={detalle.recargar}>Reintentar</button></p>}
       </aside>}
-      {estadosVisibles.length > 0 && <div className="fleet-map-legend" aria-label="Estados de los vehículos">{estadosVisibles.map(e => <span className={e.color} key={e.clave}><i />{e.texto}</span>)}</div>}
-      <div className="control-live"><i />Actualización cada 15 s<span>Selecciona una unidad en el mapa o en Unidades</span></div>
+      </div>
+      <button type="button" className="cc-centrar" onClick={centrarFlota} disabled={!puntos.length}
+        aria-label="Centrar unidades visibles" title="Centrar unidades visibles">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/>
+        </svg>
+        <span>Centrar</span>
+      </button>
+      <MonitorMapa />
+      {selectorAbierto && <SeleccionEmpresa empresaId={perfil?.empresaGestion?.id} alCerrar={() => setSelectorAbierto(false)} />}
     </section>
   )
 }
-
-const esSinSenal = (v) => esCallada(v.senal ?? estadoSenal(v))
 
 /** Lista (tres renglones con su viñeta): abre «Unidades». Se entiende mejor que el camión de antes. */
 function IconoLista() {
@@ -444,53 +541,6 @@ function MenuArea({ opciones, valor, alElegir, alCerrar }) {
           <span>{a.t}</span>{a.v === valor && <Icono nombre="check" tam={16} />}
         </button>
       ))}
-    </div>
-  )
-}
-
-function ListaUnidades({ vehiculos, seleccionado, alSeleccionar }) {
-  // Cada minuto se rehace el «hace …» y el orden de las calladas, sin pedir nada al servidor.
-  const ahora = useMinuto()
-  const filas = useMemo(() => ordenarSinSenal(vehiculos, esSinSenal, ahora), [vehiculos, ahora])
-  return (
-    <div className="pnl-filas">
-      {filas.map((v) => {
-        // La regla única: verde solo con señal y posición al día.
-        const s = estadoSenal(v, ahora)
-        const viva = s.clave === 'reportando'
-        const abierta = seleccionado === v.id
-        const alternar = () => alSeleccionar(abierta ? null : v.id)
-        return (
-          <div
-            key={v.id}
-            className={`pnl-fila${abierta ? ' aviso' : ''}`}
-            role="button"
-            tabIndex={0}
-            aria-pressed={abierta}
-            onClick={alternar}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault()
-                alternar()
-              }
-            }}
-          >
-            <i className={`pnl-punto ${viva ? 'on' : 'off'}`} />
-            <div className="pnl-fila-txt">
-              <b>{nombreUnidad(v)}</b>
-              <span>
-                {v.placa || '—'} ·{' '}
-                {v.conductorNombre === 'Sin asignar' ? 'Sin conductor' : v.conductorNombre}
-              </span>
-              {(!Number.isFinite(v.lat) || !Number.isFinite(v.lng)) && <span>Sin posición publicada · selecciona para ver el diagnóstico</span>}
-            </div>
-            {/* En marcha, la velocidad; si no, el estado («Detenida», «Sin señal · hace 2 h»…). */}
-            <em>
-              {s.marcha === 'en_marcha' && s.velocidadKmh != null ? f.velocidad(s.velocidadKmh) : s.texto}
-            </em>
-          </div>
-        )
-      })}
     </div>
   )
 }

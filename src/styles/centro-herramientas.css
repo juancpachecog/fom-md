@@ -1,0 +1,122 @@
+/* El zoom y la brújula siguen siendo nativos. La atribución se mantiene independiente. */
+@media screen and (min-width: 1025px) {
+  .panel-actual .control-map {
+    --cc-lado:46px;
+    --cc-base:60px;
+    --cc-panel:color-mix(in srgb,var(--e-sup) 91%,transparent);
+    --cc-trazo:rgb(255 255 255 / .16);
+    --cc-vidrio:blur(22px) saturate(145%);
+    --cc-sombra:0 5px 16px #0003,inset 0 1px #ffffff09;
+  }
+  .panel-actual .control-map .pnl-mapa .mapboxgl-ctrl-bottom-right {margin:0;right:18px;bottom:0}
+  .panel-actual .control-map .pnl-mapa .mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-attrib {margin:0 10px 18px 0}
+  .pnl.panel-actual[data-diseno] .control-map .mapboxgl-ctrl-bottom-right .mapboxgl-ctrl-group {
+    position:absolute;bottom:var(--cc-base);right:0;margin:0;display:grid;
+    box-sizing:border-box;width:var(--cc-lado);border:1px solid var(--cc-trazo);border-radius:21px;
+    overflow:visible;background:var(--cc-panel);backdrop-filter:var(--cc-vidrio);box-shadow:var(--cc-sombra);
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapboxgl-ctrl-group button {
+    position:relative;width:100%;height:calc(var(--cc-lado) - 2px);border:0;overflow:visible;
+    border-radius:18px;background:transparent;color:var(--e-texto);
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapboxgl-ctrl-group button + button::before,
+  .pnl.panel-actual[data-diseno] .control-map .mapa-capas-boton::before {
+    content:'';position:absolute;inset:0 9px auto;height:1px;background:var(--cc-trazo);
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapboxgl-ctrl-group :is(.mapboxgl-ctrl-zoom-in,.mapboxgl-ctrl-zoom-out) .mapboxgl-ctrl-icon {
+    background:linear-gradient(currentColor,currentColor) center / 16px 2px no-repeat;filter:none;
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapboxgl-ctrl-group .mapboxgl-ctrl-zoom-in .mapboxgl-ctrl-icon {
+    background:linear-gradient(currentColor,currentColor) center / 16px 2px no-repeat,
+               linear-gradient(currentColor,currentColor) center / 2px 16px no-repeat;
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapboxgl-ctrl-compass .mapboxgl-ctrl-icon {
+    filter:none;background-size:21px 21px;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='10.5' fill='none' stroke='%23ffffff' stroke-opacity='.45'/%3E%3Cpath d='M12 3 8 12h8Z' fill='%236dbbff'/%3E%3Cpath d='m12 21-4-9h8Z' fill='%23f2f6ff'/%3E%3C/svg%3E");
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapa-capas {
+    right:18px;bottom:calc(var(--cc-base) + 3 * var(--cc-lado) + 6px);top:auto;display:flex;
+  }
+  .pnl.panel-actual[data-diseno] .control-map .cc-centrar {
+    right:18px;bottom:calc(var(--cc-base) + 4 * var(--cc-lado) + 6px);
+  }
+  .pnl.panel-actual[data-diseno] .control-map :is(.cc-centrar,.mapa-capas-boton) {
+    display:grid;place-items:center;width:var(--cc-lado);height:var(--cc-lado);
+    min-width:0;min-height:0;padding:0;gap:0;box-sizing:border-box;
+    border:1px solid var(--cc-trazo);color:var(--e-texto);background:var(--cc-panel);
+    backdrop-filter:var(--cc-vidrio);box-shadow:0 5px 16px #0002;
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapa-capas-boton {border-radius:0 0 21px 21px;border-top:0;position:relative}
+  .pnl.panel-actual[data-diseno] .control-map .cc-centrar {border-radius:21px 21px 0 0;border-bottom:0;color:#91cdff}
+  .pnl.panel-actual[data-diseno] .control-map :is(.cc-centrar,.mapa-capas-boton) svg {width:21px;height:21px;stroke-width:1.8}
+  .pnl.panel-actual[data-diseno] .control-map :is(.cc-centrar,.mapa-capas-boton) > span {display:none}
+  .pnl.panel-actual[data-diseno] .control-map:not(:has(.mapa-capas)) .cc-centrar {border-radius:50%;border:1px solid var(--cc-trazo)}
+  .pnl.panel-actual[data-diseno] .control-map :is(.cc-centrar,.mapa-capas-boton,.mapboxgl-ctrl-group button):not(:disabled):hover,
+  .pnl.panel-actual[data-diseno] .control-map .mapa-capas.abierto .mapa-capas-boton {
+    background:color-mix(in srgb,var(--e-sup) 80%,#479ff8);color:white;
+  }
+  .pnl.panel-actual[data-diseno] .control-map :is(.cc-centrar,.mapa-capas-boton,.mapboxgl-ctrl-group button):focus-visible {
+    outline:2px solid #94d0ff;outline-offset:-3px;
+  }
+  .control-map .cc-centrar {--cc-ayuda:'Centrar flota'}
+  .control-map .mapa-capas-boton {--cc-ayuda:'Capas'}
+  .control-map .mapboxgl-ctrl-zoom-in {--cc-ayuda:'Acercar'}
+  .control-map .mapboxgl-ctrl-zoom-out {--cc-ayuda:'Alejar'}
+  .control-map .mapboxgl-ctrl-compass {--cc-ayuda:'Orientar al norte'}
+  .control-map :is(.cc-centrar,.mapa-capas:not(.abierto) .mapa-capas-boton,.mapboxgl-ctrl-group button):is(:hover,:focus-visible)::after {
+    content:var(--cc-ayuda);position:absolute;top:50%;right:calc(100% + 10px);transform:translateY(-50%);
+    pointer-events:none;white-space:nowrap;padding:7px 11px;background:var(--e-sup);color:var(--e-texto);
+    border:1px solid var(--cc-trazo);border-radius:11px;font:550 12px/1.3 var(--app-fuente);box-shadow:var(--cc-sombra);
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapa-capas-panel {
+    bottom:calc(-3 * var(--cc-lado));right:calc(100% + 12px);top:auto;padding:17px;gap:15px;
+    max-height:calc(100dvh - 155px);border-radius:22px;border-color:var(--cc-trazo);
+    background:var(--cc-panel);backdrop-filter:var(--cc-vidrio);
+  }
+  .pnl.panel-actual[data-diseno] .control-map .mapa-capas-grupo > span {font-size:13px;font-weight:600}
+  .pnl.panel-actual[data-diseno] .control-map .mapa-capas-chips button {flex:auto;border-radius:12px}
+  .pnl.panel-actual[data-diseno] .control-map .control-live {
+    height:30px;right:77px;bottom:15px;font-size:12px;font-weight:500;padding:0 11px;gap:7px;
+    color:var(--e-texto);background:var(--cc-panel);backdrop-filter:var(--cc-vidrio);
+    border:1px solid var(--cc-trazo);border-radius:999px;box-shadow:var(--cc-sombra);pointer-events:none;
+  }
+  .control-map .control-live svg {color:#91cdff}
+  .panel-actual .control-map:has(.mapboxgl-compact-show) .control-live {visibility:hidden}
+}
+@media screen and (min-width:1025px) and (max-height:510px) {
+  .panel-actual .control-map {--cc-lado:38px;--cc-base:48px}
+}
+@media(prefers-reduced-transparency:reduce) {
+  .panel-actual .control-map {--cc-panel:var(--e-sup);--cc-vidrio:none}
+}
+
+.pnl.panel-actual[data-diseno] .control-map .control-live.control-monitor {
+  height: auto;
+  flex-wrap: wrap;
+  padding-block: 3px;
+  pointer-events: auto;
+}
+.control-monitor > div { display: flex; align-items: center; gap: 6px; }
+.control-monitor > button { min-height: 30px; padding: 5px 9px; font-size: inherit; }
+.control-monitor > button[aria-checked="true"] { color: var(--e-activo-texto); background: var(--e-activo-sup); }
+.control-monitor > small { flex-basis: 100%; }
+.control-elegir-empresa {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 720px) {
+  .control-map .control-live.control-monitor {
+    display: flex;
+    inset: auto 12px 26px auto;
+    max-width: calc(100% - 24px);
+  }
+  .control-monitor > div { display: none; }
+}

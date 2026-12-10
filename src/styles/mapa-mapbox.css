@@ -27,8 +27,28 @@
 .control-map .pnl-mapa .mapboxgl-ctrl-bottom-left { bottom: max(64px, calc(var(--hoja-alto, 0px) + 8px)); left: var(--hoja-izq, 0px); }
 .control-map .pnl-mapa .mapboxgl-ctrl-bottom-right { margin: 0 18px 32px 0; }
 
-/* Marcadores: Mapbox pone el contenedor; el SVG de dentro ya trae el carro y la etiqueta. */
-.pnl-mapa .mapboxgl-marker.fleet-marker { cursor: pointer; }
+/* Marcadores: Mapbox pone el contenedor; el SVG de dentro ya trae el punto y la etiqueta. */
+/* La luz nocturna del estilo Standard oscurece mucho el terreno. La base
+   azul neutraliza los negros sin teñir el satélite ni los controles. */
+.con-mapbox.luz-night[data-cartografia=fom] .mapboxgl-map { background:#34638d; }
+.con-mapbox.luz-night[data-cartografia=fom] .mapboxgl-canvas { opacity:.83; }
+/* Una sola superficie móvil. Mapbox normalmente reserva una por marcador. */
+.pnl-mapa .mapa-unidades { position:absolute; inset:0; pointer-events:none; }
+.pnl-mapa .mapa-unidades .mapboxgl-marker.fleet-marker { will-change:auto; transition:none; }
+.pnl-mapa .mapa-unidades .fleet-marker[hidden] { display:none; }
+.pnl-mapa.moviendo-mapa .mapa-unidades { will-change:transform; }
+.pnl-mapa.moviendo-mapa .mapa-unidades .fleet-marker > svg { transition:none; }
+/* Evita recalcular el desenfoque de todo el mapa en cada cuadro. */
+.panel-actual .control-map:has(.moviendo-mapa) :is(.cc-explorador,.cc-vista,.mapa-capas-boton,.control-live,.cc-centrar) {
+  backdrop-filter:none;
+}
+.pnl-mapa .mapboxgl-marker.fleet-marker { cursor: pointer; pointer-events:none; }
+.pnl-mapa .mapboxgl-marker.fleet-marker :is(.fleet-marker-label,.fleet-marker-fix) { pointer-events:visiblePainted; }
+.pnl-mapa .mapboxgl-marker .fleet-marker-bearing { transform-origin:26px 40px; transform:rotate(var(--fom-norte,0deg)); }
+.pnl-mapa .mapboxgl-marker.fleet-marker:is(:hover,:focus-visible) { z-index:1001 !important; }
+.pnl-mapa .mapboxgl-marker.fleet-marker:is(:hover,:focus-visible) > svg { transform:scale(1); }
+.pnl-mapa .mapboxgl-marker.fleet-marker:focus-visible { outline:none; }
+.pnl-mapa .mapboxgl-marker.fleet-marker:focus-visible .fleet-marker-fix>circle:first-child { stroke:#fff; stroke-width:2; }
 .pnl-mapa .mapboxgl-marker.fleet-marker > svg { display: block; }
 .pnl-mapa .mapboxgl-marker.ruta-pin-caja { cursor: pointer; }
 .pnl-mapa .mapboxgl-marker.ruta-pin-caja em { pointer-events: none; }
@@ -38,7 +58,7 @@
 .ruta-sonda i { position: absolute; inset: 0; border-radius: 50%; background: var(--e-primario, #208aef); border: 2px solid #fff; box-shadow: 0 2px 6px #0008; }
 .ruta-sonda .ruta-hora { position: absolute; left: 50%; top: 20px; transform: translateX(-50%); white-space: nowrap; background: #0b1927f2; border: 1px solid #349bfa; color: #f3f7fc; border-radius: 10px; padding: 6px 10px; font: 500 12px/1.3 system-ui, sans-serif; box-shadow: 0 4px 14px #0008; }
 .ruta-sonda .ruta-hora b { font-size: 14px; }
-.ruta-cola-inicio { width: 12px; height: 12px; border-radius: 50%; background: #0b1824; border: 2px solid var(--color, #349bfa); }
+.ruta-cola-inicio { width: 13px; height: 13px; border-radius: 50%; background: var(--color,#349bfa); border: 3px solid #fff; box-shadow:0 0 0 3px #0d2a4988; }
 
 /* Popups del recorrido */
 .mapboxgl-popup.ruta-popup .mapboxgl-popup-content { background: #0b1927; color: #f3f7fc; border: 1px solid #349bfa; border-radius: 12px; padding: 12px 30px 12px 14px; font: 500 13px/1.45 system-ui, sans-serif; box-shadow: 0 8px 24px #000a; }
@@ -152,3 +172,7 @@
   .mapa-capas-switch i, .mapa-capas-switch i::after { transition: none; }
   .mapa-herr-skel i { animation: none; }
 }
+
+.cc-fallo-foto { position:absolute; z-index:465; left:50%; bottom:48px; transform:translateX(-50%); width:max-content; max-width:88%; padding:12px; border-radius:14px; background:var(--e-sup,#172330); color:var(--e-texto,#fff); font-size:13px; }
+.cc-fallo-foto { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px 12px; }
+.cc-fallo-foto button { background:none; border:0; color:inherit; font:inherit; text-decoration:underline; cursor:pointer; }

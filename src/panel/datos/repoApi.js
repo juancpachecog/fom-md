@@ -26,13 +26,16 @@ import { leerRecepcionGps } from './leerRecepcionGps.js'
 import { coleccionDePersona, indiceDePersona } from './perfilUsuario'
 import { cuerpoCredencial, credencialesVigentes } from './credencialesPersona'
 import { cambiosGps } from './metadatosGps'
+import { leerKmHoy } from './kmHoy.js'
 import { MEITRACK, cuerpoAltaMeitrack } from './gpsMeitrack'
 import { buscarEquipoGps, empresaDeInstalacion, empresaPropia, equiposParaNuevaUnidad, mensajeInstalarGps } from './instalarGps'
 import { empresaDeReinicio, mensajeReiniciarClave } from './reiniciarClave'
 import { crearUnidad, gpsDisponible } from './altaUnidad'
 import { normalizarPlaca } from './placas'
-import { identidadDeUnidad } from './nombreUnidad'
+import { etiquetaUnidad, identidadDeUnidad } from './nombreUnidad'
 import { etiquetaRolSesion, rolCanonico } from '../roles'
+import { placasDeTransferencias } from './transferenciasVehiculos'
+import { cambiarCompanias, relacionesDeContratista } from './companiasEmpresa'
 import { LIMITE_EVENTOS, comoEventoManejo, diasServidor } from './eventosManejo'
 import { cloudinaryConfigurado, subirImagen } from './cloudinary'
 import { carpetaDe } from './archivos'
@@ -52,6 +55,8 @@ function comoUnidad(v) {
   return {
     id: v.id,
     vehiculoId: v.id,
+    codigo: v.code,
+    vin: v.vin ?? null,
     empresaId: null,
 
     marca: v.make || '—',
@@ -61,6 +66,7 @@ function comoUnidad(v) {
     numero,
     numeroFlota: v.fleetNumber ?? null,
     alias,
+    aliasRegistrado: v.alias ?? null,
     tipo: v.vehicleType || 'otro',
     estado: v.status,
 
@@ -444,18 +450,16 @@ function sinDeriva(acum, p, i, todos) {
  * El score del servidor (política driving-v1) en la forma de la pantalla. `index` y la tasa llegan en null cuando
  * no hubo kilómetros (rating «unavailable»): no se inventa nada, se devuelve null o el aviso.
  */
-function scoreDe(s, aunSinIndice = false) {
+function scoreDe(s) {
   if (!s) return null
-  const sinIndice = s.index == null || s.rating === 'unavailable'
-  if (sinIndice && !aunSinIndice) return null
   return {
     indice: s.index ?? null,
     eventosPor100: s.eventsPer100Km ?? null,
-    km: Number(s.km ?? 0),
+    km: s.km == null ? null : Number(s.km),
     dias: s.days,
-    frenadas: s.harshBraking ?? 0,
-    aceleraciones: s.harshAcceleration ?? 0,
-    excesos: s.speeding ?? 0,
+    frenadas: s.harshBraking ?? null,
+    aceleraciones: s.harshAcceleration ?? null,
+    excesos: s.speeding ?? null,
     rating: s.rating,
   }
 }
@@ -479,7 +483,7 @@ export function olvidarMemorias() {
 let personaDeLaMemoria = perfilActual()?.id ?? null
 alCambiar((s) => {
   // null = sin sesión (salió o expiró). Sin perfil pero con algo = resolviendo o sin conexión: no cambia de quién es.
-  if (s === null) { olvidarMemorias(); personaDeLaMemoria = null; return }
+  if (s === null || s?.finalizada) { olvidarMemorias(); personaDeLaMemoria = null; return }
   const persona = s?.perfil?.id
   if (!persona) return
   if (personaDeLaMemoria && persona !== personaDeLaMemoria) olvidarMemorias()
@@ -569,6 +573,9 @@ export const repoApi = {
     async miScore({ dias = 7 } = {}) {
       return scoreDe(await api.miScoreManejo(dias))
     },
+    async scoreDe({ userId, dias = 7 }) {
+      return scoreDe(await api.scoreManejoDe(userId, dias))
+    },
     /**
      * Ranking de los conductores de la empresa, del mejor al peor. Una lectura por empresa y período,
      * guardada 5 minutos: la lista de Usuarios, la ficha del vehículo y la de la persona sacan de aquí
@@ -580,7 +587,7 @@ export const repoApi = {
       const g = rankingsGuardados.get(clave)
       if (!fresco && g && Date.now() - g.desde < RANKING_MS) return g.peticion
       const peticion = api.scoresManejo(dias).then((r) =>
-        (Array.isArray(r) ? r : r?.items ?? []).map((x) => ({ id: x.userId, nombre: x.displayName, ...scoreDe(x, true) })))
+        (Array.isArray(r) ? r : r?.items ?? []).map((x) => ({ id: x.userId, nombre: x.displayName, ...scoreDe(x) })))
       const guardado = { desde: Date.now(), peticion }
       rankingsGuardados.set(clave, guardado)
       // Un fallo no se guarda: el siguiente intento sale de verdad al servidor.
@@ -740,6 +747,7 @@ export const repoApi = {
   },
 
   vehiculos: {
+    kmHoy: (vehiculoId) => leerKmHoy(api.metricasDiarias, vehiculoId),
     /**
      * Kilómetros recorridos por día, calculados por el servidor con TODAS las posiciones del día (la lectura de
      * posiciones solo entrega 1.000 por consulta, unas 11 horas, y por eso el cálculo desde el navegador se movía).
@@ -797,6 +805,18 @@ export const repoApi = {
     },
 
     /** Todas las asignaciones (todas las páginas): la unidad puede estar después de los primeros 200 registros. */
+    async asignacionesOperativas(id) {
+      const [conductores, equipos] = await Promise.all([
+        asignacionesVigentes({ fresco: true }),
+        leerTodasLasPaginas(async (offset, limit) => { const r = await pedir(`/api/v1/console/gps-devices/page?${new URLSearchParams({ limit, offset })}`); if (!Array.isArray(r?.items)) throw Error('No se pudo validar la lista de GPS.'); return r }, { limite: 100 }),
+      ])
+      if (equipos.incompleta) throw Error('No se pudo comprobar el inventario completo. Actualiza antes de desasignar.')
+      const gps = equipos.items.filter(g => g.vehicleId === id).map(g => ({ id: g.installationId, nombre: [g.model || 'Equipo GPS', g.imei].filter(Boolean).join(' · ') }))
+      const usuarios = conductores.filter(c => c.vehicleId === id).map(c => ({ id: c.assignmentId, nombre: c.displayName, rol: c.role }))
+      if ([...gps, ...usuarios].some(a => !a.id)) throw Error('Falta la identidad de una asignación. No se puede retirar sin comprobarla.')
+      return { gps, conductores: usuarios }
+    },
+
     async usuariosAsignados(id) {
       const asignaciones = await asignacionesVigentes()
       return asignaciones
@@ -983,8 +1003,8 @@ export const repoApi = {
         // Un conductor con unidad: solo las órdenes de esa unidad (filtro del servidor). Sin unidad, todas.
         repoApi.odts.listar(p.conduce && p.unidad ? { vehiculoId: p.unidad } : {}),
         repoApi.documentos.listar({ ambito: 'persona' }),
-        // Los mismos 7 días que la tarjeta «Manejo» abre por defecto: es la misma lectura guardada.
-        p.conduce ? repoApi.manejo.ranking({ dias: 7 }) : Promise.resolve([]),
+        // La tarjeta abre en 7 días. Se lee directamente al conductor en el contexto del expediente.
+        p.rol === 'conductor' ? repoApi.manejo.scoreDe({ userId: p.userId, dias: 7 }) : Promise.resolve(null),
       ])
       const inspecciones = coleccionDePersona(insp, p.userId, ['conductorId'])
       // Las preventivas las abre el sistema por km o fecha: no tienen quien las reporte y no son de nadie,
@@ -993,7 +1013,7 @@ export const repoApi = {
         ? { ...odts, value: odts.value.filter(o => o.creadorId || o.tipo !== 'preventiva') } : odts
       const ordenes = coleccionDePersona(sinAutomaticas, p.userId, ['creadorId'])
       const documentos = coleccionDePersona(docs, p.userId, ['personaId', 'titularId'])
-      const score = manejo.status === 'fulfilled' ? manejo.value.find(s => s.id === p.userId) : null
+      const score = manejo.status === 'fulfilled' ? manejo.value : null
       const credenciales = credencialesVigentes(p.credenciales)
       const licencia = credenciales.find(c => c.kind === 'driver_license')
       const medica = credenciales.find(c => c.kind === 'medical_certificate')
@@ -1064,7 +1084,7 @@ export const repoApi = {
         perfilCompleto: Boolean(p.profileComplete),
 
         unidad: p.vehicleId ?? null,
-        unidadNombre: [p.vehicleCode, p.vehiclePlate].filter(Boolean).join(' · ') || null,
+        unidadNombre: p.vehicleCode || p.vehiclePlate ? etiquetaUnidad({ alias: p.vehicleCode, placa: p.vehiclePlate }) : null,
         // Sueltos además de juntos: el expediente los pinta en dos líneas.
         unidadAlias: p.vehicleCode ?? null,
         unidadPlaca: p.vehiclePlate ?? null,
@@ -1082,8 +1102,6 @@ export const repoApi = {
         papelesPendientes: Number(p.expiringDocumentCount ?? 0),
       }))
       if (rol) lista = lista.filter((p) => p.rol === rol)
-      // Un supervisor no maneja: el selector de conductor de una unidad solo
-      // ofrece a quien puede llevarla.
       if (soloConductores) lista = lista.filter((p) => p.rol === 'conductor')
       // El alcance viaja pegado a la lista: el panel necesita saber si puede
       // ofrecer botones o si esta mirando a un contratista.
@@ -1107,6 +1125,9 @@ export const repoApi = {
         address: direccion,
         birthDate: nacimiento,
       })
+      const esperado = { nombre, cedula: ced, telefono: tel, direccion, fechaNacimiento: nacimiento }
+      const comprobado = (await repoApi.gente.listar()).find(p => p.userId === userId)
+      if (!comprobado || Object.entries(esperado).some(([k, v]) => v !== undefined && comprobado[k] !== v)) throw new Error('No quedó comprobada la edición del usuario. Recarga el perfil antes de repetir.')
       return {
         cedula: r?.profile?.nationalId ?? null,
         telefono: r?.profile?.phone ?? null,
@@ -1346,16 +1367,23 @@ export const repoApi = {
       }
       return true
     },
-    async registrar({ imei, modelo, protocolo, fabricante, serie, linea, ...metadata }) {
+    async registrar({ imei, modelo, protocolo, fabricante, serie, linea, registrationMethod, identityConfirmedByOperator, discoverySampleKey, ...metadata }) {
       const r = await api.registrarEquipoGps({
         imei,
         model: modelo,
         protocolFamily: protocolo || 'coban-gps103',
         manufacturer: fabricante || undefined,
         serialNumber: serie || undefined,
+        ...(registrationMethod ? {registrationMethod,identityConfirmedByOperator,...(discoverySampleKey?{discoverySampleKey}:{})} : {}),
         ...cambiosGps({ ...metadata, simPhone: linea || metadata.simPhone }),
       })
       return { id: r?.gpsDevice?.id ?? r?.device?.id ?? r?.id ?? null }
+    },
+    async archivar(equipoId, motivo) {
+      await pedir(`/api/v1/console/gps-devices/${equipoId}/archive`, { metodo: 'POST', cuerpo: { reason: motivo }, empresaContexto: null })
+      const rows = await repoApi.admin.gps.listar()
+      if (rows.some(g => g.id === equipoId)) throw Error('El equipo todavía aparece en inventario. Comprueba su estado antes de repetir.')
+      return true
     },
     async asociar(equipoId, vehiculoId, notas, { tecnico, ubicacion } = {}) {
       await api.instalarEquipoGps(equipoId, {
@@ -1409,7 +1437,8 @@ export const repoApi = {
      * cuelga contratistas de si misma) y «personal» es la de una persona.
      */
     async listar({ q = '', tipo = '' } = {}) {
-      const r = await api.entes()
+      const r = await leerTodasLasPaginas((desplazamiento, limite) => api.entes({ desplazamiento, limite }), { limite: 100 })
+      if (r.incompleta) throw new Error('La lista de empresas está incompleta. Reintenta antes de administrar sus datos.')
       return (r?.items ?? []).map((t) => ({
         id: t.id,
         nombre: t.name,
@@ -1428,6 +1457,7 @@ export const repoApi = {
         contacto: t.contactName ?? '',
         creadoEn: t.createdAt ?? null,
         // «home» es el ente propio; «contractor», uno colgado de mi compañia.
+        logoObjectId: t.logoObjectId ?? null,
         alcance: t.scopeKind ?? 'home',
       })).filter(t => (!tipo || t.tipo === tipo) && (!q.trim() || [t.nombre, t.rif, t.contacto, t.email].some(v => String(v ?? '').toLowerCase().includes(q.trim().toLowerCase()))))
     },
@@ -1447,6 +1477,17 @@ export const repoApi = {
         contactName: contacto || undefined,
       })
       return { id: r?.tenantId ?? r?.tenant?.id ?? null }
+    },
+
+    async editarDatos(id, cambios) {
+      const equivalencias = { nombre: 'name', rif: 'rif', contacto: 'contactName', telefono: 'phone', email: 'email' }
+      const cuerpo = {}
+      for (const [campo, destino] of Object.entries(equivalencias)) {
+        if (Object.hasOwn(cambios, campo)) cuerpo[destino] = cambios[campo].trim() || null
+      }
+      if (!id || !Object.keys(cuerpo).length || cuerpo.name === null) throw new Error('Revisa los datos de la empresa.')
+      await api.actualizarEnte(id, cuerpo)
+      return true
     },
 
     /** Suspender o reactivar el servicio de un ente. */
@@ -1483,13 +1524,21 @@ export const repoApi = {
       return true
     },
 
-    async asignarPredefinidas(companiaId, contratistas = []) {
-      for (const contratistaId of contratistas) {
-        await api.colgarContratista(companiaId, {
-          contractorTenantId: contratistaId,
-        })
-      }
-      return true
+    async relaciones(companiaId) {
+      const r = await leerTodasLasPaginas((offset, limit) => pedir(`/api/v1/console/tenants/${encodeURIComponent(companiaId)}/relationships?${new URLSearchParams({ limit, offset })}`), { limite: 100 })
+      if (r.incompleta) throw new Error('No se pudo leer el historial completo de asociaciones.')
+      return r.items
+    },
+    async predefinidasDe(contratistaId) {
+      const companias = await repoApi.empresas.listar({ tipo: 'predefinida' })
+      return (await relacionesDeContratista(contratistaId, companias, repoApi.empresas.relaciones)).map(r => r.companiaId)
+    },
+    async asignarPredefinidas(contratistaId, companias = []) {
+      return cambiarCompanias(contratistaId, companias, await repoApi.empresas.listar({ tipo: 'predefinida' }), {
+        listar: repoApi.empresas.relaciones,
+        vincular: (id, contractorTenantId) => api.colgarContratista(id, { contractorTenantId }),
+        terminar: id => api.descolgarContratista(id, { reason: 'asociacion-retirada-desde-consola' }),
+      })
     },
   },
 
@@ -1522,12 +1571,14 @@ export const repoApi = {
 
     async set(id, parche) {
       await api.actualizarVehiculo(id, {
-        plate: parche.placa == null ? parche.placa : normalizarPlaca(parche.placa),
-        alias: parche.alias,
+        code: parche.codigo,
+        vin: parche.vin === undefined ? undefined : parche.vin?.trim().toUpperCase() || null,
+        plate: parche.placa === undefined ? undefined : normalizarPlaca(parche.placa) || null,
+        alias: parche.alias === undefined ? undefined : parche.alias?.trim() || null,
         fleetNumber: parche.numero === undefined ? undefined : parche.numero?.trim() || null,
-        make: parche.marca,
-        model: parche.modelo,
-        modelYear: parche.anio ? Number(parche.anio) : undefined,
+        make: parche.marca === undefined ? undefined : parche.marca?.trim() || null,
+        model: parche.modelo === undefined ? undefined : parche.modelo?.trim() || null,
+        modelYear: parche.anio === undefined ? undefined : parche.anio === '' || parche.anio === null ? null : Number(parche.anio),
         vehicleType: parche.tipo,
         areaId: parche.areaId,
       })
@@ -2065,6 +2116,7 @@ Object.assign(repoApi, {
       const r = await api.jornadas({ status: estado, vehicleId: vehiculoId, userId: usuarioId, limit: limite, offset: desplazamiento })
       const lista = (r?.items ?? []).map((j) => ({
         id: j.id,
+        vehiculoId: j.vehicleId ?? null,
         usuarioId: j.userId ?? j.driverUserId ?? null,
         conductor: j.displayName ?? '—',
         vehiculo: j.vehicleCode,
@@ -2244,6 +2296,24 @@ Object.assign(repoApi, {
       },
     },
     vehiculo: {
+      placas: (filas) => placasDeTransferencias(filas, api.vehiculo),
+      inventarioEntrega: (t) => api.inventarioDeEntrega(t.id),
+      async planEntrega(t) {
+        const respuesta = await api.planEntregaVehiculo(t.id)
+        if (!respuesta || !Object.hasOwn(respuesta, 'plan')) throw Error('No se pudo consultar la selección de entrega.')
+        return respuesta.plan
+      },
+      guardarPlanEntrega: (t, opciones, clave) => api.guardarPlanEntregaVehiculo(t.id, opciones, clave),
+      async detalle(id) {
+        const r = await api.transferenciaDeVehiculo(id)
+        if (r?.transfer?.id !== id) throw Error('No se pudo confirmar el estado de la solicitud.')
+        return comoTransferencia(r.transfer)
+      },
+      async dependencias(t) {
+        const r = await api.preflightArchivoVehiculo(t.vehiculoId, t.origenId)
+        if (r?.vehicleId !== t.vehiculoId || !r.blockers) throw Error('No se pudieron confirmar las dependencias.')
+        return r.blockers
+      },
       async listar({ estado = '' } = {}) {
         const r = await api.transferenciasDeVehiculo({ status: estado })
         return (r?.items ?? []).map(comoTransferencia)
@@ -2258,13 +2328,15 @@ Object.assign(repoApi, {
         })
         return { id: r?.transfer?.id ?? null }
       },
-      async decidir(t, paso, motivo_) {
+      async decidir(t, paso, motivo_, idempotencia, planRevision) {
         const cierre = paso === 'rejection' || paso === 'cancellation'
-        await api.decidirTransferenciaDeVehiculo(t.id, paso, {
+        const r = await api.decidirTransferenciaDeVehiculo(t.id, paso, {
           expectedVersion: t.version,
           ...(cierre ? { reason: motivo(motivo_ || '', paso) } : {}),
-        })
-        return true
+          ...(paso === 'destination-acceptance' && planRevision != null ? { expectedPlanRevision: planRevision } : {}),
+        }, idempotencia)
+        if (r?.transfer?.id !== t.id) throw Error('No se pudo confirmar el resultado de la solicitud.')
+        return comoTransferencia(r.transfer)
       },
     },
   },
@@ -2568,6 +2640,12 @@ repoApi.gpsEscritura.sinEmparejar = async function sinEmparejar() {
     transporte: d.transport,
     reportando: Boolean(d.isReporting),
     bytesUltimo: d.lastMessageBytes ?? null,
+    origenIdentidad: d.identitySource ?? 'unverified_digits',
+    ultimaIdentidad: d.identityLastSeenAt ?? null,
+    protocolo: d.protocolFamily ?? null,
+    comunicaciones: (d.recentMessages ?? []).map(m => ({recibido:m.receivedAt,transporte:m.transport,bytes:m.bytes})),
+    diasMuestra: d.windowDays ?? 30,
+    limiteMuestra: d.scanLimit ?? 5000,
   }))
 }
 
@@ -2937,11 +3015,11 @@ export const inspeccionConductor = {
    * dice que ya había una (409), también se recuerda: el formulario no se
    * vuelve a ofrecer hoy. Devuelve `{ resultado, detalle, fotos }`.
    */
-  async enviar({ vehiculo, plantilla, respuestas, ubicacion }, quien) {
+  async enviar({ vehiculo, plantilla, respuestas, ubicacion, idempotencia }, quien) {
     if (!plantilla?.formatoId) throw new Error('Tu empresa no tiene un formato de inspección publicado.')
     let enviada
     try {
-      enviada = await api.enviarInspeccionDiaria(vehiculo.id, cuerpoInspeccion({ plantilla, respuestas, ubicacion }))
+      enviada = await api.enviarInspeccionDiaria(vehiculo.id, cuerpoInspeccion({ plantilla, respuestas, ubicacion }), idempotencia)
     } catch (e) {
       const error = errorDeInspeccion(e)
       // Con el servidor nuevo la lista de hoy ya dice cuál se llenó; el recuerdo es del viejo (una por unidad y día).
@@ -2951,7 +3029,10 @@ export const inspeccionConductor = {
     const fotos = await subirFotosDeInspeccion(enviada.inspectionId, plantilla, respuestas)
     if (enviada.result === 'bloqueada') {
       // El aviso es un extra: si FOM no lo toma, la inspección ya quedó guardada.
-      await api.avisarAlSupervisor({ ...AVISO_BLOQUEADA, vehicleId: vehiculo.id, inspectionId: enviada.inspectionId, severity: 'high' }).catch(() => undefined)
+      await api.avisarAlSupervisor(
+        { ...AVISO_BLOQUEADA, vehicleId: vehiculo.id, inspectionId: enviada.inspectionId, severity: 'high' },
+        enviada.inspectionId,
+      ).catch(() => undefined)
     }
     const ordenes = await Promise.all((enviada.workOrderIds ?? []).map((id) =>
       api.ordenDeInspeccion(id)
@@ -2965,9 +3046,9 @@ export const inspeccionConductor = {
   },
 
   /** El conductor pide otra unidad porque la suya quedó bloqueada. */
-  async pedirOtraUnidad(vehiculoId) {
+  async pedirOtraUnidad(vehiculoId, idempotencia) {
     try {
-      await api.avisarAlSupervisor({ ...AVISO_OTRA_UNIDAD, vehicleId: vehiculoId, severity: 'high' })
+      await api.avisarAlSupervisor({ ...AVISO_OTRA_UNIDAD, vehicleId: vehiculoId, severity: 'high' }, idempotencia)
     } catch (e) {
       if (/todavía no está en el servidor publicado/u.test(String(e?.message))) throw new Error('Pedir otra unidad todavía no está publicado en FOM.')
       throw e
@@ -3132,17 +3213,17 @@ export const sosConductor = {
     }
   },
 
-  async cancelar(emergencia) {
+  async cancelar(emergencia, idempotencia) {
     try {
-      await api.cancelarEmergencia(emergencia.id)
+      await api.cancelarEmergencia(emergencia.id, idempotencia)
     } catch (e) {
       throw errorDeSos(e, 'No pudimos retirar el aviso.')
     }
   },
 
-  async terminar(emergencia) {
+  async terminar(emergencia, idempotencia) {
     try {
-      await api.terminarEmergencia(emergencia.id)
+      await api.terminarEmergencia(emergencia.id, idempotencia)
     } catch (e) {
       throw errorDeSos(e, 'No pudimos cerrar el aviso.')
     }
@@ -3191,18 +3272,17 @@ export const otraUnidad = {
     return sesionDeConduccion(r?.session)
   },
 
-  async usar(vehiculoId, pin) {
+  async usar(vehiculoId, pin, idempotencia) {
     try {
-      await api.tomarUnidad(vehiculoId, String(pin).trim())
+      await api.tomarUnidad(vehiculoId, String(pin).trim(), idempotencia)
     } catch (e) {
       throw errorDeTomarUnidad(e)
     }
   },
 
-  /** Deja la unidad: cierra la sesión abierta, si la hay. */
-  async dejar() {
-    const sesion = await otraUnidad.sesionActual()
-    if (sesion) await api.terminarSesionDeConduccion(sesion.id)
+  /** Cierra la sesión que el conductor vio al pulsar «Dejar el vehículo». */
+  async dejar(sesionId, idempotencia) {
+    await api.terminarSesionDeConduccion(sesionId, idempotencia)
   },
 }
 

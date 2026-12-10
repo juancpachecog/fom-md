@@ -140,6 +140,7 @@ export default function SosConductor() {
   // La clave de ESTE intento: la misma en cada reintento hasta que salga bien,
   // así un envío cortado que FOM sí recibió no crea un segundo aviso.
   const claveIntento = useRef(null)
+  const cierreIntento = useRef(null)
 
   const listo = asignaciones.estado !== 'cargando'
   const cargar = useCallback(async () => {
@@ -212,8 +213,12 @@ export default function SosConductor() {
     setOcupado(true)
     setError(null)
     try {
-      if (falsaAlarma) await repo.sos.cancelar(emergencia)
-      else await repo.sos.terminar(emergencia)
+      if (cierreIntento.current?.id !== emergencia.id || cierreIntento.current?.falsaAlarma !== falsaAlarma) {
+        cierreIntento.current = { id: emergencia.id, falsaAlarma, clave: claveIdempotente() }
+      }
+      if (falsaAlarma) await repo.sos.cancelar(emergencia, cierreIntento.current.clave)
+      else await repo.sos.terminar(emergencia, cierreIntento.current.clave)
+      cierreIntento.current = null
       setCierre({ falsa: falsaAlarma, en: Date.now() })
     } catch (e) {
       setError(e?.message || 'No pudimos cerrar el aviso. Intenta de nuevo.')

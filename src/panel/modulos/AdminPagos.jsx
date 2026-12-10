@@ -1,3 +1,6 @@
+import SelectorAsignacion from '../comp/SelectorAsignacion'
+import { useVistaTelefono } from '../comp/movil-navegacion'
+import { DetalleAdaptable } from '../comp/DetalleAdaptable'
 import { useMemo, useState } from 'react'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
@@ -41,7 +44,7 @@ export default function AdminPagos() {
   // mensaje de éxito que se queda junto a ella.
   const [pendienteId, setPendienteId] = useState(null)
   const [exito, setExito] = useState(null)
-  const { confirmar, dialogo } = useConfirmar()
+  const { confirmar, dialogo, confirmando } = useConfirmar()
 
   const { datos, estado, error, recargar } = useDatos(() => cargar(), [])
 
@@ -98,6 +101,7 @@ export default function AdminPagos() {
             estadoPago={estadoPago}
             setEstadoPago={setEstadoPago}
             aviso={aviso}
+            confirmando={confirmando}
             cambiarEstado={cambiarEstado}
             pendienteId={pendienteId}
             exito={exito}
@@ -118,15 +122,16 @@ export default function AdminPagos() {
   )
 }
 
-function Contenido({ datos, empresaId, setEmpresaId, estadoPago, setEstadoPago, aviso, cambiarEstado, pendienteId, exito }) {
+function Contenido({ confirmando, datos, empresaId, setEmpresaId, estadoPago, setEstadoPago, aviso, cambiarEstado, pendienteId, exito }) {
   const { todos, empresas } = datos
   const lista = useMemo(
     () => todos.filter((p) => (!empresaId || p.empresaId === empresaId) && (!estadoPago || p.estado === estadoPago)),
     [todos, empresaId, estadoPago],
   )
   const ocupado = Boolean(pendienteId)
+  const telefono = useVistaTelefono()
   const [seleccionId, setSeleccionId] = useState(null)
-  const seleccion = lista.find(p => p.id === seleccionId) ?? lista[0]
+  const seleccion = lista.find(p => p.id === seleccionId) ?? (telefono ? null : lista[0])
 
   const suma = (e) => todos.filter((p) => p.estado === e && p.moneda === 'USD').reduce((a, p) => a + (e === 'pagado' ? p.monto : p.saldo ?? p.monto), 0)
   const cuenta = (e) => (e ? todos.filter((p) => p.estado === e).length : todos.length)
@@ -178,7 +183,7 @@ function Contenido({ datos, empresaId, setEmpresaId, estadoPago, setEstadoPago, 
           </div>
         ) : (
           <div className="pnl-tabla-wrap">
-            <table className="pnl-tabla">
+            <table className="pnl-tabla tel-cuotas">
               <thead>
                 <tr>
                   <th>Empresa</th>
@@ -193,14 +198,14 @@ function Contenido({ datos, empresaId, setEmpresaId, estadoPago, setEstadoPago, 
               <tbody>
                 {lista.map((p) => (
                   <tr key={p.id} className={seleccion?.id === p.id ? 'seleccionada' : ''}>
-                    <td><button className="pnl-table-action" onClick={() => setSeleccionId(p.id)} aria-pressed={seleccion?.id === p.id}>{p.empresaNombre}</button></td>
+                    <td><button className="pnl-table-action" aria-haspopup={telefono ? "dialog" : undefined} onClick={() => setSeleccionId(p.id)} aria-pressed={seleccion?.id === p.id}>{p.empresaNombre}</button></td>
                     <td>{p.periodo}</td>
                     <td className="num"><b>{f.moneda(p.monto)}</b> {p.moneda}</td>
                     <td>
                       <Tag color={color('pago_estado', p.estado)}>{etiqueta('pago_estado', p.estado)}</Tag>
                     </td>
-                    <td>{p.pagadoEn ? f.fecha(p.pagadoEn) : '—'}</td>
-                    <td>{p.nota || '—'}</td>
+                    <td><span className="tel-rotulo">Pagado el </span>{p.pagadoEn ? f.fecha(p.pagadoEn) : '—'}</td>
+                    <td><span className="tel-rotulo">Nota · </span>{p.nota || '—'}</td>
                     <td className="num">
                       <div className="pnl-chips">
                         {['pendiente', 'vencido'].includes(p.estado) && (
@@ -223,11 +228,11 @@ function Contenido({ datos, empresaId, setEmpresaId, estadoPago, setEstadoPago, 
             </table>
           </div>
         )}
-      </Tarjeta><aside className="pnl-admin-detalle"><Tarjeta titulo="Detalle de la cuota">
+      </Tarjeta><DetalleAdaptable clase="pnl-admin-detalle" titulo="Detalle de la cuota" telefono={telefono} abierto={!!seleccion && !confirmando} alCerrar={() => setSeleccionId(null)}><Tarjeta titulo={telefono ? null : "Detalle de la cuota"}>
         {seleccion ? <><h3>{seleccion.empresaNombre}</h3><Tag color={color('pago_estado',seleccion.estado)}>{etiqueta('pago_estado',seleccion.estado)}</Tag>
         <Datos items={[{etiqueta:'Período',valor:seleccion.periodo},{etiqueta:'Monto',valor:f.moneda(seleccion.monto)},{etiqueta:'Moneda',valor:seleccion.moneda},{etiqueta:'Pagado el',valor:seleccion.pagadoEn ? f.fecha(seleccion.pagadoEn) : 'Pendiente'},{etiqueta:'Nota',valor:seleccion.nota || '—'}]} />
         <div className="pnl-chips">{['pendiente', 'vencido'].includes(seleccion.estado) && <button className="pnl-btn primario" disabled={ocupado} onClick={()=>cambiarEstado(seleccion,'pagado')}>Marcar pagada</button>}{seleccion.estado === 'pendiente' && <button className="pnl-btn" disabled={ocupado} onClick={()=>cambiarEstado(seleccion,'vencido')}>Marcar vencida</button>}{exito?.id === seleccion.id && <span role="status"><Tag color="verde" plano>{exito.texto}</Tag></span>}</div></> : <Vacio icono="costos" titulo="Sin cuota seleccionada" texto="Aquí verás su período, monto y estado." />}
-      </Tarjeta></aside></div>
+      </Tarjeta></DetalleAdaptable></div>
     </>
   )
 }
@@ -262,13 +267,8 @@ function ModalRegistrar({ abierto, empresas, alCerrar, alGuardar, actor }) {
 
   return (
     <Modal titulo="Registrar cuota" abierto={abierto} alCerrar={cerrar} ancho={480}>
-      <Campo etiqueta="Empresa" error={error}>
-        <select className="pnl-input" value={empresaId} onChange={(e) => setEmpresaId(e.target.value)}>
-          <option value="">Selecciona la empresa…</option>
-          {empresas.map((e) => (
-            <option key={e.id} value={e.id}>{e.nombre}</option>
-          ))}
-        </select>
+      <Campo grupo etiqueta="Empresa" error={error}>
+        <SelectorAsignacion tipo="empresa" nombre="Empresa" vacio="Elegir empresa" opciones={empresas} valor={empresaId} elegir={setEmpresaId}/>
       </Campo>
       <Campo etiqueta="Período" ayuda="La cuota mensual del servicio.">
         <input type="month" className="pnl-input" value={periodo} onChange={(e) => setPeriodo(e.target.value)} />

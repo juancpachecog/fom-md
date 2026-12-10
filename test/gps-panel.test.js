@@ -21,12 +21,12 @@ test('IMEI: 15 dígitos exactos, con mensajes llanos', () => {
   assert.match(validarImei('86816605145001A').error, /solo números/u)
 })
 
-test('ICCID: de 18 a 22 dígitos', () => {
+test('ICCID opcional: de 18 a 22 dígitos si se registra', () => {
   assert.equal(validarIccid('895802011904553721').error, '')
   assert.equal(validarIccid('8958020119045537216123').error, '')
   assert.match(validarIccid('89580201190455372').error, /18 a 22 dígitos; este tiene 17/u)
   assert.match(validarIccid('89580201190455372161234').error, /este tiene 23/u)
-  assert.match(validarIccid('').error, /impreso en la tarjeta/u)
+  assert.equal(validarIccid('').error, '')
   assert.match(validarIccid('8958-0201').error, /solo números/u)
 })
 
@@ -71,7 +71,9 @@ test('comandos SMS: UDP, clave de fábrica y receptor sin configurar', () => {
   const c = armarComandos({ apn: 'gprsweb.digitel.ve', transporte: 'udp' })
   assert.equal(c[2].texto, 'GPRS123456,1,1')
   assert.equal(c[2].titulo, 'Encender datos por UDP')
-  assert.equal(c[1].texto, 'adminip123456 [IP del receptor] 5001')
+  assert.equal(c[1].texto, null)
+  assert.ok(c[1].falta)
+  assert.match(c[1].visible, /\[IP del receptor\]/)
   assert.equal(c[3].respuesta, 'Debe decir GPRS ON y PORT 5001')
 })
 
@@ -80,7 +82,7 @@ test('señal: la misma regla de 5 minutos y los textos del diseño', () => {
   assert.equal(haceCuanto(hace(3 * 3600), AHORA), 'hace 3 h')
   assert.equal(haceCuanto(null, AHORA), 'Nunca reportó')
   // Instalado y sin su unidad a la vista: se dice solo si llegan mensajes del equipo.
-  assert.deepEqual(senalDe({ vehiculoId: 'v', ultimaConexion: hace(40) }, AHORA), { clave: 'con', tono: 'ok', texto: 'Con señal · hace 40 s' })
+  assert.deepEqual(senalDe({ vehiculoId: 'v', ultimaConexion: hace(40) }, AHORA), { clave: 'con', tono: 'info', texto: 'Con señal · hace 40 s', ubicacionDesconocida: true })
   assert.deepEqual(senalDe({ vehiculoId: 'v', ultimaConexion: hace(3 * 3600) }, AHORA), { clave: 'sin', tono: 'bad', texto: 'Sin señal · hace 3 h' })
   assert.equal(senalDe({ vehiculoId: 'v', ultimaConexion: hace(299) }, AHORA).clave, 'con')
   assert.equal(senalDe({ vehiculoId: 'v', ultimaConexion: hace(300) }, AHORA).clave, 'sin')
@@ -179,4 +181,13 @@ test('piezas chicas: huella corta, coordenadas y unión de tramas con posiciones
   const [m] = unirTramasConPosiciones([{ id: 1, recibido: t }], [{ recibido: t, velocidad: 0 }])
   assert.equal(m.posicion.velocidad, 0)
   assert.equal(unirTramasConPosiciones([{ id: 2, recibido: hace(60) }], [])[0].posicion, null)
+})
+
+
+test('un equipo visible sin su unidad conserva la fecha de posición verificada', () => {
+  const equipo = { vehiculoId: 'otra-empresa', ultimaConexion: hace(40), posicionComprobada: true }
+  const antiguo = senalDe({ ...equipo, posicionEn: hace(86400) }, AHORA)
+  assert.equal(antiguo.ubicacionPendiente, true)
+  assert.match(antiguo.texto, /Sin ubicación/)
+  assert.equal(senalDe({ ...equipo, posicionEn: hace(78) }, AHORA).tono, 'ok')
 })

@@ -101,17 +101,17 @@ export function estiloDe(prefs) {
 /**
  * Colores de noche afinados a la paleta del panel (#0b1927 de fondo, azul
  * #168fff de acento): el agua y el suelo más hondos, las vías con un azul
- * frío que se lee sobre el negro, y los nombres claros sin deslumbrar.
+ * frío que se lee sobre el azul marino, y los nombres claros sin deslumbrar.
  */
 const COLORES_NOCHE = Object.freeze({
-  colorWater: '#07162a',
-  colorLand: '#101c2b',
-  colorGreenspace: '#112b26',
-  colorRoads: '#3b5069',
-  colorTrunks: '#4d7bb1',
-  colorMotorways: '#5b93d6',
-  colorPlaceLabels: '#e3ecf7',
-  colorRoadLabels: '#c3d3e5',
+  colorWater: '#173353',
+  colorLand: '#284664',
+  colorGreenspace: '#244659',
+  colorRoads: '#4b6d8f',
+  colorTrunks: '#6184a5',
+  colorMotorways: '#80a8cc',
+  colorPlaceLabels: '#d2dfed',
+  colorRoadLabels: '#bbd1e7',
   colorPointOfInterestLabels: '#9fb6cf',
 })
 

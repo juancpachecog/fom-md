@@ -1,0 +1,264 @@
+.dg-root {
+  width:100%;
+  max-width:1710px;
+  margin-inline:auto;
+  padding:12px 26px 28px 18px;
+  font-variant-numeric:tabular-nums;
+}
+.dg-directorio {container-type:inline-size}
+.dg-controles,.dg-contacto {
+  background:var(--e-sup);
+  border:1px solid var(--e-borde);
+  box-shadow:inset 0 1px 0 #ffffff09,var(--apariencia-sombra,var(--e-sombra-card));
+}
+[data-diseno=glass] .dg-controles {backdrop-filter:blur(24px) saturate(1.12)}
+.dg-controles {padding:12px 14px;border-radius:22px}
+.dg-barra,.dg-total,.dg-total h2,.dg-paginas,.dg-estado,.dg-persona,.dg-filtro,.dg-menu>* {display:flex;align-items:center}
+.dg-barra {gap:10px}
+.dg-barra .pnl-buscar {min-width:0;width:auto;max-width:590px;flex:1;margin-right:auto}
+.dg-barra .pnl-buscar input,#dg-opciones select {
+  width:100%;min-width:0;min-height:44px;font:inherit;font-size:14px;color:var(--e-texto);
+  border:1px solid var(--e-borde);background:var(--e-sup-baja);border-radius:14px;text-overflow:ellipsis;
+}
+.dg-barra .pnl-buscar input {padding-inline:40px 12px}
+.dg-filtro,.dg-total button,button.dg-persona,.dg-menu>* {
+  border:0;background:none;color:inherit;font:inherit;cursor:pointer;text-align:left;text-decoration:none;
+}
+.dg-barra .pnl-btn,.dg-filtro {min-height:44px;justify-content:center;gap:8px;padding:0 18px;border-radius:15px;font-size:14px;font-weight:590}
+.dg-filtro {background:var(--e-sup-alta);box-shadow:inset 0 0 0 1px var(--e-borde)}
+.dg-filtro:hover,.dg-filtro[aria-expanded=true] {background:var(--e-activo-sup);color:var(--e-activo-texto)}
+.dg-filtro b {font-size:12px}
+#dg-opciones:not([hidden]) {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:12px;margin-top:16px}
+#dg-opciones label {display:grid;gap:6px;color:var(--e-texto-2);font-size:13px}
+#dg-opciones select {padding:0 12px;color-scheme:dark;cursor:pointer}
+#dg-opciones small {grid-column:1/-1;color:var(--e-texto-2)}
+.dg-total {padding:20px 5px 14px;justify-content:space-between;gap:8px}
+.dg-total h2 {margin:0;gap:12px;font-size:19px;font-weight:650;letter-spacing:-.03em;line-height:1.25;flex-wrap:wrap}
+.dg-total small {font-size:13px;font-weight:460;color:var(--e-texto-2);letter-spacing:0}
+.dg-total button {color:var(--e-texto);font-size:14px;padding:6px}
+.dg-total>button:hover,button.dg-persona:hover b {text-decoration:underline;text-underline-offset:3px}
+.dg-directorio>.pnl-campo-error {padding-inline:22px}
+.dg-punto {display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--e-texto-3);flex:none}
+.dg-punto[data-estado=active] {background:var(--e-exito)}
+.dg-punto[data-estado=invited] {background:var(--e-info)}
+.dg-punto[data-estado=suspended] {background:var(--e-aviso)}
+.dg-punto[data-estado=revoked] {background:var(--e-texto-3);opacity:.72}
+.dg-galeria {
+  list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,315px),1fr));
+  align-items:stretch;gap:16px;margin:0;padding:0;
+}
+.dg-contacto {
+  --tinta:var(--e-info);
+  position:relative;min-width:0;display:flex;flex-direction:column;
+  align-items:center;text-align:center;padding:23px 18px 0;border-radius:24px;
+  background:radial-gradient(ellipse 74% 75% at 50% 0%,color-mix(in srgb,var(--tinta) 10%,transparent),transparent),var(--e-sup);
+}
+.dg-contacto[data-rol=conductor] {--tinta:var(--e-exito)}
+.dg-contacto[data-rol=admin_fom] {--tinta:#b49aec}
+.dg-contacto[data-rol=operator] {--tinta:var(--e-aviso)}
+.dg-contacto:focus-within,.dg-contacto:hover {border-color:color-mix(in srgb,var(--e-info) 50%,var(--e-borde))}
+.dg-contacto .dg-estado {position:absolute;top:19px;left:18px;gap:6px;font-size:12px;font-weight:500;color:var(--e-texto-2)}
+.dg-contacto .usr-mas.pnl-btn {
+  position:absolute;right:9px;top:7px;background:transparent;box-shadow:none;
+  border:0;border-radius:50%;padding:0;min-width:40px;height:40px;color:var(--e-texto-2);
+}
+.dg-contacto .usr-mas svg {transform:rotate(90deg)}
+.dg-contacto .usr-mas:is(:hover,[aria-expanded=true]) {background:var(--e-sup-alta);color:var(--e-texto)}
+.dg-persona {flex-direction:column;gap:12px;padding:0;max-width:100%;border-radius:12px}
+.dg-persona b {font-size:19px;font-weight:640;line-height:1.18;letter-spacing:-.025em;text-align:center;overflow-wrap:anywhere;max-width:100%}
+.dg-avatar {
+  width:68px;height:68px;flex:none;border-radius:50%;display:grid;place-items:center;
+  font-size:23px;font-weight:600;font-style:normal;letter-spacing:-.03em;
+  color:color-mix(in srgb,var(--tinta) 27%,var(--e-texto));
+  background:linear-gradient(155deg,color-mix(in srgb,var(--tinta) 42%,var(--e-sup-alta)),color-mix(in srgb,var(--tinta) 14%,var(--e-sup-baja)));
+  box-shadow:inset 0 0 0 1px #ffffff20,inset 0 1px 0 #ffffff18,0 4px 12px #0b0f171a;
+}
+.dg-correo {margin:5px 0 0;color:var(--e-texto-2);font-size:13px;line-height:1.4;overflow-wrap:anywhere;max-width:100%;text-decoration:none}
+.dg-correo:hover {text-decoration:underline;text-underline-offset:3px}
+.dg-contacto .dg-empresa {
+  width:100%;margin-top:auto;display:grid;align-items:center;grid-template-columns:34px minmax(0,1fr) auto;
+  gap:9px;padding:14px 0 16px;text-align:left;border-top:1px solid var(--e-borde);
+}
+.dg-contacto :is(.dg-correo,.dg-persona):has(+.dg-empresa) {margin-bottom:21px}
+.dg-logo {display:grid;place-items:center;background:var(--e-sup-baja);border-radius:10px;width:34px;height:34px;color:var(--e-texto-2);overflow:hidden}
+.dg-logo img {width:100%;height:100%;max-height:34px;object-fit:contain}
+.dg-logo img.fom-logo {width:23px;height:auto}
+.dg-empresa b,.dg-empresa small {display:block;overflow-wrap:anywhere;line-height:1.3}
+.dg-empresa b {font-weight:570;font-size:13px}
+.dg-empresa small {font-size:12px;color:var(--e-texto-2);margin-top:2px}
+.dg-rol {font-size:12px;font-weight:520;text-align:right;max-width:100px;line-height:1.3;color:color-mix(in srgb,var(--tinta) 35%,var(--e-texto))}
+.dg-paginas {gap:8px;padding:14px;font-size:13px;flex-wrap:wrap}
+.dg-paginas span {margin-right:auto}
+.usr-acciones-pop:has(.dg-menu) {background:var(--e-sup-alta);backdrop-filter:blur(30px);max-height:calc(100dvh - 24px);overflow:auto}
+.dg-menu>* {width:100%;min-height:40px;border-radius:10px;font-size:13px;gap:9px;padding:8px}
+.dg-menu>:hover {background:var(--e-activo-sup);color:var(--e-activo-texto)}
+.dg-menu .ico {flex:none}
+:is(.dg-root,.dg-menu) :is(button,select,a):focus-visible {outline:2px solid var(--e-info);outline-offset:1px}
+
+@container (max-width:660px) {
+  .dg-controles {padding:12px}
+  .dg-barra {display:grid;grid-template-columns:auto 1fr;gap:10px}
+  .dg-barra .pnl-buscar {grid-column:1/-1;width:100%;max-width:none}
+  .dg-barra .pnl-btn.primario,.dg-barra .dg-filtro {min-height:44px;padding-inline:12px;font-size:14px}
+  #dg-opciones:not([hidden]) {grid-template-columns:1fr}
+  .dg-total {padding:18px 4px 12px}
+  .dg-total h2 {font-size:17px;gap:7px}
+  .dg-total button {font-size:13px}
+  .dg-galeria {gap:12px}
+}
+@container (max-width:315px) {
+  .dg-contacto {padding:40px 14px 0}
+  .dg-contacto .dg-empresa {grid-template-columns:34px minmax(0,1fr)}
+  .dg-rol {grid-column:2;text-align:left;max-width:none}
+}
+@media(max-width:767px) {
+  .dg-root {padding:8px 12px 24px}
+  .dg-menu>* {min-height:44px}
+}
+
+/* Las dos vistas comparten orden, filtros y acciones. */
+.dg-total {flex-wrap:wrap;padding-block:14px}
+.dg-total h2 {flex:1;min-width:0}
+.dg-total>button {order:1}
+.dg-vistas {display:flex;align-items:center;gap:3px;order:2;background:var(--e-sup-baja);padding:4px;border-radius:15px;box-shadow:inset 0 0 0 1px var(--e-borde)}
+.dg-vistas button {min-height:34px;display:flex;align-items:center;justify-content:center;gap:7px;border-radius:11px;padding:6px 13px;font-size:13px;font-weight:550;color:var(--e-texto-2)}
+.dg-vistas button[aria-pressed=true] {background:var(--e-activo-sup);box-shadow:inset 0 0 0 1px #ffffff19;color:var(--e-activo-texto)}
+.dg-vistas button:hover:not([aria-pressed=true]) {background:var(--e-sup-alta)}
+.dg-galeria>li,.dg-listado>li {min-width:0;list-style:none}
+button.dg-contacto {font:inherit;color:inherit;cursor:pointer;width:100%;height:100%;line-height:1.35}
+.dg-compania .dir-estado {position:absolute;top:17px;left:18px;display:inline-flex;align-items:center;gap:6px;color:var(--e-texto-2);font-size:12px}
+.dg-compania[data-activa=true] {--tinta:var(--e-exito)}
+.dg-compania[data-activa=false] {--tinta:var(--e-aviso)}
+.dg-galeria .dg-compania {display:grid;grid-template-columns:1fr auto;grid-template-rows:auto 1fr auto;justify-items:center;padding-top:34px}
+.dg-compania .dir-logo {height:68px;width:68px;font-size:22px;border-radius:20px;grid-column:1/-1}
+.dg-nombre {display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}
+.dg-nombre b {font-size:19px;line-height:1.2;letter-spacing:-.025em;font-weight:650}
+.dg-nombre small,.dg-km {font-size:13px;color:var(--e-texto-2)}
+.dg-galeria .dg-nombre {margin:10px 0 18px;grid-column:1/-1;align-self:start;width:100%}
+.dg-tipo,.dg-abrir {display:flex;align-items:center;gap:7px;font-size:13px;font-weight:520;color:var(--e-texto-2)}
+.dg-abrir {color:var(--e-activo-texto);justify-content:flex-end}
+.dg-abrir svg,.dg-vehiculo .dg-empresa>svg {transform:rotate(180deg)}
+.dg-galeria .dg-compania :is(.dg-tipo,.dg-abrir) {border-top:1px solid var(--e-borde);width:100%;padding:16px 0}
+.dg-deuda {padding:20px 4px;display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--e-texto)}
+.dg-galeria .dg-vehiculo {padding-top:47px}
+.dg-vehiculo[data-senal=en_marcha] {--tinta:var(--e-exito)}
+.dg-vehiculo[data-senal=sin_senal],.dg-vehiculo[data-senal=sin_ubicacion] {--tinta:var(--e-aviso)}
+.dg-vehiculo[data-senal=sin_gps] {--tinta:var(--e-texto-2)}
+.dg-vehiculo .dg-punto {background:var(--tinta)}
+.dg-galeria .dg-vehiculo .dg-estado {max-width:calc(100% - 129px);top:14px;text-align:left;min-height:18px}
+.dg-galeria .dg-km {position:absolute;right:18px;top:15px;font-size:12px}
+.dg-foto {width:min(100%,215px);display:grid;place-items:center}
+.dg-vehiculo .dg-empresa>svg {color:var(--e-texto-2)}
+.dg-listado {list-style:none;margin:0;padding:6px 12px;background:var(--e-sup);border:1px solid var(--e-borde);border-radius:22px;box-shadow:var(--apariencia-sombra,var(--e-sombra-card))}
+.dg-listado>li+li {border-top:1px solid var(--e-borde)}
+.dg-listado .dg-contacto {
+  display:grid;align-items:center;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 106px 42px;
+  background:transparent;box-shadow:none;border:0;border-radius:14px;text-align:left;padding:13px 12px;
+}
+.dg-listado .dg-contacto:is(:hover,:focus-within) {background:color-mix(in srgb,var(--e-info) 9%,transparent)}
+.dg-listado .dg-contacto :is(.dg-estado,.usr-mas,.dir-estado) {position:static;grid-column:3;grid-row:1/3}
+.dg-listado .dg-contacto .usr-mas {grid-column:4}
+.dg-listado .dg-persona {display:grid;grid-template-columns:46px minmax(0,1fr);gap:12px;justify-items:start;align-self:end;grid-area:1/1;position:static}
+.dg-listado .dg-persona b {text-align:left;font-size:15px}
+.dg-listado .dg-avatar {position:absolute;left:12px;top:50%;transform:translateY(-50%);width:46px;height:46px;font-size:16px}
+.dg-listado .dg-persona b {grid-column:2}
+.dg-listado .dg-correo {grid-area:2/1;align-self:start;margin:0 0 0 58px;font-size:13px;text-align:left}
+.dg-listado .dg-contacto .dg-empresa {grid-area:1/2/3/3;border:0;margin:0;padding:0}
+.dg-listado .dg-contacto:not(button) {row-gap:4px;min-height:74px}
+.dg-listado .dg-contacto:not(button) .dg-correo {margin-bottom:0}
+.dg-listado .dg-contacto.dg-compania {grid-template-columns:52px minmax(0,1fr) minmax(0,.55fr) 125px 90px}
+.dg-listado .dg-compania .dir-logo {grid-column:1;width:48px;height:48px;border-radius:14px;font-size:16px}
+.dg-listado .dg-compania .dir-estado {grid-area:1/4}
+.dg-listado .dg-nombre b {font-size:15px}
+.dg-listado .dg-contacto.dg-vehiculo {grid-template-columns:84px minmax(0,1fr) minmax(0,1.15fr) minmax(0,.65fr) 110px}
+.dg-listado .dg-vehiculo .dg-estado {grid-area:1/4}
+.dg-listado .dg-vehiculo .dg-km {grid-area:1/5;text-align:right}
+.dg-listado .dg-vehiculo .dg-empresa {grid-area:1/3;grid-template-columns:34px minmax(0,1fr)}
+.dg-listado .dg-vehiculo .dg-empresa>svg {display:none}
+@container (max-width:850px) {
+  .dg-barra-flota {display:grid;grid-template-columns:auto auto 1fr;gap:8px}
+  .dg-barra-flota .pnl-buscar {grid-column:1/-1;width:100%;max-width:none}
+  .dg-listado .dg-contacto .dg-empresa {grid-template-columns:1fr}
+  .dg-listado .dg-empresa .dg-logo,.dg-listado .dg-empresa small:not(.dg-vehiculo *) {display:none}
+  .dg-listado .dg-contacto .dg-rol {text-align:left;max-width:none}
+  .dg-listado .dg-contacto.dg-vehiculo {grid-template-columns:65px minmax(0,1fr) minmax(0,1fr) 105px}
+  .dg-listado .dg-vehiculo .dg-estado {grid-area:1/4;align-self:end}
+  .dg-listado .dg-vehiculo .dg-km {grid-area:2/4;align-self:start;text-align:left}
+  .dg-listado .dg-vehiculo :is(.dg-foto,.dg-nombre,.dg-empresa) {grid-row:1/3}
+}
+@container (max-width:660px) {
+  .dg-total {padding:12px 2px}
+  .dg-total h2 {display:grid;gap:3px}
+  .dg-total>button {order:3;width:100%;padding:0;font-size:13px}
+  .dg-vistas button {min-height:37px;width:42px;padding:6px}
+  .dg-vistas button span {display:none}
+  .dg-barra-flota .pnl-btn,.dg-barra-flota .dg-filtro,.dg-barra-flota .pnl-btn.primario {min-width:0;font-size:13px;padding-inline:7px;gap:4px;white-space:normal}
+  .dg-barra-flota .tel-catalogo span,.dg-barra-flota .av-sufijo {display:none}
+  .dg-listado {padding:0 8px}
+  .dg-listado .dg-contacto {padding:14px 6px;gap:5px 8px;grid-template-columns:minmax(0,1fr) 42px}
+  .dg-listado .dg-contacto .usr-mas {grid-area:1/2/3/3}
+  .dg-listado .dg-persona {grid-template-columns:37px minmax(0,1fr);gap:9px}
+  .dg-listado .dg-avatar {left:6px;top:15px;transform:none;width:37px;height:37px;font-size:13px}
+  .dg-listado .dg-correo {margin-left:46px;font-size:12px}
+  .dg-listado .dg-contacto:not(button) .dg-empresa {grid-area:3/1/4/3;padding-left:46px;gap:3px}
+  .dg-listado .dg-contacto:not(button) .dg-estado {grid-area:3/1/4/3;justify-self:end;align-self:end;font-size:12px}
+  .dg-listado .dg-contacto:not(button) .dg-rol {max-width:calc(100% - 90px)}
+  .dg-listado .dg-contacto.dg-compania {grid-template-columns:44px minmax(0,1fr) auto;gap:5px 10px}
+  .dg-listado .dg-compania .dir-logo {grid-area:1/1/3/2;width:42px;height:42px}
+  .dg-listado .dg-compania .dir-estado {grid-area:2/3;justify-self:end}
+  .dg-listado .dg-compania .dg-nombre {grid-area:1/2/2/4}
+  .dg-listado .dg-compania .dg-tipo {grid-area:2/2;font-size:12px}
+  .dg-listado .dg-compania .dg-abrir {display:none}
+  .dg-listado .dg-contacto.dg-vehiculo {grid-template-columns:70px minmax(0,1fr);gap:6px 12px}
+  .dg-listado .dg-vehiculo .dg-foto {grid-area:1/1/3/2}
+  .dg-listado .dg-vehiculo .dg-nombre {grid-area:1/2}
+  .dg-listado .dg-vehiculo .dg-empresa {grid-area:2/2;gap:2px}
+  .dg-listado .dg-vehiculo .dg-estado {grid-area:3/2;font-size:12px}
+  .dg-listado .dg-vehiculo .dg-km {grid-area:3/1;font-size:11px;text-align:center}
+}
+
+.dg-personal .dg-persona,.dg-personal .dg-empresa a {color:inherit;text-decoration:none}
+.dg-personal .dg-persona:hover b,.dg-personal .dg-empresa a:hover {text-decoration:underline;text-underline-offset:3px}
+.dg-pendiente {color:var(--e-aviso);font-size:13px;text-decoration:none;margin-bottom:13px}
+.dg-listado .dg-pendiente {grid-column:2;justify-self:start;margin:0}
+@container (max-width:780px) {
+  .dg-barra-equipo {display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:7px}
+  .dg-barra-equipo .pnl-buscar {grid-column:1/-1;width:100%;max-width:none}
+  .dg-barra-equipo:not(:has(.primario)) {grid-template-columns:1fr 1fr}
+  .dg-barra-equipo .dg-exportar span {display:none}
+  .dg-barra-equipo .dg-exportar {padding-inline:12px}
+  .dg-barra-equipo .dg-filtro,.dg-barra-equipo .pnl-btn.primario {padding-inline:8px;font-size:13px;gap:4px}
+}
+@container (max-width:325px) {
+  .dg-barra-equipo {grid-template-columns:1fr 1fr}
+  .dg-barra-equipo .primario {grid-column:1/-1}
+}
+
+.dg-flota .dg-aviso-doc {color:var(--e-aviso);font-weight:520}
+.dg-flota .vm-lista {position:relative}
+.dg-flota .vm-lista-el {position:absolute;inset:0 8px auto}
+.dg-flota .vm-lista .dg-contacto {padding-block:10px}
+.dg-flota .vm-lista :is(.dg-nombre,.dg-empresa,.dg-empresa>span) {min-width:0}
+.dg-flota .vm-lista :is(.dg-nombre,.dg-empresa) :is(b,small),.dg-flota .vm-lista .dg-km {
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;
+}
+
+.dg-pendiente {display:flex;flex-wrap:wrap;gap:8px}
+.dg-pendiente a {color:inherit}
+.dg-flota :is(.dg-listado,.dg-galeria)>li:has(.usr-mas) {position:relative}
+.dg-flota .dg-listado.vm-lista>li:has(.usr-mas) {position:absolute}
+.dg-flota li>.usr-mas.pnl-btn {
+  position:absolute;right:6px;top:3px;border:0;background:transparent;box-shadow:none;
+  width:40px;min-height:40px;display:grid;place-items:center;color:var(--e-texto-2);
+}
+.dg-flota li>.usr-mas svg {transform:rotate(90deg)}
+.dg-flota li>.usr-mas:is(:hover,[aria-expanded=true]) {background:var(--e-sup-alta);color:var(--e-texto)}
+.dg-flota .dg-galeria li:has(.usr-mas) .dg-km {right:52px}
+.dg-flota .dg-galeria li:has(.usr-mas) .dg-estado {max-width:calc(100% - 152px)}
+.dg-flota .dg-listado li:has(.usr-mas) .dg-contacto {padding-right:50px}
+.dg-flota .dg-listado li>.usr-mas {top:50%;transform:translateY(-50%)}
+@container (max-width:660px) {
+  .dg-flota .dg-listado li>.usr-mas {top:5px;right:0;transform:none}
+  .dg-flota .dg-listado li:has(.usr-mas) .dg-contacto {padding-right:6px}
+  .dg-flota .dg-listado li:has(.usr-mas) .dg-nombre {padding-right:36px}
+}

@@ -29,6 +29,13 @@ export const nombreDocumentoUsuario = tipo => ({
 /** Solo los campos modificados; los que el directorio no entrega se conservan. */
 export function cambiosDatosUsuario(borrador, persona) {
   const patch = {}
+  if (borrador.nombre !== undefined) {
+    const nombre = String(borrador.nombre).trim()
+    if (nombre !== String(persona.nombre ?? '').trim()) {
+      if (nombre.length < 2 || nombre.length > 120) throw new Error('El nombre debe tener entre 2 y 120 caracteres.')
+      patch.nombre = nombre
+    }
+  }
   for (const [campo, anterior] of [
     ['cedula', persona.cedula], ['telefono', persona.telefono],
     ['direccion', persona.direccion], ['nacimiento', persona.fechaNacimiento],

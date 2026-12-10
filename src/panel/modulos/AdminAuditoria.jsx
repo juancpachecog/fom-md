@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useVistaTelefono } from '../comp/movil-navegacion'
+import { DetalleAdaptable } from '../comp/DetalleAdaptable'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
 import {
@@ -42,19 +44,23 @@ const TIPOS = {
 const ACCION = {
   created: ['creado', 'verde'], transitioned: ['cambió de estado', 'azul'], updated: ['editado', 'azul'],
   revoked: ['revocado', 'ambar'], assigned: ['asignado', 'azul'], read: ['leído', 'gris'],
-  reset: ['reiniciado', 'azul'], replaced: ['reemplazado', 'azul'], self_update: ['actualizado por la persona', 'gris'],
+  reset: ['reiniciado', 'azul'], handover_approved: ['entrega aprobada', 'verde'], replaced: ['reemplazado', 'azul'], self_update: ['actualizado por la persona', 'gris'],
   archived: ['archivado', 'ambar'], installed: ['instalado', 'verde'], removed: ['desmontado', 'ambar'],
 }
 const ENTIDAD = {
+  driver_assignment: 'Asignación de conductor', gps_function_preferences: 'Preferencias de GPS',
+  vehicle_transfer: 'Transferencia de vehículo', vehicle_transfer_handover: 'Entrega del vehículo',
   work_order: 'Orden de trabajo', vehicle_driver_assignment: 'Asignación de conductor', user_credential: 'Clave',
   user_profile: 'Perfil', notification: 'Aviso', vehicle: 'Vehículo', tenant: 'Empresa', user: 'Persona',
   membership: 'Membresía', document: 'Documento', gps_device: 'Equipo GPS', alert_rule: 'Regla',
 }
+const nombreEvento = (valor) => String(valor ?? '').replaceAll('_', ' ')
+const objetivo = (texto) => String(texto ?? '').replace(/^([a-z_]+)(?= |$)/, clave => ENTIDAD[clave] ?? clave)
 const vista = (tipo) => {
   if (TIPOS[tipo]) return TIPOS[tipo]
   const [ent, acc] = String(tipo).split('.')
-  const [t, c] = ACCION[acc] ?? [acc ?? tipo, 'gris']
-  return { t: `${ENTIDAD[ent] ?? ent} ${t}`, i: 'auditoria', c }
+  const [t, c] = ACCION[acc] ?? [nombreEvento(acc), 'gris']
+  return { t: `${ENTIDAD[ent] ?? nombreEvento(ent)} ${t}`, i: 'auditoria', c }
 }
 
 // Los eventos se agrupan en categorías para filtrarlos de un clic.
@@ -79,7 +85,13 @@ export default function AdminAuditoria() {
   const [categoria, setCategoria] = useState('')
   const [empresaId, setEmpresaId] = useState('')
   const [q, setQ] = useState('')
+  const telefono = useVistaTelefono()
   const [seleccionId, setSeleccionId] = useState(null)
+  const [viendoDetalle, setViendoDetalle] = useState(false)
+  function seleccionar(id) {
+    setSeleccionId(id)
+    setViendoDetalle(telefono)
+  }
 
   const { datos, estado, error, recargar } = useDatos(() => cargar(empresaId, q), [empresaId, q])
 
@@ -89,7 +101,7 @@ export default function AdminAuditoria() {
     () => (categoria ? todos.filter((a) => categoriaDe(a.tipo) === categoria) : todos),
     [todos, categoria],
   )
-  const seleccion = visibles.find((a) => a.id === seleccionId) ?? visibles[0] ?? null
+  const seleccion = visibles.find((a) => a.id === seleccionId) ?? (telefono ? null : visibles[0]) ?? null
 
   // Agrupados por día, del más reciente al más antiguo.
   const dias = useMemo(() => {
@@ -166,11 +178,13 @@ export default function AdminAuditoria() {
                       {eventos.map((a) => {
                         const v = vista(a.tipo)
                         return (
-                          <article key={a.id} className={`mnt-order adm-item${seleccion?.id === a.id ? ' sel' : ''}`} onClick={() => setSeleccionId(a.id)}>
+                          <article key={a.id} className={`mnt-order adm-item${seleccion?.id === a.id ? ' sel' : ''}`} role="button" tabIndex={0} aria-haspopup={telefono ? 'dialog' : undefined}
+                            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); seleccionar(a.id) } }}
+                            onClick={() => seleccionar(a.id)}>
                             <div className="mnt-thumb"><Icono nombre={v.i} tam={26} /></div>
                             <div className="mnt-order-copy">
                               <span>{a.actorNombre}{a.empresaNombre ? ` · ${a.empresaNombre}` : ''}</span>
-                              <h3>{a.objetivo}</h3>
+                              <h3>{objetivo(a.objetivo)}</h3>
                               <div><Tag color={v.c}>{v.t}</Tag></div>
                             </div>
                             <span className="adm-hora">{f.hora(a.fecha)}</span>
@@ -182,7 +196,7 @@ export default function AdminAuditoria() {
                 ))}
               </Tarjeta>
 
-              <aside className="adm-panel">
+              <DetalleAdaptable titulo="Detalle del evento" telefono={telefono} abierto={viendoDetalle && !!seleccion} alCerrar={() => setViendoDetalle(false)}>
                 {seleccion ? (
                   <div className="adm-detalle">
                     <div className="adm-cab">
@@ -192,7 +206,7 @@ export default function AdminAuditoria() {
                     <Datos items={[
                       { etiqueta: 'Fecha y hora', valor: f.fechaHora(seleccion.fecha) },
                       { etiqueta: 'Quién', valor: seleccion.actorNombre },
-                      { etiqueta: 'Sobre qué', valor: seleccion.objetivo },
+                      { etiqueta: 'Sobre qué', valor: objetivo(seleccion.objetivo) },
                       { etiqueta: 'Empresa', valor: seleccion.empresaNombre || '—' },
                     ]} />
                     <div className="adm-sigue">
@@ -220,7 +234,7 @@ export default function AdminAuditoria() {
                 ) : (
                   <Vacio icono="auditoria" titulo="Elige un evento" texto="Aquí verás el detalle y podrás seguir a la persona o a la empresa." />
                 )}
-              </aside>
+              </DetalleAdaptable>
             </div>
           </>
         )}

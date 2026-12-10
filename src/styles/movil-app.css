@@ -2,9 +2,8 @@
    LA WEB EN EL TELÉFONO, IGUAL QUE LA APP (T-54)
    ------------------------------------------------------------
    Solo bajo 768 px y solo dentro de la consola. `data-movil` lo pone
-   Consola.jsx con el mismo corte (useEsMovil): «pestana» en las pantallas
-   de la barra de abajo y «pila» en las empujadas (fichas, Reportes…).
-   Medidas de la app: encabezado-fom.tsx, screen-header.tsx y app-tab-bar.tsx.
+   Consola.jsx con el mismo corte (useEsMovil). El menú vive en la
+   cabecera y las fichas conservan su botón para volver.
    En la computadora nada de esto aplica.
    Los valores salen de los tokens de la app (tokens-app.css, T-152).
    ============================================================ */
@@ -64,9 +63,7 @@
     background: var(--app-fondo-pantalla), var(--app-fondo);
     background-attachment: fixed;
   }
-  /* Que nada quede debajo de la barra de abajo (64 + aire + borde del teléfono). */
-  .pnl.fom-dark[data-movil="pestana"] .pnl-main { padding-bottom: calc(var(--app-dock-zona) + 20px + env(safe-area-inset-bottom)); }
-  .pnl.fom-dark[data-movil="pila"] .pnl-main { padding-bottom: calc(var(--app-esp-xl) + env(safe-area-inset-bottom)); }
+  .pnl.fom-dark[data-movil] .pnl-main { padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 
   /* ---- La barra de arriba: UNA sola pieza de 52 px en todas las pantallas ----
      ☰ o atrás (44) · el nombre de la pantalla con la empresa debajo · la campana o el
@@ -177,57 +174,6 @@
   .pnl.fom-dark[data-movil] .pnl-side { z-index: 50; }
   .pnl.fom-dark[data-movil] .pnl-velo { z-index: 45; }
 
-  /* ---- Barra de abajo (el dock) ---- */
-  .mv-dock-zona {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 30;
-    padding: var(--app-dock-margen) var(--app-dock-lado) calc(var(--app-dock-margen) + env(safe-area-inset-bottom));
-    /* Mismo fondo que la pantalla: lo que flota es la barra, no la zona. */
-    background: var(--app-fondo);
-  }
-  /* En Glass la zona es transparente y debajo sigue el degradado. */
-  .pnl.fom-dark[data-diseno="glass"] .mv-dock-zona { background: transparent; }
-  .mv-dock {
-    height: var(--app-dock-alto);
-    display: flex;
-    align-items: stretch;
-    border: var(--app-borde-hairline) solid var(--app-borde);
-    border-radius: var(--app-dock-radio);
-    background: var(--app-sup);
-    box-shadow: var(--app-sombra-flotante);
-    backdrop-filter: var(--apariencia-blur);
-  }
-  .mv-pestana {
-    flex: 1;
-    min-width: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: var(--app-dock-hueco);
-    padding: 0 2px;
-    color: var(--app-texto-3);
-    text-decoration: none;
-    -webkit-tap-highlight-color: transparent;
-  }
-  .mv-pildora {
-    width: var(--app-dock-pildora-ancho);
-    height: var(--app-dock-pildora-alto);
-    border-radius: calc(var(--app-dock-pildora-alto) / 2);
-    display: grid;
-    place-items: center;
-    transition: background-color var(--app-d-base) var(--app-curva), transform var(--app-d-rapido) ease;
-  }
-  .mv-pestana:active .mv-pildora { transform: scale(.94); }
-  .mv-pildora > :is(svg, .ico) { width: var(--app-dock-icono); height: var(--app-dock-icono); }
-  .mv-pestana.activa { color: var(--app-activo-texto); }
-  .mv-pestana.activa .mv-pildora { background: var(--app-activo-sup); }
-  .mv-etiqueta { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font: var(--app-dock-etiqueta); }
-  .pnl.fom-dark[data-diseno] .mv-pestana:focus-visible { outline-offset: -4px; border-radius: 22px; }
-
   /* ---- Contenido: título, bajada, márgenes y botones de la app ---- */
   /* El título arranca 20 px bajo la barra, con 4 px más a los lados (TituloPantalla). */
   .pnl.fom-dark[data-movil] .pnl-cab { padding: calc(var(--app-titulo-arriba) + 6px) calc(var(--app-esp-lg) + 4px) var(--app-esp-lg); gap: 14px; }
@@ -270,9 +216,9 @@
   /* Buscador, chips, capas y avisos de Centro de control: sus medidas viven en control-map.css
      (bloque «TELÉFONO»), contadas desde el pie de esta barra. */
   /* Empujada sobre un mapa: sin franja abajo, el mapa llega al borde. */
-  .pnl.fom-dark[data-movil="pila"][data-screen="/mapa"] .pnl-main { padding-bottom: 0; }
+  .pnl.fom-dark[data-movil][data-screen="/mapa"] .pnl-main { padding-bottom: 0; }
 
-  /* Mi perfil es pestaña: su enlace «Inicio» sobra con la barra de abajo. */
+  /* Mi perfil ya tiene acceso al menú superior. */
   .pnl.fom-dark[data-movil] .usr-propio .usr-regreso { display: none; }
 }
 
@@ -294,9 +240,9 @@
 .mv-salir-acciones .pnl-btn { flex: 1; min-height: var(--app-boton-alto); margin: 0; justify-content: center; }
 
 @media (prefers-reduced-motion: reduce) {
-  .mv-pildora, .mv-barra-boton { transition: none; }
-  .mv-pestana:active .mv-pildora, .mv-barra-boton:active { transform: none; }
+  .mv-barra-boton { transition: none; }
+  .mv-barra-boton:active { transform: none; }
 }
 @media print {
-  .mv-barra, .mv-dock-zona, .mv-perfil-pie { display: none !important; }
+  .mv-barra, .mv-perfil-pie { display: none !important; }
 }

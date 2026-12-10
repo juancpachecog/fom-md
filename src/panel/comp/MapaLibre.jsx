@@ -4,6 +4,8 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { vehicleMarkerSvg, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
+import useGruposVehiculos from './useGruposVehiculos'
+import { aplicarGrupoAlMarcador, ZOOM_MAXIMO_GRUPOS } from './gruposVehiculos'
 import { pintarCola, pintarRuta } from './rutaLeaflet'
 import '../../styles/fleet-map.css'
 
@@ -127,6 +129,7 @@ export default function MapaLibre({
   alElegirViaje,
   alVerRecorrido,
   espacioFicha = false,
+  agruparVehiculos = false,
   alto = 'clamp(320px, 52vh, 560px)',
 }) {
   const contenedor = useRef(null)
@@ -143,6 +146,8 @@ export default function MapaLibre({
   paradasRef.current = paradas
   const vehiculosRef = useRef(vehiculos)
   vehiculosRef.current = vehiculos
+  const alSeleccionarRef = useRef(alSeleccionar)
+  alSeleccionarRef.current = alSeleccionar
   const rutaCapa = useRef(null)
   const resaltarRef = useRef(null)
   const viajeActivoRef = useRef(viajeActivo)
@@ -271,7 +276,10 @@ export default function MapaLibre({
           const previa = m.getLatLng()
           if (previa.lat !== v.lat || previa.lng !== v.lng) {
             animaciones.current.get(v.id)?.()
-            animaciones.current.set(v.id, deslizar(m, [v.lat, v.lng]))
+            animaciones.current.delete(v.id)
+            const posicion = [v.lat, v.lng]
+            if (estadoUnidad(v).clave === 'en_marcha') animaciones.current.set(v.id, deslizar(m, posicion))
+            else m.setLatLng(posicion)
           }
           m.setIcon(iconoUnidad(v, sel))
         }
@@ -300,12 +308,44 @@ export default function MapaLibre({
         // Una sola unidad: centrarla a un zoom de ciudad. Encuadrar «los
         // límites» de un único punto depende del tamaño que tenga el lienzo
         // en ese instante y en pantallas anchas salía medio continente.
-        if (puntos.length === 1) mapa.current.setView(puntos[0], 13)
+        const panel = contenedor.current.closest('.control-map')?.querySelector('.cc-explorador')
+        if (panel?.offsetWidth) mapa.current.fitBounds(puntos, { paddingTopLeft: [panel.offsetLeft + panel.offsetWidth + 24, 54], paddingBottomRight: [100, 54], maxZoom: 13 })
+        else if (puntos.length === 1) mapa.current.setView(puntos[0], 13)
         else mapa.current.fitBounds(puntos, { padding: [48, 48], maxZoom: 12 })
         encuadrado.current = true
       }
     }
   }, [vehiculos, seleccionado, alSeleccionar, esquema])
+
+  useGruposVehiculos(agruparVehiculos, true, vehiculos, seleccionado, () => {
+    const m = mapa.current
+    if (!m) return null
+    return {
+      vista: () => ({ zoom: m.getZoom(), latitud: m.getCenter().lat, escalaTesela: 2 }),
+      escuchar: (actualizar) => {
+        m.on('moveend', actualizar)
+        return () => m.off('moveend', actualizar)
+      },
+      montar: (elemento, grupo) => {
+        L.DomEvent.disableClickPropagation(elemento)
+        L.DomEvent.disableScrollPropagation(elemento)
+        const icon = L.divIcon({ className: 'fleet-group-anchor', html: elemento, iconSize: [0, 0] })
+        const marcador = L.marker([grupo.lat, grupo.lng], { icon, keyboard: false, zIndexOffset: 500 }).addTo(m)
+        return {
+          mover: ({ lat, lng }) => marcador.setLatLng([lat, lng]),
+          quitar: () => marcador.remove(),
+        }
+      },
+      ocultar: (id, oculto) => {
+        const marcador = marcadores.current.get(id)
+        if (marcador) aplicarGrupoAlMarcador(marcador, oculto)
+      },
+      acercar: ({ lat, lng }) => m.setView([lat, lng], Math.min(ZOOM_MAXIMO_GRUPOS, m.getZoom() + 3), {
+        animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      }),
+      elegir: (id) => alSeleccionarRef.current?.(id),
+    }
+  })
 
   // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom). Los refrescos de la flota
   // no mueven nada: la vista solo la mueve quien la usa.
@@ -369,6 +409,11 @@ export default function MapaLibre({
   // Llevar la vista a un punto (una parada o un viaje de la lista)
   useEffect(() => {
     if (!mapa.current || !foco) return
+    if (foco.flota && foco.limites.length) {
+      const panel = contenedor.current.closest('.control-map')?.querySelector('.cc-explorador')
+      mapa.current.fitBounds(foco.limites, { paddingTopLeft: [(panel?.offsetLeft ?? 0) + (panel?.offsetWidth ?? 0) + 24, 54], paddingBottomRight: [100, 54], maxZoom: 13, animate: false })
+      return
+    }
     if (foco.limites?.length > 1) {
       const ancho = mapa.current.getSize().x
       mapa.current.fitBounds(L.latLngBounds(foco.limites), { paddingTopLeft: [ancho > 600 ? 440 : 30, 110], paddingBottomRight: [60, 80], maxZoom: 17, duration: 0.8 })
@@ -393,7 +438,7 @@ export default function MapaLibre({
       const orden = [...vehiculos].sort((a, b) => Number(b.id === seleccionado) - Number(a.id === seleccionado))
       orden.filter(validPosition).forEach(v => {
         const elemento = marcadores.current.get(v.id)?.getElement()
-        if (!elemento) return
+        if (!elemento || elemento.classList.contains('en-grupo-vehiculos')) return
         const p = m.latLngToContainerPoint([v.lat, v.lng])
         const caja = { x: p.x + 20, y: p.y - 37, w: 125, h: 48 }
         const choque = cajas.some(c => caja.x < c.x + c.w && caja.x + caja.w > c.x && caja.y < c.y + c.h && caja.y + caja.h > c.y)

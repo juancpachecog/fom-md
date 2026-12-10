@@ -4,10 +4,8 @@ import { esAdminFom } from '../roles'
 /**
  * LA WEB EN EL TELÉFONO, igual que la app.
  *
- * Bajo 768 px la consola deja el menú lateral y la barra de arriba y usa las
- * piezas de la app: la cápsula arriba, la barra de pestañas abajo y, en las
- * pantallas que no son pestaña, el botón atrás con su título. Aquí vive lo que
- * decide QUÉ se ve; las piezas están en movil-piezas.jsx.
+ * Bajo 768 px el menú lateral se abre desde la cabecera. Cada sección lleva
+ * su título y las fichas conservan además el botón para volver.
  */
 
 /** El mismo corte que el CSS (movil-app.css): si no coinciden, se ven las dos navegaciones. */
@@ -114,16 +112,16 @@ export function tituloDe(pathname, menu, pestanas) {
 }
 
 /**
- * Lo que no cabe en la barra de abajo, para la sección «Accesos» de Mi perfil
+ * Accesos secundarios que también se muestran en Mi perfil
  * (como panel/mas.tsx de la app). Sale del MISMO menú que el lateral: lo que
  * se puede abrir en la computadora también se puede abrir en el teléfono.
  */
 export function accesosDe(menu, pestanas) {
-  const enBarra = new Set(pestanas.map(p => p.a))
+  const principales = new Set(pestanas.map(p => p.a))
   const vistos = new Set()
   const accesos = []
   for (const it of menu.flatMap(g => g.items)) {
-    if (enBarra.has(it.a) || vistos.has(it.a)) continue
+    if (principales.has(it.a) || vistos.has(it.a)) continue
     vistos.add(it.a)
     accesos.push(it)
   }
@@ -141,7 +139,7 @@ export function useMovil() {
 /**
  * «Estoy en la vista de teléfono»: LA condición para que un módulo pinte su
  * versión de la app. Manda lo que decidió Consola —la misma que pinta la
- * cápsula y la barra de pestañas—, así nunca sale la cápsula del teléfono con
+ * cabecera y el menú—, así nunca sale la cápsula del teléfono con
  * una pantalla de escritorio dentro. Fuera de Consola, el ancho de la ventana.
  */
 export function useVistaTelefono() {

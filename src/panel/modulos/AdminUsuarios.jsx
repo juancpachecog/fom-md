@@ -1,12 +1,16 @@
+import SelectorAsignacion from '../comp/SelectorAsignacion'
+import { VistaDirectorio, useVistaDirectorio } from '../comp/VistaDirectorio'
+import Avatar from '../comp/Avatar'
 import { useState } from 'react'
-import { rangoRol } from '../roles'
-import { REGLAS_CLAVE, validarClave } from '../../lib/clave'
+import { esAdminFom, rangoRol } from '../roles'
+import { retirarRegistro, revisarRetirada } from '../datos/cicloDatos'
+import { REGLAS_CLAVE, validarClave, generarClaveTemporal } from '../../lib/clave'
 import { Link, useSearchParams } from 'react-router-dom'
 import repo, { DIRECTORIO_REAL } from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
 import {
-  Buscador, Cabecera, Campo, Cargando, Chips, ErrorCarga, Kpi, Modal, Tag, Tarjeta, Vacio,
+  Buscador, Campo, Cargando, ErrorCarga, Modal, Vacio,
 } from '../comp/ui'
 import * as f from '../datos/formato'
 import { ROLES_ASIGNABLES, etiquetaRol, puedeGestionarA } from '../datos/catalogos'
@@ -16,7 +20,6 @@ import AccionesUsuario from '../comp/AccionesUsuario'
 import { useConfirmar } from '../comp/Confirmar'
 import { useVistaTelefono } from '../comp/movil-navegacion'
 import UsuariosMovil from './UsuariosMovil'
-import { PastillaManejo } from '../comp/ManejoConductor'
 import './usuarios-perfil.css'
 import '../../styles/movil-modulos.css'
 
@@ -130,43 +133,19 @@ export default function AdminUsuarios() {
       setParametros(siguientes, { replace: true })
     }
   }
-  const esMovil = useVistaTelefono()
-
   const { datos, estado, error, recargar } = useDatos(() => cargar(empresaId), [empresaId])
   const cuenta = useAccionesCuenta({ actor, alCambiar: recargar })
   const { aviso, restablecerClave, aDesempleados, eliminarDefinitivo, suspender, reactivar, revocarAcceso } = cuenta
 
   return (
     <>
-      <Cabecera
-        titulo="Usuarios"
-        bajada={esMovil ? 'La gente de tu empresa.' : `Personal de ${actor?.empresa || 'tu empresa'}. Consulta sus roles, unidades y documentos.`}
-      >
-        {/* En el teléfono «Exportar» va en la hoja de filtros: arriba solo queda «Nuevo usuario». */}
-        {!esMovil && <button
-          type="button"
-          className="pnl-btn"
-          onClick={() => exportarCSV(datos?.lista ?? [])}
-          disabled={(datos?.lista ?? []).length === 0}
-        >
-          <Icono nombre="descargar" tam={16} />
-          Exportar
-        </button>}
-        {(datos?.lista?.alcance?.administrable ?? true) && (
-          <button type="button" className="pnl-btn primario" onClick={() => setCreando(true)} aria-label="Nuevo usuario">
-            <Icono nombre="mas" tam={16} />
-            {/* En el teléfono, «Nuevo» a secas, como el BotonNuevo de panel/personal.tsx. */}
-            {esMovil ? 'Nuevo' : 'Nuevo usuario'}
-          </button>
-        )}
-      </Cabecera>
-
-      <div className="pnl-cuerpo usr-directorio">
+      <div className="dg-root">
         {estado === 'cargando' && <Cargando filas={6} />}
         {estado === 'error' && <ErrorCarga onReintentar={recargar} error={error} />}
         {estado === 'ok' && (
           <Contenido
             datos={datos}
+            alCrear={() => setCreando(true)}
             q={q}
             setQ={setQ}
             rol={rol}
@@ -215,7 +194,7 @@ export function useAccionesCuenta({ actor, alCambiar }) {
   const [moviendo, setMoviendo] = useState(null)
   const [claveDe, setClaveDe] = useState(null) // {nombre, clave} tras restablecer
   const [aviso, setAviso] = useState('')
-  const { confirmar, dialogo } = useConfirmar()
+  const { confirmar, dialogo, confirmando } = useConfirmar()
 
   const accion = async (fn) => {
     setAviso('')
@@ -248,6 +227,23 @@ export function useAccionesCuenta({ actor, alCambiar }) {
   }
 
   const eliminarDefinitivo = async (p) => {
+    if (DIRECTORIO_REAL) {
+      await accion(async () => {
+        const ambito = p.empresaId || 'global'
+        const item = { type: 'user', id: p.userId || p.id, status: p.estado }
+        const previo = await revisarRetirada(ambito, item)
+        if (!previo.canRetire) throw new Error(previo.message || 'No se puede retirar esta cuenta.')
+        if (!await confirmar({
+          titulo: 'Retirar usuario',
+          texto: `${p.nombre} perderá el acceso en este ámbito. Su historial se conservará. ${previo.message || ''}`,
+          accion: 'Retirar usuario',
+          peligro: true,
+        })) return
+        await retirarRegistro(ambito, { ...item, status: previo.currentStatus }, 'Retirada de usuario desde administración', crypto.randomUUID())
+        if (!(await revisarRetirada(ambito, item)).alreadyRetired) throw new Error('No se pudo verificar la retirada. Recarga el directorio antes de repetir.')
+      })
+      return
+    }
     if (!await confirmar({ titulo: 'Eliminar cuenta', texto: `¿Eliminar DEFINITIVAMENTE la cuenta de ${p.nombre}?`, accion: 'Eliminar', peligro: true })) return
     if (!await confirmar({ titulo: 'Eliminar cuenta', texto: 'Esta acción no se puede deshacer. ¿Confirmas?', accion: 'Sí, eliminar', peligro: true })) return
     accion(() => repo.admin.usuarios.eliminarDefinitivo(p.id, actor))
@@ -300,13 +296,13 @@ export function useAccionesCuenta({ actor, alCambiar }) {
     </>
   )
 
-  return { aviso, setAviso, hacer, modalMover, modalClave, restablecerClave, aDesempleados, eliminarDefinitivo, suspender, reactivar, revocarAcceso }
+  return { dialogoActivo: confirmando || !!claveDe, aviso, setAviso, hacer, modalMover, modalClave, restablecerClave, aDesempleados, eliminarDefinitivo, suspender, reactivar, revocarAcceso }
 }
 
 /** El nombre de cada acción en su botón. */
 const TEXTO_ACCION = {
   clave: 'Clave', suspender: 'Suspender', reactivar: 'Reactivar', revocar: 'Revocar',
-  mover: 'Mover', eliminar: 'Eliminar', salida: 'Dar salida',
+  mover: 'Mover', eliminar: 'Retirar usuario', salida: 'Dar salida',
 }
 
 /**
@@ -321,6 +317,7 @@ export function accionesDeCuenta(p, { lista, actor, directorioReal }) {
       'clave',
       p.estado === 'suspended' ? 'reactivar' : p.estado === 'active' ? 'suspender' : null,
       p.estado !== 'revoked' ? 'revocar' : null,
+      esAdminFom(actor) && !['disabled', 'revoked'].includes(p.estado) ? 'eliminar' : null,
     ].filter(Boolean)
   }
   // En la demo, la misma regla de rango que el repositorio (puedeGestionarA): nadie se administra
@@ -381,7 +378,7 @@ export function AccionesCuentaMovil({ persona, alCambiar }) {
 }
 
 function Contenido({
-  datos, q, setQ, rol, setRol, aviso,
+  datos, alCrear, q, setQ, rol, setRol, aviso,
   restablecerClave, aDesempleados, eliminarDefinitivo, abrirMover, directorioReal,
   actor, suspender, reactivar, revocarAcceso,
 }) {
@@ -430,132 +427,73 @@ function Contenido({
     )
   }
 
-  // En la vista de teléfono, la pestaña de la app: tira, buscador con filtros y una lista de personas.
-  if (esMovil) return <UsuariosMovil lista={lista} q={q} setQ={setQ} rol={rol} setRol={setRol} opcionesRol={opcionesRol}
-    aviso={aviso} manejoPorId={manejoPorId} alExportar={() => exportarCSV(lista)} />
-
+  const vista = useVistaDirectorio('personal-empresa')
+  const [filtros, abrirFiltros] = useState(false)
+  const pendientes = p => p.papelesPendientes > 0 || ['vencido', 'por_vencer'].includes(clasificarVencimiento(p.documentoDias))
+  const estados = { active: 'Activa', suspended: 'Suspendida', invited: 'Invitada', disabled: 'Inactiva', revoked: 'Sin acceso' }
+  const conductores = lista.filter(p => p.conduce).length
+  const faltas = lista.filter(pendientes).length
   return (
-    <>
-      <div className="pnl-grid k4">
-        <Kpi titulo="Cuentas" valor={lista.length} icono="gente" nota="En el filtro actual" />
-        <Kpi titulo="Conductores" valor={lista.filter((p) => p.conduce).length} icono="camion" nota="Con permiso de manejo" />
-        <Kpi titulo="Perfiles completos" valor={lista.filter((p) => p.perfilCompleto).length} icono="gente" nota="Información personal completa" />
-        <Kpi titulo="Documentos por atender" valor={lista.filter((p) => p.papelesPendientes > 0 || ['vencido', 'por_vencer'].includes(clasificarVencimiento(p.documentoDias))).length} icono="documento" tono="aviso" nota="Personas con vencimientos" />
-      </div>
-
-      {aviso && <p className="pnl-campo-error" role="alert">{aviso}</p>}
-
-      <Tarjeta
-        titulo="Cuentas"
-        accion={<Buscador valor={q} alCambiar={setQ} placeholder="Buscar por nombre, correo o cédula…" />}
-        sinCuerpo
-      >
-        <div className="pnl-card-cuerpo">
-          <Chips
-            opciones={opcionesRol}
-            valor={rol}
-            alCambiar={setRol}
-          />
+    <section className="dg-directorio dg-personal" aria-label="Usuarios de la empresa">
+      <div className="dg-controles">
+        <div className="dg-barra dg-barra-equipo">
+          <Buscador valor={q} alCambiar={setQ} placeholder="Buscar nombre, correo, cédula o unidad"/>
+          <button type="button" className="dg-filtro" aria-expanded={filtros} aria-controls="dg-opciones" onClick={() => abrirFiltros(!filtros)}>
+            <Icono nombre="filtro" tam={17}/>Filtros{rol && <b>1</b>}
+          </button>
+          <button type="button" className="pnl-btn dg-exportar" aria-label="Exportar CSV" title="Exportar CSV" onClick={() => exportarCSV(lista)} disabled={!lista.length}>
+            <Icono nombre="descargar" tam={17}/><span>Exportar</span>
+          </button>
+          {(datos.lista.alcance?.administrable ?? true) && <button type="button" className="pnl-btn primario" onClick={alCrear} aria-label="Nuevo usuario">
+            <Icono nombre="mas" tam={16}/>{esMovil ? 'Nuevo' : 'Nuevo usuario'}
+          </button>}
         </div>
-
-        {lista.length === 0 ? (
-          <div className="pnl-card-cuerpo">
-            <Vacio icono="gente" titulo="Sin cuentas que mostrar" texto="Prueba con otro filtro o crea el primer usuario." />
-          </div>
+        <div id="dg-opciones" hidden={!filtros}>
+          <label>Rol<select value={rol} onChange={e => setRol(e.target.value)}>
+            {opcionesRol.map(o => <option key={o.v} value={o.v}>{o.v ? o.t : 'Todos los roles'} ({filtrarGente(datos.lista, q, o.v).length})</option>)}
+          </select></label>
+          <small>{f.cantidad(lista.filter(p => p.perfilCompleto).length, 'perfil completo', 'perfiles completos')} · {f.cantidad(faltas, 'persona con documentos por atender', 'personas con documentos por atender')}</small>
+        </div>
+      </div>
+      <div className="dg-total">
+        <h2 aria-live="polite">{f.cantidad(lista.length,'persona','personas')}<small>{f.cantidad(conductores,'conductor','conductores')}</small></h2>
+        {!!(q || rol) && <button type="button" onClick={() => { setQ(''); setRol('') }}>Limpiar filtros</button>}
+        <VistaDirectorio {...vista}/>
+      </div>
+      {aviso && <p className="pnl-campo-error" role="alert">{aviso}</p>}
+      {!lista.length ? <Vacio icono="gente" titulo="Sin cuentas que mostrar" texto="Prueba con otro filtro o crea el primer usuario."/>
+        : esMovil && vista.lista ? (
+          <UsuariosMovil lista={lista} manejoPorId={manejoPorId}/>
         ) : (
-          <div className="pnl-tabla-wrap">
-            <table className="pnl-tabla mv-lista">
-              <thead>
-                <tr>
-                  <th>Persona</th>
-                  <th>{directorioReal ? 'Unidad' : 'Empresa'}</th>
-                  <th>Rol</th>
-                  <th>Señales</th>
-                  <th aria-label="Acciones" />
-                </tr>
-              </thead>
-              <tbody>
-                {lista.map((p) => (
-                  <tr key={p.id} className={`mv-ir${p.estado === 'revoked' || clasificarVencimiento(p.documentoDias) === 'vencido' ? ' mv-u1' : p.estado === 'suspended' || p.claveTemporal || clasificarVencimiento(p.documentoDias) === 'por_vencer' ? ' mv-u2' : ''}`}>
-                    <td className="mv-t">
-                      <div className="pnl-persona">
-                        <i className="pnl-avatar">{f.iniciales(p.nombre)}</i>
-                        <div className="pnl-doble">
-                          <Link className="usr-nombre mv-estira" to={`/panel/personal/${encodeURIComponent(p.userId ?? p.id)}`}>{p.nombre}</Link>
-                          {/* La empresa debajo del nombre, como pidio Marco: en la
-                              vista de un contratista, o en la del admin FOM, es lo
-                              que distingue a dos personas con el mismo nombre. Si
-                              el nombre del empresa no se resolvio, no se inventa. */}
-                          <span>
-                            {p.empresaNombre ? `${p.empresaNombre} · ` : ''}
-                            {p.email}
-                          </span>
-                        </div>
-                      </div>
-                    </td>
-                    <td className="mv-d">
-                      {/* La unidad que maneja HOY. Antes esto vivía en la
-                          pantalla «Personal», que estaba vacía porque nunca
-                          tuvo servidor. Verlo aquí ahorra el cruce entre dos
-                          pantallas, que es donde se pierden los vencimientos. */}
-                      {directorioReal ? (
-                        p.unidadNombre ? (
-                          <div className="pnl-doble">
-                            <b>{p.unidadNombre}</b>
-                            {p.rolEnUnidad && <span>{p.rolEnUnidad}</span>}
-                          </div>
-                        ) : (
-                          <span className="pnl-tenue">Sin unidad</span>
-                        )
-                      ) : (
-                        p.empresaNombre
-                      )}
-                    </td>
-                    <td className="mv-e">
-                      <Tag color={p.rol === 'admin' ? 'azul' : 'gris'} plano>{p.rolEtiqueta}</Tag>
-                      {p.conduce && manejoPorId.has(p.userId ?? p.id) && <> <PastillaManejo score={manejoPorId.get(p.userId ?? p.id)} /></>}
-                    </td>
-                    <td className="mv-pie">
-                      <div className="pnl-chips">
-                        {p.claveTemporal && <Tag color="ambar" plano>Clave temporal</Tag>}
-                        {p.esDesempleado && <Tag color="gris">Desempleado</Tag>}
-                        {p.estado === 'suspended' && <Tag color="ambar">Suspendido</Tag>}
-                        {p.estado === 'revoked' && <Tag color="rojo">Sin acceso</Tag>}
-                        {!p.perfilCompleto && <Tag color="gris" plano>Perfil incompleto</Tag>}
-                        {p.perfilCompleto && <Tag color="verde" plano>Perfil completo</Tag>}
-                        {/* Los días los cuenta la base con su propia fecha:
-                            juzgar un vencimiento con el reloj del navegador
-                            cambia la respuesta según quién abra la pantalla. */}
-                        {clasificarVencimiento(p.documentoDias) && (
-                          clasificarVencimiento(p.documentoDias) === 'vencido' ? (
-                            <Tag color="rojo">{etiquetaDocumento(p.documentoTipo)} vencida</Tag>
-                          ) : clasificarVencimiento(p.documentoDias) === 'por_vencer' ? (
-                            <Tag color="ambar">
-                              {etiquetaDocumento(p.documentoTipo)} vence en {p.documentoDias} d
-                            </Tag>
-                          ) : null
-                        )}
-                        {p.papelesPendientes > 1 && (
-                          <Tag color="gris" plano>{f.cantidad(p.papelesPendientes, 'documento por vencer', 'documentos por vencer')}</Tag>
-                        )}
-                      </div>
-                    </td>
-                    <td className="num mv-a">
-                      <div className="usr-acciones-fila">
-                        <Link className="usr-ver-perfil" to={`/panel/personal/${encodeURIComponent(p.userId ?? p.id)}`} aria-label={`Ver perfil de ${p.nombre}`}>
-                          Ver perfil <Icono nombre="volver" tam={16} />
-                        </Link>
-                      {accionesDe(p)}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className={vista.lista ? 'dg-listado' : 'dg-galeria'} aria-label="Personal">
+            {lista.map(p => {
+              const id = p.userId ?? p.id
+              const textoUnidad = p.unidadNombre || 'Sin unidad'
+              return <li className="dg-contacto" key={p.id} data-rol={p.rol}>
+                <span className="dg-estado"><i className="dg-punto" data-estado={p.estado}/>{estados[p.estado] || (p.perfilCompleto ? 'Completo' : 'Incompleto')}</span>
+                <Link className="dg-persona" to={`/panel/personal/${encodeURIComponent(id)}`} title={'Ver perfil de ' + p.nombre}>
+                  <Avatar userId={id} iniciales={f.iniciales(p.nombre)} clase="dg-avatar" tam={144}/>
+                  <b>{p.nombre}</b>
+                </Link>
+                {p.email && <a className="dg-correo" href={'mailto:' + p.email}>{p.email}</a>}
+                <div className="dg-empresa">
+                  <span className="dg-logo"><Icono nombre="camion" tam={18}/></span>
+                  <span><b>{p.unidad ? <Link to={`/panel/flota/${encodeURIComponent(p.unidad)}`}>{textoUnidad}</Link> : textoUnidad}</b>
+                    <small>{p.rolEnUnidad || p.empresaNombre}</small>
+                  </span>
+                  <span className="dg-rol">{p.rolEtiqueta}</span>
+                </div>
+                {(pendientes(p) || p.claveTemporal || p.esDesempleado) && <div className="dg-pendiente">
+                  {pendientes(p) && <Link to="/panel/documentos">Documentos por atender</Link>}
+                  {p.claveTemporal && <span>Clave temporal</span>}
+                  {p.esDesempleado && <span>Sin empresa</span>}
+                </div>}
+                {accionesDe(p)}
+              </li>
+            })}
+          </ul>
         )}
-      </Tarjeta>
-    </>
+    </section>
   )
 }
 
@@ -609,32 +547,6 @@ function puedeAdministrar(actor, objetivo) {
   return rangoActor > rangoRol(objetivo.rol)
 }
 
-const GRUPOS_CLAVE = [
-  'ABCDEFGHJKLMNPQRSTUVWXYZ',
-  'abcdefghijkmnopqrstuvwxyz',
-  '23456789',
-  '!@#$%*-_',
-]
-const CARACTERES_CLAVE = GRUPOS_CLAVE.join('')
-
-function indiceAleatorio(limite) {
-  const bytes = new Uint32Array(1)
-  crypto.getRandomValues(bytes)
-  return bytes[0] % limite
-}
-
-function generarClaveTemporal() {
-  const caracteres = GRUPOS_CLAVE.map((grupo) => grupo[indiceAleatorio(grupo.length)])
-  while (caracteres.length < 20) {
-    caracteres.push(CARACTERES_CLAVE[indiceAleatorio(CARACTERES_CLAVE.length)])
-  }
-  for (let i = caracteres.length - 1; i > 0; i -= 1) {
-    const j = indiceAleatorio(i + 1)
-    ;[caracteres[i], caracteres[j]] = [caracteres[j], caracteres[i]]
-  }
-  return caracteres.join('')
-}
-
 export function ModalCrear({ abierto, empresas, alCerrar, alGuardar, actor, directorioReal, global = false, empresaInicial = '' }) {
   const [nombre, setNombre] = useState('')
   const [apellido, setApellido] = useState('')
@@ -645,6 +557,7 @@ export function ModalCrear({ abierto, empresas, alCerrar, alGuardar, actor, dire
   const [conduce, setConduce] = useState(false)
   const [clave, setClave] = useState(() => generarClaveTemporal())
   const [error, setError] = useState('')
+  const [intento, setIntento] = useState(false)
   const [creado, setCreado] = useState(null) // {nombre, clave}
   const [guardando, setGuardando] = useState(false)
 
@@ -653,26 +566,27 @@ export function ModalCrear({ abierto, empresas, alCerrar, alGuardar, actor, dire
 
   const cerrar = () => {
     setNombre(''); setApellido(''); setEmail(''); setEmpresaId(''); setRol('conductor')
-    setConduce(false); setClave(generarClaveTemporal()); setError(''); setCreado(null)
+    setConduce(false); setClave(generarClaveTemporal()); setError(''); setCreado(null); setIntento(false)
     alCerrar()
   }
 
+  const errores = {
+    nombre: !nombre.trim() && 'Escribe el nombre.',
+    apellido: directorioReal && !apellido.trim() && 'Escribe el apellido.',
+    email: !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) && 'Escribe un correo válido.',
+    empresa: (global || !directorioReal) && !empresaId && 'Selecciona la empresa de la persona.',
+    clave: directorioReal && validarClave(clave, email.trim()),
+  }
+
   const confirmar = async () => {
-    setGuardando(true)
+    setIntento(true)
     setError('')
+    if (Object.values(errores).some(Boolean)) return
+    setGuardando(true)
     try {
-      if (!nombre.trim() || (directorioReal && !apellido.trim())) {
-        throw new Error('Escribe el nombre y el apellido.')
-      }
-      if (!/.+@.+\..+/.test(email)) throw new Error('Escribe un correo válido.')
-      if (directorioReal) {
-        const problema = validarClave(clave, email)
-        if (problema) throw new Error(problema.replace('La contraseña', 'La contraseña temporal'))
-      }
-      if (global && !empresaId) throw new Error('Selecciona la empresa de la persona.')
       const nombreCompleto = [nombre, directorioReal ? apellido : ''].filter(Boolean).join(' ').trim()
       const r = await repo.admin.usuarios.crear({
-        nombre: nombreCompleto, email, rol, empresaId, conduce, clave,
+        nombre: nombreCompleto, email: email.trim(), rol, empresaId, conduce, clave,
         // La ruta «por empresa» (/tenants/:id/users) aún no está en el servidor publicado: si la empresa
         // elegida es la de la propia sesión se usa la ruta de siempre (/users), que sí existe.
         empresaDestinoId: global && empresaId !== actor?.empresaId ? empresaId : undefined,
@@ -680,7 +594,7 @@ export function ModalCrear({ abierto, empresas, alCerrar, alGuardar, actor, dire
       await alGuardar()
       setCreado({ nombre: r.nombre, clave: r.clave, claveCreada: r.claveCreada !== false })
     } catch (e) {
-      setError(e.message)
+      setError(e.message || 'No se pudo crear el usuario.')
     } finally {
       setGuardando(false)
     }
@@ -718,24 +632,19 @@ export function ModalCrear({ abierto, empresas, alCerrar, alGuardar, actor, dire
         </>
       ) : (
         <>
-          <Campo etiqueta="Nombre" error={error}>
+          <Campo etiqueta="Nombre" error={intento && errores.nombre}>
             <input type="text" className="pnl-input" value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </Campo>
           {directorioReal && (
-            <Campo etiqueta="Apellido">
+            <Campo etiqueta="Apellido" error={intento && errores.apellido}>
               <input type="text" className="pnl-input" value={apellido} onChange={(e) => setApellido(e.target.value)} />
             </Campo>
           )}
-          <Campo etiqueta="Correo">
+          <Campo etiqueta="Correo" error={intento && errores.email}>
             <input type="email" className="pnl-input" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="persona@empresa.com" />
           </Campo>
-          {(!directorioReal || global) && <Campo etiqueta="Empresa">
-            <select className="pnl-input" value={empresaId} onChange={(e) => setEmpresaId(e.target.value)}>
-              <option value="">Selecciona la empresa…</option>
-              {destinos.map((e) => (
-                <option key={e.id} value={e.id}>{e.nombre} · {e.tipoEtiqueta}</option>
-              ))}
-            </select>
+          {(!directorioReal || global) && <Campo grupo etiqueta="Empresa" error={intento && errores.empresa}>
+            <SelectorAsignacion tipo="empresa" nombre="Empresa" vacio="Elegir empresa" opciones={destinos} valor={empresaId} elegir={setEmpresaId}/>
           </Campo>}
           <Campo etiqueta="Rol" ayuda="Los roles disponibles dependen del tipo de empresa.">
             <select className="pnl-input" value={rol} onChange={(e) => setRol(e.target.value)}>
@@ -756,7 +665,7 @@ export function ModalCrear({ abierto, empresas, alCerrar, alGuardar, actor, dire
             </label>
           </Campo>}
           {directorioReal && (
-            <Campo etiqueta="Contraseña temporal" ayuda={`${REGLAS_CLAVE} La persona deberá cambiarla al entrar.`}>
+            <Campo etiqueta="Contraseña temporal" error={intento && errores.clave} ayuda={`${REGLAS_CLAVE} La persona deberá cambiarla al entrar.`}>
               <div className="pnl-chips">
                 <input
                   type="text"
@@ -765,13 +674,14 @@ export function ModalCrear({ abierto, empresas, alCerrar, alGuardar, actor, dire
                   onChange={(e) => setClave(e.target.value)}
                   autoComplete="new-password"
                 />
-                <button type="button" className="pnl-btn sutil" onClick={() => setClave(generarClaveTemporal())}>
+                <button type="button" className="pnl-btn sutil" onClick={() => { setClave(generarClaveTemporal(email.trim())); setError('') }}>
                   Generar otra
                 </button>
               </div>
             </Campo>
           )}
 
+          {error && <p role="alert" className="pnl-campo-error">{error}</p>}
           <div className="pnl-chips">
             <button type="button" className="pnl-btn primario" onClick={confirmar} disabled={guardando}>
               <Icono nombre="check" tam={16} />
@@ -816,13 +726,8 @@ function ModalMover({ usuario, empresas, alCerrar, alGuardar, actor }) {
 
   return (
     <Modal titulo={`Mover a ${usuario.nombre}`} abierto alCerrar={cerrar} ancho={460}>
-      <Campo etiqueta="Empresa destino" error={error} ayuda="El rol debe ser compatible con el tipo de empresa.">
-        <select className="pnl-input" value={empresaId} onChange={(e) => setEmpresaId(e.target.value)}>
-          <option value="">Selecciona…</option>
-          {destinos.map((e) => (
-            <option key={e.id} value={e.id}>{e.nombre} · {e.tipoEtiqueta}</option>
-          ))}
-        </select>
+      <Campo grupo etiqueta="Empresa destino" error={error} ayuda="El rol debe ser compatible con el tipo de empresa.">
+        <SelectorAsignacion tipo="empresa" nombre="Empresa" vacio="Elegir empresa" opciones={destinos} valor={empresaId} elegir={setEmpresaId}/>
       </Campo>
       <div className="pnl-chips">
         <button type="button" className="pnl-btn primario" onClick={confirmar} disabled={guardando || !empresaId}>

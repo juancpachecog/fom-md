@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import repo from '../datos/repo'
-import { Campo, Datos, Kpi, Modal, Tag, Tarjeta, Vacio } from './ui'
+import { Campo, Modal, Tag, Tarjeta, Vacio } from './ui'
 import ManejoConductor from './ManejoConductor'
 import { eventosManejo } from '../datos/manejo'
 import * as f from '../datos/formato'
@@ -10,16 +10,21 @@ import { color, estadoDocumento, etiqueta } from '../datos/catalogos'
 import { Icono } from '../Iconos'
 import { colorRol, etiquetaRolSesion, rolCanonico } from '../roles'
 import { useSesion } from '../useSesion'
+import { actualizarNombreSesion } from '../auth'
 import EventosManejoPerfil from './ManejoBrusco'
 import { enlaceEventoEnMapa } from '../datos/eventosManejo'
 import { cambiosDatosUsuario, indiceDePersona, nombreDocumentoUsuario } from '../datos/perfilUsuario'
 import FotoUnidad from './FotoUnidad'
+import { BuscarOpcion, GrupoOpciones, OpcionAsignacion, modeloUnidad } from './SelectorAsignacion'
+import { etiquetaUnidad } from '../datos/nombreUnidad'
+import { coincideUnidad } from '../datos/flotaPanel'
 import CredencialesPersona from './CredencialesPersona'
 import Avatar from './Avatar'
 import FotosIdentidad from './FotosIdentidad'
 import CambiarFoto from './CambiarFoto'
 import { etiquetas as etiquetasFoto, ids as idsFoto } from '../datos/cloudinary'
 import '../modulos/usuarios-perfil.css'
+import '../modulos/perfil-ficha.css'
 
 export const PESTANAS = [
   { v: 'datos', t: 'Datos' },
@@ -45,24 +50,27 @@ function PestanasPerfil({ valor, alCambiar, opciones = PESTANAS }) {
   </div>
 }
 
-function Identidad({ persona: p, avatar, acciones }) {
-  return (
-    <Tarjeta>
-      <div className="pnl-persona usr-identidad">
-        {avatar || <i className="pnl-avatar-l">{f.iniciales(p.nombre)}</i>}
-        <div className="pnl-fila-txt">
-          <b>{p.nombre}</b>
-          <span>{p.email}</span>
-          <span>
-            <Icono nombre="llamar" tam={14} />
-            {` ${p.telefono || 'Sin teléfono'}`}
-          </span>
-        </div>
+function Identidad({ persona: p, acciones, regreso, pie }) {
+  const telefono = p.telefono?.replace(/[^+0-9]/g, '')
+  const correo = p.email?.trim()
+  return <section className="persona-portada pnl-card">
+    <header>
+      {regreso}
+      {acciones}
+    </header>
+    <div className="persona-titular">
+      <Avatar userId={p.userId ?? p.id} iniciales={f.iniciales(p.nombre)} nombre={p.nombre} clase="persona-avatar" tam={160} />
+      <div>
+        <h1>{p.nombre}</h1>
         <Tag color={colorRol(p.rol)}>{etiquetaRolSesion(p.rol)}</Tag>
-        {acciones}
       </div>
-    </Tarjeta>
-  )
+    </div>
+    <div className="persona-contactos">
+      <a href={correo ? 'mailto:' + correo : undefined}><Icono nombre="mensaje" tam={17}/>{correo || 'Sin correo registrado'}</a>
+      <a href={telefono ? 'tel:' + telefono : undefined}><Icono nombre="llamar" tam={17}/>{p.telefono || 'Sin teléfono registrado'}</a>
+    </div>
+    {pie}
+  </section>
 }
 
 /** Fecha con su cuenta regresiva y el color del semáforo de documentos. */
@@ -77,136 +85,115 @@ function Vence({ iso }) {
   )
 }
 
-function FichaDatos({ persona: p }) {
-  const licencia = p.licenciaNumero
-    ? [p.licenciaNumero, p.licenciaCategoria ? `Grado ${p.licenciaCategoria}` : null].filter(Boolean).join(' · ')
-    : 'Sin licencia cargada'
-
-  return (
-    <Tarjeta
-      titulo="Datos de la persona"
-      accion={
-        p.perfilCompleto ? (
-          <Tag color="verde">Perfil completo</Tag>
-        ) : (
-          <Tag color="ambar">Perfil sin completar</Tag>
-        )
-      }
-    >
-      {!p.perfilCompleto && (
-        <div className="pnl-fila aviso">
-          <i className="pnl-punto off" />
-          <div className="pnl-fila-txt">
-            <b>Perfil sin completar</b>
-            <span>
-              Completa los datos personales. La licencia y el certificado médico se consultan en Documentos.
-            </span>
-          </div>
-        </div>
-      )}
-
-      <Datos
-        items={[
-          { etiqueta: 'Nombre', valor: p.nombre },
-          { etiqueta: 'Cédula', valor: p.cedula || 'Sin registro' },
-          { etiqueta: 'Correo', valor: p.email },
-          { etiqueta: 'Teléfono', valor: p.telefono || 'Sin registro' },
-          { etiqueta: 'Dirección', valor: p.direccion || 'Sin registro' },
-          { etiqueta: 'Fecha de nacimiento', valor: p.fechaNacimiento ? f.fecha(p.fechaNacimiento) : 'Sin registro' },
-          { etiqueta: 'Rol', valor: etiquetaRolSesion(p.rol) },
-          { etiqueta: 'Licencia', valor: licencia },
-          { etiqueta: 'Vence la licencia', valor: <Vence iso={p.licenciaVence} /> },
-          { etiqueta: 'Certificado médico', valor: <Vence iso={p.cartaMedicaVence} /> },
-          { etiqueta: 'Perfil completo', valor: p.perfilCompleto ? 'Sí' : 'No' },
-          { etiqueta: 'Alta en el sistema', valor: f.fecha(p.creadoEn) },
-        ]}
-      />
-    </Tarjeta>
-  )
+function FichaDatos({ persona: p, mostrarContacto = false, alVerDocumentos }) {
+  const licencia = [p.licenciaNumero, p.licenciaCategoria && `Grado ${p.licenciaCategoria}`].filter(Boolean).join(' · ')
+  const conduce = p.conduce || p.unidad || rolCanonico(p.rol) === 'conductor' || licencia || p.licenciaVence || p.cartaMedicaVence
+  return <section className="persona-datos pnl-card">
+    <header>
+      <h2>Información personal</h2>
+      <Tag color={p.perfilCompleto ? 'verde' : 'ambar'}>{p.perfilCompleto ? 'Perfil completo' : 'Datos pendientes'}</Tag>
+    </header>
+    {!p.perfilCompleto && <p>Completa los datos que faltan en el perfil.</p>}
+    <dl>
+      <div><dt>Cédula</dt><dd>{p.cedula || 'Sin registro'}</dd></div>
+      <div><dt>Fecha de nacimiento</dt><dd>{p.fechaNacimiento ? f.fecha(p.fechaNacimiento) : 'Sin registro'}</dd></div>
+      {mostrarContacto && <>
+        <div><dt>Correo</dt><dd>{p.email || 'Sin registro'}</dd></div>
+        <div><dt>Teléfono</dt><dd>{p.telefono || 'Sin registro'}</dd></div>
+      </>}
+      <div><dt>Dirección</dt><dd>{p.direccion || 'Sin registro'}</dd></div>
+      <div><dt>Alta en FOM</dt><dd>{p.creadoEn ? f.fecha(p.creadoEn) : 'Sin registro'}</dd></div>
+    </dl>
+    {conduce && <div className="persona-vigencias">
+      <header><h2>Documentos de conducción</h2>
+        <button type="button" onClick={alVerDocumentos}>Ver documentos <Icono nombre="volver" tam={15}/></button>
+      </header>
+      <dl>
+        <div><dt>Licencia{licencia && <small>{licencia}</small>}</dt><dd><Vence iso={p.licenciaVence}/></dd></div>
+        <div><dt>Certificado médico</dt><dd><Vence iso={p.cartaMedicaVence}/></dd></div>
+      </dl>
+    </div>}
+  </section>
 }
 
-function UnidadAsignada({ persona: p, unidadActual, puedeEditar, unidades, cargandoFlota, guardado, alAsignar, alQuitar }) {
-  const [elegida, setElegida] = useState('')
+function UnidadAsignada({ persona: p, unidadActual, puedeEditar, unidades, cargandoFlota, errorFlota, reintentar, guardado, alAsignar, alQuitar }) {
+  const [buscando, setBuscando] = useState(false)
+  const [consulta, buscar] = useState('')
+  const [seleccion, elegir] = useState(null)
+  const [quitando, quitar] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
-  useEffect(() => { setElegida(''); setError('') }, [p.id])
-  const guardar = async (quitar = false) => {
-    if (ocupado || (!quitar && !elegida)) return
+  const actual = unidadActual || p.unidad
+  const elegida = unidades.find(v => v.id === seleccion)
+  const visibles = unidades.filter(v => coincideUnidad(v, consulta))
+  const libres = visibles.filter(v => !v.conductorPrincipalId)
+  const asignadas = visibles.filter(v => v.conductorPrincipalId)
+  const explorando = !actual || buscando
+  function cancelar() {
+    elegir(null)
+    quitar(false)
+    setError('')
+  }
+  async function guardar() {
+    if (ocupado || (!quitando && (!elegida || errorFlota))) return
     setOcupado(true)
     setError('')
     try {
-      if (quitar) await alQuitar()
-      else await alAsignar(elegida)
-      setElegida('')
+      if (quitando) await alQuitar()
+      else await alAsignar(elegida.id)
+      cancelar()
+      buscar('')
+      setBuscando(false)
     } catch (e) { setError(e.message || 'No se pudo guardar la asignación.') }
     finally { setOcupado(false) }
   }
   return (
-    <Tarjeta
-      titulo="Unidad asignada"
-      accion={guardado ? <Tag color="verde">Guardado</Tag> : null}
-    >
+    <Tarjeta titulo={puedeEditar && !actual ? 'Asignar vehículo' : 'Unidad asignada'}
+      accion={guardado ? <Tag color="verde">Guardado</Tag> : null}>
       <div className="usr-unidad">
-      {p.unidad && <FotoUnidad unidad={unidadActual} />}
-      <div className="pnl-filas">
-        {p.unidad ? (
-          <div className="pnl-fila">
-            <i className="pnl-punto on" />
-            <div className="pnl-fila-txt">
-              <b>{p.unidad.alias}</b>
-              <span>{p.unidad.placa || 'Sin placa'}</span>
+        {actual && !buscando && <>
+          <FotoUnidad unidad={actual} variante="cabecera"/>
+          <Link to={`/panel/flota/${encodeURIComponent(actual.id)}`} className="asig-actual">
+            <span className="asig-identidad"><b>{etiquetaUnidad(actual)}</b><small>{modeloUnidad(actual) || 'Ver vehículo'}</small></span>
+            <Icono nombre="volver" tam={17}/>
+          </Link>
+        </>}
+        {!actual && !puedeEditar && <div className="asig-vacio"><Icono nombre="camion" tam={21}/>Sin vehículo asignado</div>}
+        {puedeEditar && (quitando || (elegida && !errorFlota)) ? (
+          <div className="asig-confirmar">
+            {!quitando && <div className="asig-elegida"><OpcionAsignacion tipo="unidad" item={elegida}/></div>}
+            <p>{quitando ? <>¿Quitar la asignación de <b>{etiquetaUnidad(actual)}</b> a {p.nombre}?</>
+              : elegida.conductorPrincipalId ? <>Se reemplazará a <b>{elegida.conductorNombre || 'la persona asignada'}</b> por <b>{p.nombre}</b> como conductor principal.</>
+              : <>Se asignará este vehículo a <b>{p.nombre}</b>.</>}</p>
+            <div className="pnl-chips">
+              <button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={cancelar}>Cancelar</button>
+              <button type="button" className="pnl-btn primario" disabled={ocupado} onClick={guardar}>
+                {ocupado ? 'Guardando…' : quitando ? 'Quitar' : elegida.conductorPrincipalId ? 'Reasignar' : 'Asignar'}
+              </button>
             </div>
-            <Link to={`/panel/flota/${p.unidad.id}`} className="pnl-link">
-              Ver la unidad
-            </Link>
           </div>
-        ) : (
-          <div className="pnl-fila">
-            <i className="pnl-punto off" />
-            <div className="pnl-fila-txt">
-              <b>Sin unidad asignada</b>
-              <span>Esta persona no maneja ninguna unidad de la flota.</span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {puedeEditar && <Campo
-        etiqueta={p.unidad ? 'Cambiar de unidad' : 'Asignar una unidad'}
-        ayuda="Elige una unidad y pulsa Asignar para guardar el cambio."
-        error={error}
-      >
-        <select
-          className="pnl-select"
-          value={elegida}
-          disabled={ocupado || cargandoFlota || unidades.length === 0}
-          onChange={(e) => { setElegida(e.target.value); setError('') }}
-        >
-          <option value="">
-            {cargandoFlota ? 'Cargando la flota…' : 'Elegir una unidad…'}
-          </option>
-          {unidades.map((v) => (
-            <option key={v.id} value={v.id}>
-              {v.conductorPrincipalId
-                ? `${v.alias} · ${v.placa} (la maneja ${v.conductorNombre})`
-                : `${v.alias} · ${v.placa} (libre)`}
-            </option>
-          ))}
-        </select>
-        {elegida && elegida !== p.unidad?.id && (
-          <div className="pnl-chips">
-            <button type="button" className="pnl-btn primario" disabled={ocupado} onClick={() => guardar()}>{ocupado ? 'Asignando…' : 'Asignar'}</button>
-            <button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={() => { setElegida(''); setError('') }}>Cancelar</button>
-          </div>
-        )}
-      </Campo>}
-
-      {p.unidad && puedeEditar && (
-        <button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={() => guardar(true)}>
-          <Icono nombre="cerrar" tam={16} />
-          Quitar asignación
-        </button>
-      )}
+        ) : puedeEditar && (explorando ? <>
+          {actual && <button type="button" className="asig-atras" onClick={() => { setBuscando(false); buscar(''); cancelar() }}>
+            <Icono nombre="volver" tam={16}/>{etiquetaUnidad(actual)}
+          </button>}
+          {errorFlota ? <div className="asig-vacio" role="alert">No se pudo verificar la disponibilidad.
+            <button type="button" className="pnl-btn" onClick={reintentar}>Reintentar</button>
+          </div> : cargandoFlota ? <p role="status">Cargando vehículos…</p> :
+            !unidades.length ? <p className="asig-vacio">{actual ? 'No hay otras unidades en la flota.' : 'No hay vehículos en la flota.'}</p> : <>
+              <BuscarOpcion tipo="unidad" consulta={consulta} buscar={buscar}/>
+              <div className="asig-lista" key={consulta} aria-label="Vehículos de la empresa" role="region">
+                <GrupoOpciones tipo="unidad" titulo="Disponibles" items={libres} elegir={elegir}/>
+                <GrupoOpciones tipo="unidad" titulo="Con conductor" items={asignadas} elegir={elegir} ocupadas/>
+                {!visibles.length && <div className="asig-vacio" role="status">Sin coincidencias.
+                  <button type="button" className="pnl-link" onClick={() => buscar('')}>Ver toda la flota</button>
+                </div>}
+              </div>
+            </>}
+        </> : <>
+          <button type="button" className="pnl-btn" onClick={() => setBuscando(true)}><Icono nombre="camion" tam={17}/>Cambiar vehículo</button>
+          <button type="button" className="pnl-btn sutil" onClick={() => quitar(true)}>Quitar asignación</button>
+        </>)}
+        {error && <p className="pnl-campo-error" role="alert">{error}</p>}
       </div>
     </Tarjeta>
   )
@@ -337,7 +324,7 @@ function TablaDocumentos({ documentos, error, alVer }) {
 // teléfono, dirección y fecha de nacimiento. El servidor exige formatos
 // (`v-12345678`, `+58414…`); el repositorio los normaliza antes de enviar.
 function ModalPerfil({ persona: p, alCerrar, alHecho }) {
-  const [d, setD] = useState({ cedula: p.cedula ?? '', telefono: p.telefono ?? '', direccion: p.direccion ?? '', nacimiento: p.fechaNacimiento ?? '' })
+  const [d, setD] = useState({ nombre: p.nombre ?? '', cedula: p.cedula ?? '', telefono: p.telefono ?? '', direccion: p.direccion ?? '', nacimiento: p.fechaNacimiento ?? '' })
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
   const set = (k) => (e) => setD((x) => ({ ...x, [k]: e.target.value }))
@@ -347,7 +334,11 @@ function ModalPerfil({ persona: p, alCerrar, alHecho }) {
     setError('')
     try {
       const cambios = cambiosDatosUsuario(d, p)
-      if (Object.keys(cambios).length) await repo.personal.actualizarPerfil(p.userId ?? p.id, cambios)
+      if (Object.keys(cambios).length) {
+        await repo.personal.actualizarPerfil(p.userId ?? p.id, cambios)
+        const correo = p.correo ?? p.email
+        if (cambios.nombre && correo) actualizarNombreSesion(correo, cambios.nombre)
+      }
       alHecho()
     } catch (e) {
       setError(e?.message || 'No se pudo guardar el perfil.')
@@ -356,7 +347,7 @@ function ModalPerfil({ persona: p, alCerrar, alHecho }) {
     }
   }
   return (
-    <Modal titulo="Editar datos" abierto alCerrar={alCerrar} ancho={520}>
+    <Modal titulo="Editar datos" abierto alCerrar={() => { if (!guardando) alCerrar() }} ancho={520}>
       <div className="usr-editar">
       {/* La foto de perfil se guarda en la misma dirección que usa «Configuración» (fom/avatar/<userId>). */}
       <div className="usr-editar-identidad">
@@ -371,6 +362,9 @@ function ModalPerfil({ persona: p, alCerrar, alHecho }) {
         </div>
       </div>
       <p className="usr-editar-ayuda">Completa los datos del perfil.</p>
+        <Campo etiqueta="Nombre completo">
+          <input className="pnl-input" autoComplete="name" value={d.nombre} maxLength={120} disabled={guardando} onChange={set('nombre')} />
+        </Campo>
         <Campo etiqueta="Cédula" ayuda="V12345678 o E-1234567">
           <input className="pnl-input" value={d.cedula} onChange={set('cedula')} placeholder="V12345678" />
         </Campo>
@@ -405,7 +399,7 @@ export { PestanasPerfil, Identidad, FichaDatos, UnidadAsignada, Conduccion, Insp
  * Cabecera de cifras de una persona. La tarjeta «Manejo» solo sale si la persona conduce; `propio` lee
  * el score de la sesión (Mi perfil) y si no, el del ranking de la empresa (ficha que mira el supervisor).
  */
-export function MetricasPerfil({ persona: p, propio = false }) {
+export function MetricasPerfil({ persona: p, propio = false, alVerInspecciones }) {
   const indice = indiceDePersona({ indice: p?.indiceSeguro })
   const eventos = p?.eventos ?? []
   const inspecciones = p?.inspecciones ?? []
@@ -421,6 +415,24 @@ export function MetricasPerfil({ persona: p, propio = false }) {
   const enlaceEventos = p?.unidad?.id ? enlaceEventoEnMapa({ vehiculoId: p.unidad.id, conductorId: propio ? null : p.userId ?? p.id }) : '?vista=conduccion'
   return (
   <>
+  <section className="persona-actividad pnl-card" aria-label="Actividad">
+    <h2>Actividad</h2>
+    {[
+      { nombre: 'Eventos de manejo', icono: 'alerta', nota: `Últimos ${score?.dias ?? 7} días`, valor: totalEventos, ruta: conduce ? enlaceEventos : null },
+      { nombre: 'Inspecciones firmadas', icono: 'inspeccion', valor: p.inspeccionesDisponibles === false ? null : inspecciones.length, ver: alVerInspecciones },
+      { nombre: 'Órdenes reportadas', icono: 'llave', valor: p.odtsDisponibles === false ? null : odts.length },
+    ].map(({ nombre, icono, nota, valor, ruta, ver }) => {
+      const contenido = <>
+        <Icono nombre={icono} tam={18}/>
+        <span>{nombre}{nota && <small>{nota}</small>}</span>
+        <b>{valor == null ? 'Sin dato' : f.numero(valor)}</b>
+        {(ruta || ver) && <Icono nombre="volver" tam={15}/>}
+      </>
+      if (ruta) return <Link key={nombre} to={ruta}>{contenido}</Link>
+      if (ver) return <button key={nombre} type="button" onClick={ver}>{contenido}</button>
+      return <div key={nombre}>{contenido}</div>
+    })}
+  </section>
   {conduce && <ManejoConductor
     userId={p.userId ?? p.id}
     propio={propio}
@@ -435,28 +447,6 @@ export function MetricasPerfil({ persona: p, propio = false }) {
       ? `Índice de la unidad asignada${p.unidad ? ` · ${p.unidad.alias} · ${p.unidad.placa}` : ''}`
       : undefined}
   />}
-  <div className="pnl-grid k3">
-    <Kpi
-      titulo="Eventos de manejo"
-      valor={totalEventos === null ? 'Sin dato' : f.numero(totalEventos)}
-      icono="alerta"
-      tono={totalEventos > 8 ? 'aviso' : ''}
-      nota={`en los últimos ${score?.dias ?? 7} días`}
-      a={conduce ? enlaceEventos : undefined}
-    />
-    <Kpi
-      titulo="Inspecciones hechas"
-      valor={p.inspeccionesDisponibles === false ? 'Sin dato' : f.numero(inspecciones.length)}
-      icono="check"
-                nota={p.inspeccionesDisponibles === false ? 'no se puede confirmar el total' : 'preoperacionales firmadas'}
-    />
-    <Kpi
-      titulo="ODT reportadas"
-      valor={p.odtsDisponibles === false ? 'Sin dato' : f.numero(odts.length)}
-      icono="llave"
-                nota={p.odtsDisponibles === false ? 'no se puede confirmar el total' : 'órdenes que abrió esta persona'}
-    />
-  </div>
   </>
   )
 }

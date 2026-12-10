@@ -1,5 +1,10 @@
+import SelectorAsignacion, { ImagenOpcion } from '../comp/SelectorAsignacion'
+import { etiquetaUnidad } from '../datos/nombreUnidad'
 import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useConfirmar } from '../comp/Confirmar'
+import { pedir } from '../datos/api'
+import { apiAutodeteccion, funcionesTrasInstalar } from '../datos/gpsAutodeteccion'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
@@ -24,6 +29,10 @@ import './admin-gps.css'
 
 export default function AdminGpsInstalar() {
   const { id } = useParams()
+  const { confirmar, dialogo } = useConfirmar()
+  const revisarFunciones = async () => sesion?.perfil?.rol === 'admin_fom' && g.protocolo === 'coban-gps103' ? funcionesTrasInstalar(g.id,{api:apiAutodeteccion(pedir),obtener:repo.admin.gps.obtener,confirmar,token:crypto.randomUUID()}) : ''
+  const { state } = useLocation()
+  const [desdeRegistro] = useState(state?.crearVehiculoTrasRegistro === true)
   const navegar = useNavigate()
   const sesion = useSesion()
   const ahora = useAhora()
@@ -38,7 +47,7 @@ export default function AdminGpsInstalar() {
   const [notas, setNotas] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')
-  const [creando, setCreando] = useState(false)
+  const [creando, setCreando] = useState(desdeRegistro)
 
   const listaEmpresas = useMemo(() => empresas.datos ?? [], [empresas.datos])
   // Por defecto, la empresa del equipo si el servidor la dice (T-209); si no, la propia del
@@ -81,11 +90,12 @@ export default function AdminGpsInstalar() {
         nombrePropia,
         tecnico, ubicacion, notas,
       })
-      navegar(`${RAIZ_GPS}/${g.id}`, {
+      const funciones = await revisarFunciones()
+      navegar(`${RAIZ_GPS}/${g.id}${funciones ? '?vista=funciones' : ''}`, {
         state: {
-          aviso: g.ultimaConexion
+          aviso: funciones || (g.ultimaConexion
             ? `Equipo instalado en ${unidad.alias}.`
-            : `Equipo instalado en ${unidad.alias}. Aún no ha reportado: usa «Probar señal» para comprobar que empiece a enviar.`,
+            : `Equipo instalado en ${unidad.alias}. Aún no ha reportado: usa «Probar señal» para comprobar que empiece a enviar.`),
         },
       })
     } catch (e) {
@@ -95,24 +105,26 @@ export default function AdminGpsInstalar() {
   }
 
   // Creada la unidad con su GPS: se va al detalle del equipo, igual que al instalar en una existente.
-  const instaladoAlCrear = (r) => {
+  const instaladoAlCrear = async (r) => {
     setCreando(false)
-    navegar(`${RAIZ_GPS}/${g.id}`, {
+    const funciones = await revisarFunciones()
+    navegar(`${RAIZ_GPS}/${g.id}${funciones ? '?vista=funciones' : ''}`, {
       state: {
-        aviso: g.ultimaConexion
+        aviso: funciones || (g.ultimaConexion
           ? `Unidad ${r.alias} creada en ${r.empresaNombre} y equipo instalado.`
-          : `Unidad ${r.alias} creada en ${r.empresaNombre} y equipo instalado. Aún no ha reportado: usa «Probar señal» para comprobar que empiece a enviar.`,
+          : `Unidad ${r.alias} creada en ${r.empresaNombre} y equipo instalado. Aún no ha reportado: usa «Probar señal» para comprobar que empiece a enviar.`),
       },
     })
   }
   // Se creó la unidad pero el equipo no entró: queda en la lista, elegida, para instalarlo con el botón de siempre.
   const creadaSinEquipo = (r) => {
+    setEmpresaElegida(r.empresaId)
     unidades.recargar()
     setSoloSinGps(true)
     setUnidadId(r.vehiculoId)
   }
 
-  const ruta = [['Administración FOM'], ['Inventario GPS', RAIZ_GPS], [g?.imei ?? 'Equipo', `${RAIZ_GPS}/${id}`], ['Instalar']]
+  const ruta = [['Hardware y telemetría'], ['Equipos GPS', RAIZ_GPS], [g?.imei ?? 'Equipo', `${RAIZ_GPS}/${id}`], ['Instalar']]
 
   if (equipo.estado !== 'ok' || !g) {
     return (
@@ -155,14 +167,9 @@ export default function AdminGpsInstalar() {
           </div>
           <div className="gp-campos">
             <div className="gp-f">
-              <label htmlFor="i-emp">Empresa</label>
-              <div className="gp-field">
-                <IcoGps nombre="empresa" />
-                <select id="i-emp" value={empresaId} onChange={(e) => { setEmpresaElegida(e.target.value); setUnidadId('') }} disabled={empresas.estado !== 'ok'}>
-                  {listaEmpresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-                </select>
-                <IcoGps nombre="abajo" />
-              </div>
+              <span>Empresa</span>
+              <SelectorAsignacion tipo="empresa" nombre="Empresa" vacio="Elegir empresa" opciones={listaEmpresas}
+                valor={empresaId} elegir={id => { setEmpresaElegida(id); setUnidadId('') }} disabled={empresas.estado !== 'ok'}/>
             </div>
             <div className="gp-f">
               <label htmlFor="i-buscar">Buscar unidad</label>
@@ -201,9 +208,9 @@ export default function AdminGpsInstalar() {
                 return (
                   <label key={u.id} htmlFor={`u-${u.id}`} className={`gp-det${elegida ? ' sel' : ''}${ocupada ? ' apagada' : ''}`}>
                     <input type="radio" id={`u-${u.id}`} name="unidad" checked={elegida} disabled={ocupada || yaInstalado} onChange={() => setUnidadId(u.id)} />
-                    <span className="gp-ibox"><IcoGps nombre="camion" /></span>
+                    <ImagenOpcion tipo="unidad" item={u}/>
                     <span style={{ display: 'flex', flexDirection: 'column', gap: 2, flex: 1, minWidth: 0 }}>
-                      <b>{u.alias}{u.placa ? ` · ${u.placa}` : ''}</b>
+                      <b>{etiquetaUnidad(u)}</b>
                       {sub && <span className="gp-hint">{sub}</span>}
                     </span>
                     {ocupada ? <Pastilla tono="mute">Ya tiene GPS</Pastilla> : <Pastilla tono="info">Sin GPS</Pastilla>}
@@ -267,7 +274,7 @@ export default function AdminGpsInstalar() {
           abierto={creando}
           empresas={listaEmpresas}
           empresaInicial={empresaId}
-          empresaFija
+          empresaFija={!desdeRegistro}
           equipoFijo={{ id: g.id, imei: g.imei, modelo: nombreEquipo(g) }}
           datosInstalacion={{ tecnico, ubicacion, notas }}
           propia={propia}
@@ -277,6 +284,7 @@ export default function AdminGpsInstalar() {
           alListo={instaladoAlCrear}
         />
       )}
+      {dialogo}
     </div>
   )
 }

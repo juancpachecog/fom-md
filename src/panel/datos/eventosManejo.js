@@ -629,17 +629,27 @@ export function distanciaMetros(a, b) {
  */
 export function agruparCercanos(lista, metros = 0, suelto = null) {
   const eventos = (Array.isArray(lista) ? lista : []).filter(vaEnMapa)
+  return agruparPuntos(eventos, metros, suelto).map((g) => ({
+    id: g.puntos.length > 1 ? `grupo:${g.puntos.map((e) => e.id).join('|')}` : g.id,
+    lat: g.lat,
+    lng: g.lng,
+    eventos: g.puntos,
+  }))
+}
+
+/** Agrupa posiciones válidas alrededor del primer punto de cada grupo. */
+export function agruparPuntos(puntos, metros, suelto = null) {
   const grupos = []
-  const buscar = metros > 0 ? buscadorDeGrupos(eventos, metros, grupos, suelto) : null
-  for (const e of eventos) {
-    const g = buscar && e.id !== suelto ? buscar(e) : null
-    if (g) g.eventos.push(e)
+  const buscar = metros > 0 ? buscadorDeGrupos(puntos, metros, grupos, suelto) : null
+  for (const punto of puntos) {
+    const g = buscar && punto.id !== suelto ? buscar(punto) : null
+    if (g) g.puntos.push(punto)
     else {
-      grupos.push({ id: e.id, lat: e.lat, lng: e.lng, eventos: [e] })
+      grupos.push({ id: punto.id, lat: punto.lat, lng: punto.lng, puntos: [punto] })
       buscar?.anotar(grupos.length - 1)
     }
   }
-  return grupos.map((g) => (g.eventos.length > 1 ? { ...g, id: `grupo:${g.eventos.map((e) => e.id).join('|')}` } : g))
+  return grupos
 }
 
 /** Un grado de latitud mide ~111,2 km; con 110 km la celda queda un poco más grande, nunca menos. */

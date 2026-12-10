@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import Mapa from '../comp/Mapa'
 import { HAY_MAPBOX } from '../comp/MapaMapbox'
 import { enlaceEventoEnMapa } from '../datos/eventosManejo'
-import { useFotoSinFondo } from '../datos/fotoVehiculo'
-import { fotoSinFondo } from '../datos/fotoSinFondo'
+import MiniFoto from '../comp/MiniFoto'
+import { Icono } from '../Iconos'
+import './perfiles-telefono.css'
 import { colaReciente } from '../datos/recorrido'
-import { horasDeHoy, partesTiempo, resumenDeHoy, textoKm, textoTiempo } from '../datos/recorridoHoy'
+import { horasDeHoy, resumenDeHoy, textoKm, textoTiempo } from '../datos/recorridoHoy'
 import { conSenalAlDia, estadoSenal, haceCuanto } from '../datos/sinSenal'
 import { etiqueta } from '../datos/catalogos'
 import * as f from '../datos/formato'
@@ -18,13 +19,6 @@ import '../../styles/vehiculos-movil.css'
 // ============================================================
 // LA FICHA DE UNA UNIDAD EN EL TELÉFONO (T-190) — ficha-unidad-vista.tsx de la app
 // ------------------------------------------------------------
-// Arriba DÓNDE ESTÁ: el mapa con la unidad y la línea azul de sus últimos
-// minutos, la zona, las coordenadas y la hora, y las acciones de siempre (ver el
-// recorrido, ver el manejo brusco, la llegada). Debajo, con el estilo aprobado
-// de «Mi unidad», la franja oscura con la unidad, su velocidad y lo de hoy, la
-// foto sin fondo montada y la hoja «Resumen» con sus cuatro cifras.
-// ============================================================
-
 /** Un dato que el servidor manda con «—» cuando no lo tiene: aquí cuenta como vacío. */
 const conValor = (t) => (t && String(t).trim() !== '—' ? String(t).trim() : null)
 
@@ -107,13 +101,13 @@ export function UbicacionUnidadMovil({ unidad: u, cola, puntosDia, verRecorrido,
   const enMapa = conPos ? [u] : []
   const enlaceMapa = `/panel/mapa?unidad=${encodeURIComponent(u.id)}`
   return (
-    <section className="fum-ubicacion" aria-label="Dónde está">
+    <section className="fum-ubicacion" id="pf-ubicacion" aria-label="Dónde está">
+      <div className="pf-mapa-titulo"><h2>Ubicación</h2><Link to={enlaceMapa}>Ampliar <IconoApp nombre="ampliar" tam={15} grosor={2} /></Link></div>
       <div className="fum-mapa">
         <Mapa vehiculos={enMapa} alto="100%" leyenda={false} ficha={false} estelaFom
           cola={!verRecorrido && cola.length > 1 ? cola : null} recorrido={verRecorrido && puntosDia.length > 1 ? puntosDia : null} />
         {/* El marcador del mapa ya dice quién es y cómo va; sin posición, se dice. */}
         {!conPos && <span className="fum-sin-pos">Sin posición del GPS por ahora</span>}
-        <Link className="fum-ampliar" to={enlaceMapa} aria-label="Ver en el mapa completo"><IconoApp nombre="ampliar" tam={18} grosor={2} /></Link>
       </div>
       <div className="fum-cuerpo">
         <div className="fum-donde">
@@ -145,50 +139,33 @@ export function UbicacionUnidadMovil({ unidad: u, cola, puntosDia, verRecorrido,
   )
 }
 
-/**
- * LA FRANJA con la foto montada y la hoja «Resumen». En la hoja van las cuatro
- * cifras de la web (`children`), con sus enlaces y «Corregir el odómetro».
- */
-export function FranjaFichaMovil({ unidad: u, hoy, ahora = Date.now(), children }) {
-  // La regla única: velocidad solo con señal al día; si no, «—» (nunca un 0 viejo).
+/** Identidad y actividad de la unidad, disponibles al cambiar de pestaña. */
+export function FranjaFichaMovil({ unidad: u, hoy, ahora, alVerUsuarios }) {
   const senal = estadoSenal(u, ahora)
-  const vel = senal.marcha === 'en_marcha' ? senal.velocidadKmh ?? 0 : 0
-  const tiempo = partesTiempo(hoy.minutos)
-  const titulo = [`${conValor(u.marca) ?? ''} ${conValor(u.modelo) ?? ''}`.trim(), u.anio].filter(Boolean).join(' · ')
-  const numero = conValor(u.numero)?.toUpperCase()
-  const identidad = [numero, conValor(u.placa) !== numero ? conValor(u.placa) : null, etiqueta('vehiculo_tipo', u.tipo)].filter(Boolean).join(' · ')
-  const foto = useFotoSinFondo(u, fotoSinFondo, { ancho: 630 })
-  const nombre = `${conValor(u.marca) ?? ''} ${conValor(u.modelo) ?? ''}`.trim() || 'la unidad'
-  const marca = senal.clave === 'reportando' ? { t: 'En vivo', tono: 'exito' } : { t: senal.etiqueta, tono: tonoSenal(senal) }
-  return (
-    <section className="fum-unidad mvu-tonos" aria-label={titulo || u.alias}>
-      <div className="fum-franja">
-        <span className="mvu-f-fila">
-          <span className="mvu-f-id">
-            <span className="mvu-f-ico"><IconoApp nombre="camion" grosor={2} /></span>
-            <span className="mvu-f-txt">
-              <b>{titulo || u.alias || 'Unidad'}</b>
-              <small>{identidad}</small>
-            </span>
-          </span>
-          <span className="mvu-f-vel">
-            <span className={tonoVelocidad(vel)}><b>{senal.marcha ? f.numero(Math.round(vel)) : '—'}</b><small>km/h</small></span>
-            {marca && <span className={`mvu-vivo ${marca.tono}`}><i className={`vm-punto${marca.tono === 'exito' ? ' late' : ''}`} aria-hidden="true" />{marca.t}</span>}
-          </span>
-        </span>
-        <span className="mvu-f-cifras">
-          <span><b>{textoKm(hoy.km)}{hoy.km != null && <small>km</small>}</b><small className="k">Recorrido hoy</small></span>
-          <span><b>{tiempo.cifra}{tiempo.unidad && <small>{tiempo.unidad}</small>}</b><small className="k">En marcha hoy</small></span>
-        </span>
+  const vel = senal.marcha === 'parada' ? 0 : senal.velocidadKmh
+  const modelo = [u.marca, u.modelo, u.anio].map(conValor).filter(Boolean).join(' ')
+  const placa = conValor(u.placa) || u.alias || 'Unidad'
+  const referencia = [...new Set([u.alias, u.numero].map(conValor).filter(n => n && n !== placa))]
+  return <section className="pf-portada pf-vehiculo" aria-label={placa}>
+    <div className="pf-garaje">
+      <div>
+        <small>{referencia.join(' · ') || etiqueta('vehiculo_tipo', u.tipo)}</small>
+        <h2>{placa}</h2>
+        <p>{modelo}</p>
+        <span className={'pf-senal ' + tonoSenal(senal)}>{senal.texto}</span>
       </div>
-      <div className="fum-hoja">
-        <h2>Resumen</h2>
-        {children}
-      </div>
-      {foto.url && <img className="fum-foto" src={foto.url} width="182" height="114"
-        alt={foto.silueta ? `Silueta de ${nombre}` : nombre} />}
-    </section>
-  )
+      <MiniFoto unidad={u} ancho="100%" alto={112}/>
+    </div>
+    <div className="pf-hoy">
+      <div><b className={tonoVelocidad(vel)}>{Number.isFinite(vel) ? f.numero(Math.round(vel)) : '—'} <small>km/h</small></b><span>Velocidad</span></div>
+      <div><b>{textoKm(hoy.km)}{hoy.km != null && <small> km</small>}</b><span>Recorrido hoy</span></div>
+      <div><b>{textoTiempo(hoy.minutos)}</b><span>En marcha hoy</span></div>
+    </div>
+    <button type="button" className="pf-vinculo" onClick={alVerUsuarios}>
+      <Icono nombre="gente" tam={19}/><span><small>Conductor principal</small><b>{conValor(u.conductorNombre) || 'Sin asignar'}</b></span>
+      <Icono nombre="volver" tam={17}/>
+    </button>
+  </section>
 }
 
 /** «Hoy lleva 42,6 km en 1 h 18 min de marcha. Última posición hace 3 min.» */

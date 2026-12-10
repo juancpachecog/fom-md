@@ -64,7 +64,12 @@ export default function CapasMapa({ prefs, alCambiar, luzActual }) {
   useEffect(() => {
     if (!abierto) return undefined
     const fuera = (e) => { if (!raiz.current?.contains(e.target)) setAbierto(false) }
-    const tecla = (e) => { if (e.key === 'Escape') setAbierto(false) }
+    const tecla = (e) => {
+      if (e.key === 'Escape') {
+        setAbierto(false)
+        raiz.current?.querySelector('.mapa-capas-boton')?.focus()
+      }
+    }
     document.addEventListener('pointerdown', fuera)
     document.addEventListener('keydown', tecla)
     return () => {
@@ -78,7 +83,7 @@ export default function CapasMapa({ prefs, alCambiar, luzActual }) {
 
   return (
     <div className={`mapa-capas${abierto ? ' abierto' : ''}`} ref={raiz}>
-      <button type="button" className="mapa-capas-boton" aria-expanded={abierto} aria-controls="mapa-capas-panel" onClick={() => setAbierto((v) => !v)} title="Capas y vista del mapa">
+      <button type="button" className="mapa-capas-boton" aria-label="Capas" aria-expanded={abierto} aria-controls="mapa-capas-panel" onClick={() => setAbierto((v) => !v)} title="Capas y vista del mapa">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
           <path d="M12 3 2 8l10 5 10-5-10-5Z" />
           <path d="m2 12 10 5 10-5" />
@@ -88,7 +93,7 @@ export default function CapasMapa({ prefs, alCambiar, luzActual }) {
       </button>
       {abierto && (
         <div className="mapa-capas-panel" id="mapa-capas-panel" role="dialog" aria-label="Capas y vista del mapa">
-          <Opciones titulo={`Luz${prefs.luz === 'auto' && luzActual ? ` · ahora ${LUCES.find((l) => l.v === luzActual)?.t.toLowerCase() ?? ''}` : ''}`} opciones={LUCES} valor={prefs.luz} alCambiar={(v) => poner({ luz: v })} />
+          {!satelite && <Opciones titulo={`Luz${prefs.luz === 'auto' && luzActual ? ` · ahora ${LUCES.find((l) => l.v === luzActual)?.t.toLowerCase() ?? ''}` : ''}`} opciones={LUCES} valor={prefs.luz} alCambiar={(v) => poner({ luz: v })} />}
           <Opciones titulo="Vista" opciones={VISTAS} valor={prefs.vista} alCambiar={(v) => poner({ vista: v })} />
           {!satelite && <Opciones titulo="Tema" opciones={TEMAS} valor={prefs.tema} alCambiar={(v) => poner({ tema: v })} />}
           <Interruptor texto="Nombres de lugares y negocios" valor={prefs.lugares} alCambiar={(v) => poner({ lugares: v })} />

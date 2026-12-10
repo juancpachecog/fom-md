@@ -6,17 +6,11 @@ import * as f from '../datos/formato'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { estadoSenal } from '../datos/sinSenal'
-import { BuscadorFiltrosMovil } from './FlotaMovil'
 
 // ============================================================
 // USUARIOS EN EL TELÉFONO — la pestaña `panel/personal.tsx` de la app
 // ------------------------------------------------------------
-// La tira de cifras (personas, conduciendo, con faltas, con su barrita), el
-// buscador con su hoja de filtros y UNA tarjeta con las personas separadas
-// por una línea: foto, nombre (nunca cortado), su rol y si va conduciendo,
-// la pastilla de manejo, el aviso rojo solo si le falta algo y la flecha.
-// Tocar la fila abre su perfil. Sin menú «⋮»: la app no lo tiene.
-//
+// La búsqueda y los filtros se comparten con las otras vistas del directorio.
 // «Conduciendo» es la misma regla que «en marcha» en Vehículos: tiene la
 // unidad asignada y esa unidad reporta en marcha. Tener unidad no es manejarla.
 // ============================================================
@@ -45,7 +39,7 @@ function Aviso() {
   )
 }
 
-export default function UsuariosMovil({ lista, q, setQ, rol, setRol, opcionesRol, aviso, manejoPorId, alExportar }) {
+export default function UsuariosMovil({ lista, manejoPorId }) {
   const enMarcha = useConduciendo()
   const conduce = (p) => enMarcha.has(String(p.userId ?? p.id)) || enMarcha.has(String(p.id))
   const nConduciendo = lista.filter(conduce).length
@@ -74,15 +68,6 @@ export default function UsuariosMovil({ lista, q, setQ, rol, setRol, opcionesRol
         })}
       </div>
 
-      <BuscadorFiltrosMovil q={q} alBuscar={setQ} placeholder="Buscar por nombre o rol…" titulo="Filtrar personas"
-        grupos={[{ titulo: 'Rol', opciones: opcionesRol, valor: rol, alCambiar: setRol, base: '' }]}
-        acciones={<button type="button" className="pnl-btn" onClick={alExportar} disabled={!lista.length}>Exportar lista</button>} />
-
-      {aviso && <p className="pnl-campo-error" role="alert">{aviso}</p>}
-
-      {lista.length === 0 ? (
-        <p className="mvs-vacio">{q.trim() || rol ? 'Sin resultados' : 'Sin usuarios'}</p>
-      ) : (
         <ul className="mvs-personas">
           {lista.map((p) => {
             const id = p.userId ?? p.id
@@ -103,15 +88,16 @@ export default function UsuariosMovil({ lista, q, setQ, rol, setRol, opcionesRol
                       <span className={`encoge${va ? ' con' : ''}`}>{estado}</span>
                     </small>
                   </span>
-                  {p.conduce && manejoPorId.has(id) && <PastillaManejo score={manejoPorId.get(id)} />}
-                  {falta && <Aviso />}
+                  <span className="tel-persona-estado">
+                    {p.conduce && manejoPorId.has(id) && <PastillaManejo score={manejoPorId.get(id)} />}
+                    {falta && <Aviso />}
+                  </span>
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6" /></svg>
                 </Link>
               </li>
             )
           })}
         </ul>
-      )}
     </div>
   )
 }

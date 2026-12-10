@@ -4,6 +4,7 @@ import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { haceCuanto } from '../datos/gps'
 import * as f from '../datos/formato'
+import DetalleDetectado from './DetalleDetectado'
 import '../modulos/admin-gps.css'
 
 // ============================================================
@@ -55,7 +56,8 @@ export function Pastilla({ tono = 'mute', punto = false, sola = false, children 
 }
 
 /** Ruta, título, bajada y botones, como arriba de cada tablero. */
-export function Cabeza({ ruta = [], titulo, bajada, acciones }) {
+export function Cabeza({ ruta = [], titulo, bajada, acciones, soloTituloGlobal = false }) {
+  const Titulo = soloTituloGlobal ? 'span' : 'h1'
   return (
     <div className="gp-cab">
       <nav className="gp-ruta" aria-label="Ruta">
@@ -68,7 +70,7 @@ export function Cabeza({ ruta = [], titulo, bajada, acciones }) {
       </nav>
       <div className="gp-cab-fila">
         <div>
-          <h1>{titulo}</h1>
+          <Titulo className={soloTituloGlobal ? 'gp-sr' : undefined}>{titulo}</Titulo>
           {bajada && <p>{bajada}</p>}
         </div>
         {acciones && <div className="gp-acciones">{acciones}</div>}
@@ -79,6 +81,7 @@ export function Cabeza({ ruta = [], titulo, bajada, acciones }) {
 
 /** Un IMEI detectado: «Reportando ahora» o «Visto hace 25 min». */
 export function Detectado({ d, ahora, elegido = false, detallado = false, children }) {
+  const [detalle, setDetalle] = useState(false)
   return (
     <div className={`gp-det${elegido ? ' sel' : ''}`}>
       <span className="gp-ibox"><IcoGps nombre="senal" /></span>
@@ -94,6 +97,8 @@ export function Detectado({ d, ahora, elegido = false, detallado = false, childr
         )}
         {!detallado && <EstadoDetectado d={d} ahora={ahora} />}
         {children}
+          <button type="button" className="gp-btn2 chico" onClick={() => setDetalle(true)}>Ver comunicación</button>
+        {detalle && <DetalleDetectado inicial={d} alCerrar={() => setDetalle(false)} />}
       </div>
     </div>
   )

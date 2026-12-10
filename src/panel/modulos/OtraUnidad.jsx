@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import SelectorAsignacion from '../comp/SelectorAsignacion'
+import { useRef, useState } from 'react'
 import repo from '../datos/repo'
+import { claveIdempotente } from '../datos/api'
 import { useDatos } from '../useDatos'
 import { Cabecera } from '../comp/ui'
 import { useVistaTelefono } from '../comp/movil-navegacion'
@@ -28,15 +30,21 @@ export function errorDePin(pin) {
 export default function OtraUnidad() {
   const esMovil = useVistaTelefono()
   const unidades = useDatos(() => repo.otraUnidad.unidades(), [])
-  // La sesión abierta (si ya está usando una unidad por PIN). Si no se puede
-  // leer, se ofrece igual el formulario: FOM dirá si ya hay una abierta.
-  const sesion = useDatos(() => repo.otraUnidad.sesionActual().catch(() => null), [])
+  const sesion = useDatos(() => repo.otraUnidad.sesionActual(), [])
 
   const [vehiculoId, setVehiculoId] = useState('')
   const [pin, setPin] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState(null)
   const [aviso, setAviso] = useState(null)
+  const intento = useRef(null)
+
+  function llaveAccion(accion, id) {
+    if (intento.current?.accion !== accion || intento.current?.id !== id) {
+      intento.current = { accion, id, clave: claveIdempotente() }
+    }
+    return intento.current.clave
+  }
 
   const lista = unidades.datos ?? []
   // Con una sola unidad autorizada no hay elección que ofrecer: es esa.
@@ -54,7 +62,8 @@ export default function OtraUnidad() {
     if (malo) { setError(malo); return }
     setOcupado(true)
     try {
-      await repo.otraUnidad.usar(elegidaId, pin)
+      await repo.otraUnidad.usar(elegidaId, pin, llaveAccion('entrar', elegidaId))
+      intento.current = null
       setPin('')
       setAviso('Listo: ahora conduces esta unidad.')
       sesion.recargar()
@@ -66,12 +75,13 @@ export default function OtraUnidad() {
   }
 
   async function dejar() {
-    if (ocupado) return
+    if (ocupado || !activa) return
     setError(null)
     setAviso(null)
     setOcupado(true)
     try {
-      await repo.otraUnidad.dejar()
+      await repo.otraUnidad.dejar(activa.id, llaveAccion('salir', activa.id))
+      intento.current = null
       setAviso('Dejaste la unidad: todo vuelve a su titular.')
       sesion.recargar()
     } catch (err) {
@@ -94,12 +104,12 @@ export default function OtraUnidad() {
         </button>
       </section>
     )
-  } else if (unidades.estado === 'error') {
+  } else if (unidades.estado === 'error' || sesion.estado === 'error') {
     contenido = (
       <div className="ou-vacio" role="alert">
-        <b>No pudimos cargar las unidades.</b>
-        <small>{unidades.error?.message || 'Revisa tu conexión e inténtalo de nuevo.'}</small>
-        <button type="button" className="ou-boton secundario" onClick={unidades.recargar}>Reintentar</button>
+        <b>No pudimos comprobar tus unidades o la jornada actual.</b>
+        <small>{unidades.error?.message || sesion.error?.message || 'Revisa tu conexión e inténtalo de nuevo.'}</small>
+        <button type="button" className="ou-boton secundario" onClick={() => { unidades.recargar(); sesion.recargar() }}>Reintentar</button>
       </div>
     )
   } else if (unidades.estado === 'cargando' || sesion.estado === 'cargando') {
@@ -123,13 +133,11 @@ export default function OtraUnidad() {
         {unica ? (
           <b className="ou-subtitulo">{nombreDe(unica)}</b>
         ) : (
-          <label className="ou-campo">
+          <div className="ou-campo">
             <span>Unidad</span>
-            <select value={elegidaId} onChange={(e) => setVehiculoId(e.target.value)} disabled={ocupado} aria-label="¿Qué unidad vas a usar?">
-              <option value="" disabled>Elegir unidad…</option>
-              {lista.map((u) => <option key={u.vehiculoId} value={u.vehiculoId}>{nombreDe(u)}</option>)}
-            </select>
-          </label>
+            <SelectorAsignacion tipo="unidad" nombre="¿Qué unidad vas a usar?" vacio="Elegir unidad" opciones={lista.map(u => ({ ...u, id:u.vehiculoId, alias:u.nombre }))}
+              valor={elegidaId} elegir={setVehiculoId} disabled={ocupado}/>
+          </div>
         )}
         <label className="ou-campo">
           <span>Tu PIN</span>

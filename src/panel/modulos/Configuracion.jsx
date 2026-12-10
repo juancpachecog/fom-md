@@ -4,7 +4,7 @@ import { useDatos } from '../useDatos'
 import { cargarMiPerfil } from '../datos/miPerfil'
 import { iniciales } from '../datos/formato'
 import { Icono } from '../Iconos'
-import { Cabecera, Cargando, ErrorCarga, Modal, Tarjeta } from '../comp/ui'
+import { Cargando, ErrorCarga, Modal, Tarjeta } from '../comp/ui'
 import Apariencia from '../comp/Apariencia'
 import Avatar from '../comp/Avatar'
 import FotoDePerfil from '../comp/FotoDePerfil'
@@ -16,7 +16,6 @@ export default function Configuracion() {
   const propia = useDatos(cargarMiPerfil, [sesion?.perfil.correo, sesion?.perfil.empresaGestion?.id])
   const [seguridad, setSeguridad] = useState(false)
   return <div className="usr-perfil usr-configuracion pa-superficie">
-    <Cabecera titulo="Configuración" bajada="Personaliza el diseño de la plataforma y las opciones de tu cuenta." />
     <div className="pnl-cuerpo">
       <Apariencia titulo="Plantillas de apariencia" />
       <div className="pnl-grid dos-tercios">

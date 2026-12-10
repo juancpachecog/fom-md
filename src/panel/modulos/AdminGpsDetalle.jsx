@@ -1,11 +1,13 @@
-import { useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { pestanaEquipo } from '../hardware-navegacion'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
 import { Cargando, ErrorCarga, Modal, Vacio } from '../comp/ui'
 import { Cabeza, IcoGps, Pastilla, RAIZ_GPS, useAhora } from '../comp/GpsPiezas'
 import { CAMPOS_GPS, cambiosGps } from '../datos/metadatosGps'
+import { canArchiveGps, gpsEditChanges } from '../datos/gpsInventory.js'
 import {
   ESTADOS_SIM, PUNTOS_CLAVE, calidadRecepcion, coordenadasTexto, estadoEquipo,
   haceCuanto, intervaloTexto, lecturaTrama, nombreEquipo, nombreProtocolo, senalDe, unirTramasConPosiciones,
@@ -15,6 +17,12 @@ import { masNuevoPrimero } from '../datos/orden'
 import * as f from '../datos/formato'
 import './admin-gps.css'
 import { locationStatus } from '../meitrack/location-status.js'
+import FuncionesDetectadas from '../comp/FuncionesDetectadas'
+import {RevisionTramaRegistrada} from '../comp/RevisionTramaGps'
+import FuncionesInstalacion from './FuncionesInstalacion'
+import { familiaFunciones } from '../datos/funcionesInstalacion'
+import ComandosInstalacion from './ComandosInstalacion'
+import { useConfirmar } from '../comp/Confirmar'
 
 // ============================================================
 // DETALLE Y DIAGNÓSTICO DEL EQUIPO (T-95, tablero GW5)
@@ -34,14 +42,18 @@ export default function AdminGpsDetalle() {
   const navegar = useNavigate()
   const { state } = useLocation()
   const ahora = useAhora()
-  const [pestana, setPestana] = useState('diagnostico')
+  const [params, setParams] = useSearchParams()
+  const pestana = pestanaEquipo(params.toString())
+  const setPestana = value => setParams(previous => { const next = new URLSearchParams(previous); next.set('vista', value); return next }, { replace: true })
   const [desmontando, setDesmontando] = useState(false)
+  const [archivando, setArchivando] = useState(false)
+  const sesion = useSesion()
   const [aviso, setAviso] = useState(state?.aviso ?? '')
 
   const equipo = useDatos(() => repo.admin.gps.obtener(id), [id], 30_000)
   const tele = useDatos(() => repo.admin.gps.telemetria(id, { limite: 50 }), [id], 30_000)
   const posiciones = useDatos(() => repo.admin.gps.posiciones(id, { limite: 50 }).catch(() => []), [id], 30_000)
-  const ultimaPos = useDatos(() => repo.admin.gps.ultimaPosicion(id).catch(() => null), [id], 30_000)
+  const ultimaPos = useDatos(() => repo.admin.gps.ultimaPosicion(id), [id], 30_000)
   const capacidades = useDatos(() => repo.admin.gps.capacidades(id).catch(() => null), [id])
   // La unidad donde va montado: su señal es la que se muestra (senalDe). Si no está a la vista, la del equipo.
   const vehiculoId = equipo.datos?.vehiculoId ?? null
@@ -55,7 +67,7 @@ export default function AdminGpsDetalle() {
   if (equipo.estado !== 'ok' || !g) {
     return (
       <div className="gp">
-        <Cabeza ruta={[['Administración FOM'], ['Inventario GPS', RAIZ_GPS], ['Equipo']]} titulo="Equipo GPS" />
+        <Cabeza ruta={[['Hardware y telemetría'], ['Equipos GPS', RAIZ_GPS], ['Equipo']]} titulo="Equipo GPS" />
         <section className="gp-card">
           {equipo.estado === 'cargando' && <Cargando filas={5} />}
           {equipo.estado === 'error' && <ErrorCarga onReintentar={equipo.recargar} error={equipo.error} />}
@@ -72,12 +84,13 @@ export default function AdminGpsDetalle() {
   return (
     <div className="gp">
       <Cabeza
-        ruta={[['Administración FOM'], ['Inventario GPS', RAIZ_GPS], [alias ?? g.imei]]}
+        ruta={[['Hardware y telemetría'], ['Equipos GPS', RAIZ_GPS], [alias ?? g.imei]]}
         titulo={`${nombreEquipo(g)} · ${alias ?? 'En inventario'}`}
         bajada={<><span className="gp-mono">IMEI {g.imei}</span>{subtitulo.length > 0 && ` · ${subtitulo.join(' · ')}`}</>}
         acciones={(
           <>
             <button type="button" className="gp-btn2" onClick={() => setPestana('datos')}><IcoGps nombre="editar" />Editar</button>
+            {sesion?.perfil?.rol === 'admin_fom' && canArchiveGps(g) && <button type="button" className="gp-btn3" onClick={() => setArchivando(true)}>Retirar del inventario</button>}
             {g.vehiculoId
               ? <button type="button" className="gp-btn2" onClick={() => setDesmontando(true)}>Desmontar</button>
               : <button type="button" className="gp-btn2" onClick={() => navegar(`${RAIZ_GPS}/${g.id}/instalar`)}><IcoGps nombre="enlace" />Instalar en una unidad</button>}
@@ -87,7 +100,7 @@ export default function AdminGpsDetalle() {
       />
 
       <div className="gp-tabs" role="tablist" aria-label="Partes del equipo">
-        {[['diagnostico', 'Diagnóstico'], ['datos', 'Datos del equipo'], ['historial', 'Historial']].map(([clave, texto]) => (
+        {[['diagnostico', 'Diagnóstico'],...(g.protocolo==='coban-gps103'?[['trama','Trama']]:[]), ['datos', 'Datos del equipo'], ['funciones', 'Funciones y sensores'], ['comandos', 'Comandos'], ['historial', 'Historial']].map(([clave, texto]) => (
           <button key={clave} type="button" role="tab" id={`gp-tab-${clave}`} aria-controls={`gp-panel-${clave}`} aria-selected={pestana === clave} className="gp-tab" onClick={() => setPestana(clave)}>{texto}</button>
         ))}
       </div>
@@ -95,13 +108,25 @@ export default function AdminGpsDetalle() {
       {aviso && <div className="gp-aviso" role="status"><IcoGps nombre="check" />{aviso}</div>}
 
       <div role="tabpanel" id={`gp-panel-${pestana}`} aria-labelledby={`gp-tab-${pestana}`} className="gp-pila">
+        {pestana==='trama'&&g.protocolo==='coban-gps103'&&<section className="gp-card"><RevisionTramaRegistrada id={g.id} imei={g.imei} transport={g.transport} ahora={ahora}/></section>}
         {pestana === 'diagnostico' && (
-          <Diagnostico g={g} unidad={unidad.datos} tele={tele} posiciones={posiciones.datos ?? []} ultimaPos={ultimaPos.datos} capacidades={capacidades.datos} ahora={ahora} />
+          <Diagnostico key={g.id} g={g} unidad={unidad.datos} tele={tele} posiciones={posiciones.datos ?? []}
+            ultimaPos={ultimaPos.datos} posicionComprobada={ultimaPos.estado === 'ok' && !ultimaPos.errorRefresco} capacidades={capacidades.datos} ahora={ahora} />
         )}
         {pestana === 'datos' && (
           <DatosEditables g={g} alGuardar={async () => { setAviso('Datos del equipo guardados.'); await equipo.recargar(); setPestana('diagnostico') }} />
         )}
         {pestana === 'historial' && <Historial g={g} posiciones={posiciones} />}
+        {pestana === 'funciones' && <>
+          {g.instalacionId ? <FuncionesInstalacion key={g.instalacionId} assignmentId={g.instalacionId}
+            protocolFamily={familiaFunciones(g.protocolo)} deviceId={g.protocolo === 'coban-gps103' ? g.id : undefined}
+            preferencias={g.protocolo === 'coban-gps103' && sesion?.perfil?.rol === 'admin_fom'
+              ? <FuncionesDetectadas id={g.id} assignmentId={g.instalacionId} alAplicar={() => setAviso('Funciones guardadas.')} /> : null}/>
+            : familiaFunciones(g.protocolo) === 'coban-gps103' && <section className="gp-card gp-col">
+                <FuncionesDetectadas id={g.id} editar={sesion?.perfil?.rol === 'admin_fom'} detectar={g.protocolo === 'coban-gps103'}/>
+              </section>}
+        </>}
+        {pestana === 'comandos' && (g.instalacionId ? <ComandosInstalacion key={g.instalacionId} assignmentId={g.instalacionId}/> : <p>Instala el equipo en un vehículo para consultar sus comandos.</p>)}
       </div>
 
       <VentanaDesmontar
@@ -110,6 +135,8 @@ export default function AdminGpsDetalle() {
         alCerrar={() => setDesmontando(false)}
         alTerminar={() => navegar(RAIZ_GPS, { state: { aviso: `Equipo desmontado de ${alias ?? 'la unidad'}: vuelve al inventario con su historial.` } })}
       />
+      <VentanaArchivar g={g} abierta={archivando} alCerrar={() => setArchivando(false)}
+        alTerminar={() => navegar(RAIZ_GPS, { state: { aviso: 'Equipo archivado: salió del inventario conservando su historial.' } })} />
     </div>
   )
 }
@@ -121,15 +148,25 @@ function cuandoFue(iso, ahora) {
   return `el ${f.fechaCorta(iso)} a las ${f.hora(iso)}`
 }
 
-function Diagnostico({ g, unidad, tele, posiciones, ultimaPos, capacidades, ahora }) {
+function Diagnostico({ g, unidad, tele, posiciones, ultimaPos, posicionComprobada, capacidades, ahora }) {
+  const [pagina, setPagina] = useState(0)
+  const [referencia, setReferencia] = useState(null)
   const ubicacion = locationStatus(tele.datos?.ubicacion)
-  const senal = senalDe(g, ahora, unidad)
+  const senal = senalDe({
+    ...g, posicionComprobada, posicionEn: ultimaPos?.valida ? ultimaPos.recibido : null,
+  }, ahora, unidad)
   const meitrack = esEquipoMeitrack(g)
   const puerto = puertoDelEquipo(g)
   const est = estadoEquipo(g.estado)
   const mensajes = tele.datos?.mensajes ?? []
   const calidad = calidadRecepcion(mensajes)
-  const tramas = unirTramasConPosiciones(mensajes.slice(0, 8), posiciones)
+  const porPagina = 8
+  const ultimaPagina = Math.max(0, Math.ceil(mensajes.length / porPagina) - 1)
+  const paginaActual = Math.min(pagina, ultimaPagina)
+  const desde = paginaActual * porPagina
+  const tramas = unirTramasConPosiciones(mensajes.slice(desde, desde + porPagina), posiciones)
+  const ultimaRecepcion = mensajes[0]?.recibido
+  const hayNuevos = referencia && Date.parse(ultimaRecepcion) > Date.parse(referencia)
   const conHuella = tramas.some((m) => m.huella)
   const linea = g.linea ? `${g.linea}${g.carrier ? ` (${g.carrier})` : ''}` : null
   // Con mensajes pero sin posición publicada, la tarjeta va en ámbar, no en verde (misma regla que el mapa).
@@ -152,7 +189,9 @@ function Diagnostico({ g, unidad, tele, posiciones, ultimaPos, capacidades, ahor
                 <span className="gp-lbl">Último mensaje {cuandoFue(g.ultimaConexion, ahora)}. El equipo está conectado, pero no hay una posición publicada para la unidad, por eso no sale en el mapa.</span>
               )}
               {senal.clave === 'con' && senal.tono !== 'warn' && (
-                <span className="gp-lbl">Última trama {cuandoFue(g.ultimaConexion, ahora)}. Reporta con normalidad: para FOM hay señal si llegó algo del mismo IMEI en los últimos 5 minutos.</span>
+                <span className="gp-lbl">Última trama {cuandoFue(g.ultimaConexion, ahora)}. {senal.ubicacionDesconocida
+                  ? 'El GPS comunica. La última ubicación está por verificar.'
+                  : 'Para FOM hay señal si llegó algo del mismo IMEI en los últimos 5 minutos.'}</span>
               )}
               {senal.clave !== 'con' && (
                 <>
@@ -221,9 +260,15 @@ function Diagnostico({ g, unidad, tele, posiciones, ultimaPos, capacidades, ahor
             {capacidades && capacidades.panico !== null && (
               <div><dt>Botón de pánico</dt><dd>{capacidades.panico ? 'Sí' : 'No'}</dd></div>
             )}
-            {ultimaPos?.valida && (
-              <div><dt>Última posición</dt><dd>{coordenadasTexto(ultimaPos.lat, ultimaPos.lng)}</dd></div>
-            )}
+            <div>
+              <dt>Última comunicación</dt>
+              <dd>{g.ultimaConexion ? f.fechaHora(g.ultimaConexion) : 'Sin mensaje recibido'}</dd>
+            </div>
+            <div>
+              <dt>Última posición válida</dt>
+              <dd>{ultimaPos?.valida ? coordenadasTexto(ultimaPos.lat, ultimaPos.lng) : posicionComprobada ? 'Sin posición disponible' : 'Por verificar'}</dd>
+              {(unidad?.posicionEn || ultimaPos?.hora) && <dd className="gp-hint">{f.fechaHora(unidad?.posicionEn || ultimaPos?.hora)}</dd>}
+            </div>
           </dl>
         </section>
       </div>
@@ -232,6 +277,14 @@ function Diagnostico({ g, unidad, tele, posiciones, ultimaPos, capacidades, ahor
         <div style={{ padding: '0 12px', display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
           <h2 className="gp-st" id="gp-tramas">Últimas tramas</h2>
           <span className="gp-hint">{conHuella ? 'Se guarda lo que llegó tal cual; la huella SHA-256 se calcula sobre esos bytes.' : 'Se guarda lo que llegó tal cual.'}</span>
+        </div>
+        <div className="gp-tramas-controles">
+          <button className="gp-btn2 chico" type="button" onClick={tele.recargar}>Actualizar</button>
+          <button className="gp-btn2 chico" type="button" disabled={!ultimaRecepcion || tele.estado !== 'ok'}
+            onClick={() => setReferencia(ultimaRecepcion)}>Marcar referencia</button>
+          {referencia && <p className="gp-hint" role="status">
+            Referencia {f.fechaHora(referencia)} · {tele.estado !== 'ok' ? 'Esperando una lectura actual' : hayNuevos ? 'Hay mensajes posteriores' : 'Sin mensajes posteriores en la consulta actual'}
+          </p>}
         </div>
         {tele.estado === 'ok' && tramas.length === 0 && (
           <div style={{ padding: '0 12px 14px' }}><span className="gp-lbl">Todavía no llega ninguna trama de este IMEI.</span></div>
@@ -258,12 +311,18 @@ function Diagnostico({ g, unidad, tele, posiciones, ultimaPos, capacidades, ahor
             </table>
           </div>
         )}
+        {ultimaPagina > 0 && <div className="gp-tramas-controles">
+          <button className="gp-btn2 chico" type="button" disabled={paginaActual === 0} onClick={() => setPagina(paginaActual - 1)}>Más recientes</button>
+          <span className="gp-hint">{desde + 1}–{desde + tramas.length} de {mensajes.length} en la muestra</span>
+          <button className="gp-btn2 chico" type="button" disabled={paginaActual === ultimaPagina} onClick={() => setPagina(paginaActual + 1)}>Más antiguas</button>
+        </div>}
       </section>
     </>
   )
 }
 
 function DatosEditables({ g, alGuardar }) {
+  const { confirmar, dialogo } = useConfirmar()
   const inicial = {
     estado: g.estado, fabricante: g.fabricante ?? '', serie: g.serie ?? '',
     ...Object.fromEntries(CAMPOS_GPS.map((c) => [c.clave, g[c.clave] ?? (c.clave === 'simPhone' ? g.linea ?? '' : '')])),
@@ -274,16 +333,22 @@ function DatosEditables({ g, alGuardar }) {
   const poner = (k, v) => setDatos((d) => ({ ...d, [k]: v }))
 
   const guardar = async () => {
+    if (guardando) return
     setGuardando(true)
     setError('')
     try {
+      const cambios = gpsEditChanges(datos, inicial)
+      if (!Object.keys(cambios).length) { setGuardando(false); return }
+      if (!await confirmar({ titulo: 'Guardar datos del GPS', texto: '¿Guardar los cambios del equipo? Se conserva su identidad y toda la telemetría.', accion: 'Guardar cambios' })) return
       const metadatos = cambiosGps(datos, inicial)
       await repo.admin.gps.set(g.id, {
         estado: datos.estado !== inicial.estado ? datos.estado : undefined,
-        fabricante: datos.fabricante.trim() !== inicial.fabricante ? datos.fabricante.trim() || undefined : undefined,
-        serie: datos.serie.trim() !== inicial.serie ? datos.serie.trim() || undefined : undefined,
+        fabricante: datos.fabricante.trim() !== inicial.fabricante ? datos.fabricante.trim() || null : undefined,
+        serie: datos.serie.trim() !== inicial.serie ? datos.serie.trim() || null : undefined,
         metadatos,
       })
+      const leido = await repo.admin.gps.obtener(g.id)
+      if (!leido || Object.keys(gpsEditChanges(datos, leido)).length) throw new Error('No se pudo comprobar el cambio completo. Recarga el equipo antes de repetir.')
       await alGuardar()
     } catch (e) {
       setError(e.message)
@@ -343,8 +408,9 @@ function DatosEditables({ g, alGuardar }) {
       </div>
       {error && <div className="gp-aviso error" role="alert">{error}</div>}
       <div className="gp-pie">
-        <button type="button" className="gp-btn" onClick={guardar} disabled={guardando}><IcoGps nombre="check" />{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
+        <button type="button" className="gp-btn" onClick={guardar} disabled={guardando || JSON.stringify(datos) === JSON.stringify(inicial)}><IcoGps nombre="check" />{guardando ? 'Guardando…' : 'Guardar cambios'}</button>
       </div>
+      {dialogo}
     </section>
   )
 }
@@ -398,6 +464,28 @@ function Historial({ g, posiciones }) {
       </section>
     </div>
   )
+}
+
+export function VentanaArchivar({ g, abierta, alCerrar, alTerminar }) {
+  const [motivo, setMotivo] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  const [error, setError] = useState('')
+  const inFlight = useRef(false)
+  const archivar = async () => {
+    if (inFlight.current || !canArchiveGps(g) || !motivo.trim()) return
+    inFlight.current = true; setGuardando(true); setError('')
+    try { await repo.admin.gps.archivar(g.id, motivo.trim()); alTerminar() }
+    catch (e) { setError(e.message) }
+    finally { inFlight.current = false; setGuardando(false) }
+  }
+  return <Modal titulo="Retirar equipo del inventario" abierto={abierta} alCerrar={guardando ? () => {} : alCerrar} ancho={460}>
+    <div className="gp gp-ventana">
+      <p>El equipo {nombreEquipo(g)} dejará de aparecer en el inventario. Se conservan su identidad, instalaciones anteriores y mensajes recibidos. Un equipo instalado debe desmontarse primero.</p>
+      <div className="gp-f"><label htmlFor="a-motivo">Motivo del retiro</label><div className="gp-field"><input id="a-motivo" maxLength={500} value={motivo} onChange={e => setMotivo(e.target.value)} disabled={guardando}/></div></div>
+      {error && <p className="gp-error" role="alert">{error}</p>}
+      <div className="gp-pie"><button type="button" className="gp-btn2" onClick={alCerrar} disabled={guardando}>Cancelar</button><button type="button" className="gp-btn3" onClick={archivar} disabled={guardando || !motivo.trim() || !canArchiveGps(g)}>{guardando ? 'Comprobando retiro…' : 'Archivar equipo'}</button></div>
+    </div>
+  </Modal>
 }
 
 function VentanaDesmontar({ g, abierta, alCerrar, alTerminar }) {

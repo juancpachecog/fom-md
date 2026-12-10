@@ -1,0 +1,26 @@
+.dg-flota .dg-controles {position:relative;z-index:2}
+.fl-acciones {position:relative}
+.fl-acciones summary,.fl-acciones button,.fl-acciones a {
+  display:flex;align-items:center;gap:8px;font:inherit;font-size:14px;color:inherit;
+  text-decoration:none;background:transparent;cursor:pointer;border:0;
+}
+.fl-acciones summary {
+  justify-content:center;min-height:44px;border-radius:15px;list-style:none;
+  padding-inline:14px;font-weight:590;background:var(--e-sup-alta);border:1px solid var(--e-borde);
+}
+.fl-acciones summary::-webkit-details-marker {display:none}
+.fl-acciones summary svg {transform:rotate(-90deg)}
+.fl-acciones[open] summary svg {transform:rotate(90deg)}
+.fl-acciones>div {
+  position:absolute;right:0;top:calc(100% + 7px);background:var(--e-sup);
+  backdrop-filter:blur(28px);padding:6px;border:1px solid var(--e-borde);
+  border-radius:16px;box-shadow:0 15px 35px #070b134f;width:min(265px,100cqw - 28px);
+}
+.fl-acciones :is(button,a) {width:100%;padding:13px 10px;border-radius:11px;text-align:left}
+.fl-acciones :is(button,a,summary):hover {background:var(--e-activo-sup);color:var(--e-activo-texto)}
+.fl-acciones button:disabled {opacity:.55}
+@container (max-width:660px) {
+  .fl-acciones {position:static}
+  .fl-acciones>div {right:12px;top:calc(100% - 5px)}
+  .fl-acciones summary {padding-inline:7px;font-size:13px;gap:3px}
+}

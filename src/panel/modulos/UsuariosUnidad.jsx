@@ -1,3 +1,4 @@
+import SelectorAsignacion from '../comp/SelectorAsignacion'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import repo, { CONECTADO } from '../datos/repo'
@@ -48,15 +49,14 @@ export default function UsuariosUnidad({ unidad: v, conductores, puedeEditar, el
         </div>)}
       </Tarjeta>
       {puedeEditar && <Tarjeta titulo="Cambiar conductor principal" accion={guardado ? <span role="status"><Tag color="verde">{guardado}</Tag></span> : null}>
-        <p className="eu-intro">Elige quién estará a cargo de esta unidad. Al confirmar se sustituye la asignación principal anterior.</p>
-        {conductores.estado === 'error' ? <ErrorCarga error={conductores.error} onReintentar={conductores.recargar} /> : <Campo etiqueta="Conductor principal" error={error}>
-          <select className="pnl-select" value={elegido ?? principal?.id ?? ''} disabled={asignando || actuales.estado !== 'ok' || conductores.estado !== 'ok'} onChange={e => elegir(e.target.value)}>
-            <option value="">Sin conductor</option>
-            {(conductores.datos ?? []).map(p => <option key={p.userId || p.id} value={p.userId || p.id}>{p.nombre}</option>)}
-          </select>
+        <p className="eu-intro">Elige un conductor o supervisor de la empresa. Al confirmar se sustituye la asignación principal anterior.</p>
+        {conductores.estado === 'error' ? <ErrorCarga error={conductores.error} onReintentar={conductores.recargar} /> : <Campo grupo etiqueta="Conductor principal" error={error}>
+          <SelectorAsignacion tipo="persona" nombre="Conductores y supervisores" vacio="Elegir responsable" permiteQuitar
+            opciones={conductores.datos} valor={elegido ?? principal?.id ?? ''} elegir={elegir}
+            actual={elegido == null ? principal : null} disabled={asignando || actuales.estado !== 'ok' || conductores.estado !== 'ok'}/>
         </Campo>}
         {elegido !== null && elegido !== (principal?.id ?? '') && <div className="eu-form-acciones">
-          <button type="button" className="pnl-btn primario" disabled={asignando || actuales.estado !== 'ok'} onClick={confirmar}>{asignando ? 'Guardando…' : elegido ? 'Asignar conductor' : 'Quitar asignación'}</button>
+          <button type="button" className="pnl-btn primario" disabled={asignando || actuales.estado !== 'ok'} onClick={confirmar}>{asignando ? 'Guardando…' : elegido ? 'Asignar responsable' : 'Quitar asignación'}</button>
           <button type="button" className="pnl-btn sutil" disabled={asignando} onClick={() => elegir(null)}>Cancelar</button>
         </div>}
         <p className="eu-nota">Los usuarios secundarios conservan su propia asignación.</p>

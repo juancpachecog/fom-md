@@ -1,3 +1,4 @@
+import * as VS from '../glass/Supervision'
 import { useState } from 'react'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
@@ -24,6 +25,12 @@ function duracion(inicio, fin) {
 }
 
 export default function Jornadas() {
+  const [tabla,setTabla]=useState(false)
+  return <><div className="pnl-cuerpo"><div className="glass-vistas"><button aria-pressed={!tabla} onClick={()=>setTabla(false)}>Línea de tiempo</button><button aria-pressed={tabla} onClick={()=>setTabla(true)}>Lista de jornadas</button></div>
+    {!tabla && <VS.Jornadas/>}</div>{tabla && <ListaJornadas/>}</>
+}
+
+function ListaJornadas() {
   const [estado, setEstado] = useState('active')
   const jornadas = useDatos(() => repo.jornadas.listar({ estado }), [estado], 60000)
   const activas = useDatos(() => repo.jornadas.listar({ estado: 'active' }), [], 60000)

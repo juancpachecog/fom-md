@@ -266,3 +266,9 @@ button.insp-cal-dia:hover { filter:brightness(1.2); }
 .insp-root .insp-dias-fila { font-size:12px; color:var(--e-texto-2); margin-top:5px; }
 .insp-dias-aviso { font-size:12px; color:var(--e-texto-2); padding:0 22px 14px; }
 @media(max-width:768px) { .insp-dias-sel { gap:6px; } .insp-dia { width:40px; height:40px; } .insp-inline-actions { flex-wrap:wrap; } }
+
+
+/* El panel ya muestra el título de la sección en la barra superior. */
+.panel-actual .pnl-main .insp-root { padding-top:0; margin-block:0; }
+.panel-actual .pnl-main .insp-root>.insp-heading { padding-block:0; margin:0; }
+.panel-actual .insp-root>.insp-nav { margin:4px 0 12px; }

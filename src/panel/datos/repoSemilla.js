@@ -1,3 +1,4 @@
+import { etiquetaUnidad } from './nombreUnidad.js'
 // ============================================================
 // REPOSITORIO DE DATOS DEL PANEL
 // ------------------------------------------------------------
@@ -543,7 +544,11 @@ function detectadosDemo(ahora = Date.now()) {
   return [
     { imei: '868166051450012', primeraVez: new Date(ahora - 3 * 60 * MIN).toISOString(), ultimaVez: new Date(ahora - 12_000).toISOString(), mensajes: 38, transporte: 'tcp', reportando: true, bytesUltimo: 212 },
     { imei: '868166051441275', primeraVez: new Date(ahora - 26 * 60 * MIN).toISOString(), ultimaVez: new Date(ahora - 25 * MIN).toISOString(), mensajes: 6, transporte: 'udp', reportando: false, bytesUltimo: 96 },
-  ].filter((d) => !registrados.has(d.imei))
+  ].filter((d) => !registrados.has(d.imei)).map(d => ({...d,
+    origenIdentidad:'coban_imei_field',protocolo:'coban-gps103',ultimaIdentidad:d.ultimaVez,
+    diasMuestra:30,limiteMuestra:5000,
+    comunicaciones:[{recibido:d.ultimaVez,transporte:d.transporte,bytes:d.bytesUltimo}],
+  }))
 }
 function todaAuditoria() {
   return [...agregados('auditoria'), ...AUDITORIA]
@@ -779,7 +784,7 @@ export const repo = {
         return {
           ...p,
           unidad,
-          unidadNombre: unidad ? `${unidad.alias} · ${unidad.placa}` : 'Sin unidad',
+          unidadNombre: unidad ? etiquetaUnidad(unidad) : 'Sin unidad',
           indiceSeguro: unidad?.indiceSeguro ?? null,
           eventos: misEventos.length,
           licenciaEstado: p.licenciaVence ? estadoDocumento(p.licenciaVence) : null,
@@ -827,10 +832,10 @@ export const repo = {
       guardarParche('perfiles', id, patch)
       return responder(true, 200)
     },
-    async actualizarPerfil(id, { cedula, telefono, direccion, nacimiento }) {
+    async actualizarPerfil(id, { nombre, cedula, telefono, direccion, nacimiento }) {
       const persona = todosPerfiles().find(p => p.id === id)
       if (!persona) throw new Error('No conseguimos a esta persona.')
-      const cambios = Object.fromEntries(Object.entries({ cedula, telefono, direccion, fechaNacimiento: nacimiento }).filter(([, valor]) => valor !== undefined))
+      const cambios = Object.fromEntries(Object.entries({ nombre, cedula, telefono, direccion, fechaNacimiento: nacimiento }).filter(([, valor]) => valor !== undefined))
       const actual = { ...persona, ...cambios }
       guardarParche('perfiles', id, { ...cambios, perfilCompleto: Boolean(actual.cedula && actual.telefono && actual.direccion && actual.fechaNacimiento) })
       return responder(true, 200)
@@ -1113,6 +1118,7 @@ export const repo = {
       const persona = v ? todosPerfiles().find((p) => p.id === id) : null
       return persona ? scoreDemo(v, persona, dias) : null
     }, 60),
+    scoreDe: ({ userId, dias = 7 }) => repo.manejo.miScore({ userId, dias }),
     /** Los conductores con unidad, del mejor índice al peor. */
     ranking: ({ dias = 7 } = {}) => responder(() => {
       const perfiles = perfilesDeLaEmpresa()
@@ -1220,6 +1226,14 @@ export const repo = {
         return responder(true, 220)
       },
 
+      async editarDatos(id, cambios, actor) {
+        const e = todasEmpresas().find(x => x.id === id)
+        if (!e || e.respaldo) return fallo('No se puede editar esta empresa.')
+        guardarParche('empresas', id, cambios)
+        auditar('editar_empresa', { actor, empresaId: id, objetivo: e.nombre, detalle: 'Datos de contacto y registro' })
+        return responder(true, 240)
+      },
+
       /** Suspende o reactiva el servicio FOM del empresa. */
       async setServicio(id, activo, actor) {
         const e = todasEmpresas().find((x) => x.id === id)
@@ -1311,7 +1325,7 @@ export const repo = {
       async listar({ q = '' } = {}) {
         const empresas = todasEmpresas()
         const ahora = Date.now()
-        let lista = inventarioGps().map((g) => ({
+        let lista = inventarioGps().filter(g => g.estado !== 'archived').map((g) => ({
           ...alDiaDemo(g, ahora),
           empresaNombre: g.empresaId ? (empresas.find((e) => e.id === g.empresaId)?.nombre ?? '—') : 'Sin asociar',
         }))
@@ -1323,7 +1337,7 @@ export const repo = {
       },
 
       async obtener(id) {
-        const g = inventarioGps().find((x) => x.id === id)
+        const g = inventarioGps().find((x) => x.id === id && x.estado !== 'archived')
         if (!g) return fallo('Ese GPS no está en el inventario.')
         const empresa = todasEmpresas().find((e) => e.id === g.empresaId)
         return responder({ ...alDiaDemo(g), empresaNombre: empresa?.nombre ?? '—' })
@@ -1343,7 +1357,7 @@ export const repo = {
         // Si ya transmitía como «detectado», sigue transmitiendo: su señal no se corta al registrarlo.
         const detectado = detectadosDemo(ahora).find((d) => d.imei === imeiN && d.reportando)
         const fila = {
-          id: `gps-n${ahora.toString(36)}`,
+          id: crypto.randomUUID(),
           modelo: modelo.trim(), imei: imeiN,
           fabricante: fabricante || null, protocolo: protocolo || null, serie: serie || null,
           linea: linea || metadata.simPhone || null,
@@ -1417,6 +1431,14 @@ export const repo = {
       },
 
       /** Corrige datos del equipo. El IMEI no se corrige. */
+      async archivar(id, motivo, actor) {
+        const g = todosGps().find(x => x.id === id)
+        if (!g || g.vehiculoId || g.instalacionId || g.estado === 'active') return fallo('Desmonta el equipo antes de archivarlo.')
+        if (!motivo?.trim()) return fallo('Indica el motivo del retiro.')
+        guardarParche('gps', id, { estado: 'archived' })
+        auditar('archivar_gps', { actor, objetivo: id, detalle: motivo.trim() })
+        return responder(true)
+      },
       async set(id, { estado, fabricante, serie, metadatos = {} }) {
         const g = todosGps().find((x) => x.id === id)
         if (!g) return fallo('Ese GPS no está en el inventario.')
@@ -1528,10 +1550,14 @@ export const repo = {
     usuarios: {
       async listar({ q = '', empresaId = '', rol = '' } = {}) {
         const empresas = todasEmpresas()
+        const asignadas = new Map(todosVehiculos().filter(v => v.conductorPrincipalId).map(v => [v.conductorPrincipalId, v]))
         let lista = todosPerfiles().map((p) => {
+          const unidad = asignadas.get(p.id)
           const e = empresas.find((x) => x.id === p.empresaId) ?? null
           return {
             ...p,
+            unidad: unidad?.id ?? null,
+            unidadNombre: unidad ? etiquetaUnidad(unidad) : null,
             empresa: e,
             empresaNombre: e?.nombre ?? '—',
             rolEtiqueta: etiquetaRol(p.rol, e?.tipo),
@@ -2035,9 +2061,9 @@ export const otraUnidadSemilla = {
     guardar()
     return responder(true, 300)
   },
-  async dejar() {
+  async dejar(sesionId) {
     const yo = perfilActual()?.id
-    if (cambios.sesionConduccion?.[yo]) {
+    if (cambios.sesionConduccion?.[yo]?.id === sesionId) {
       const { [yo]: _fuera, ...resto } = cambios.sesionConduccion
       cambios.sesionConduccion = resto
       guardar()

@@ -2,6 +2,13 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { cambiosDatosUsuario, coleccionDePersona, indiceDePersona, registrosDePersona } from '../src/panel/datos/perfilUsuario.js'
 
+test('editar el nombre conserva los demás datos y valida su longitud', () => {
+  const persona = { nombre: 'Ana López' }
+  assert.deepEqual(cambiosDatosUsuario({ nombre: '  Ana López  ' }, persona), {})
+  assert.deepEqual(cambiosDatosUsuario({ nombre: ' Ana Pérez ' }, persona), { nombre: 'Ana Pérez' })
+  assert.throws(() => cambiosDatosUsuario({ nombre: 'X' }, persona), /2 y 120 caracteres/)
+})
+
 test('el expediente nunca atribuye registros por un nombre repetido', () => {
   const filas = [
     { conductorId: 'otro', conductorNombre: 'Carlos Mendoza' },

@@ -1,0 +1,88 @@
+.pnl.fom-dark.sesion-finalizada[data-diseno] {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 100dvh;
+  margin: 0;
+  padding: clamp(18px, 5vw, 64px);
+  color: var(--e-texto);
+  background: var(--e-bg);
+}
+
+.sesion-finalizada .sesion-finalizada-caja {
+  box-sizing: border-box;
+  display: grid;
+  gap: 26px;
+  width: min(100%, 490px);
+  padding: clamp(23px, 5vw, 39px);
+  border: 1px solid var(--e-borde);
+  border-radius: 28px;
+  background: var(--e-sup);
+  box-shadow: var(--e-sombra-flotante);
+}
+
+.sesion-finalizada-marca {
+  display: flex;
+  align-items: center;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--e-borde);
+}
+
+.sesion-finalizada-marca .fom-logo {
+  display: block;
+  width: 108px;
+  height: auto;
+  margin: 0;
+}
+
+.sesion-finalizada-icono {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  width: 54px;
+  height: 54px;
+  margin-bottom: 16px;
+  border-radius: 17px;
+  background: var(--e-activo-sup);
+  color: var(--e-activo-texto);
+}
+
+.sesion-finalizada-icono[data-aviso="true"] {
+  background: var(--e-sup-alta);
+  color: var(--e-texto);
+}
+
+.sesion-finalizada .sesion-finalizada-cuerpo h1 {
+  margin: 0 0 9px;
+  color: var(--e-texto);
+  font-size: clamp(24px, 4vw, 31px);
+  line-height: 1.16;
+  letter-spacing: -.035em;
+  text-wrap: balance;
+}
+
+.sesion-finalizada-cuerpo p {
+  margin: 0;
+  max-width: 39ch;
+  color: var(--e-texto-2);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.sesion-finalizada-acciones .pnl-btn {
+  justify-content: center;
+  min-height: 46px;
+  margin: 0;
+  text-decoration: none;
+}
+
+.sesion-finalizada-continuar {
+  display: inline-flex;
+  transform: rotate(180deg);
+}
+
+@media (max-width: 480px) {
+  .sesion-finalizada-acciones .pnl-btn { width: 100%; }
+}

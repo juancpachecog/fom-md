@@ -8,6 +8,7 @@
 // un equipo instalado dice lo mismo que la unidad donde va montado.
 // ============================================================
 import { estadoSenal, haceCuanto, transmitiendo } from './sinSenal.js'
+import { validReceiverIp } from './gpsReceiver.js'
 
 /**
  * Marcas y modelos que el receptor FOM sabe leer. El modelo elige el
@@ -15,10 +16,8 @@ import { estadoSenal, haceCuanto, transmitiendo } from './sinSenal.js'
  * catálogo no acredita un receptor disponible ni habilita activación.
  */
 export const CATALOGO_GPS = {
-  Meitrack: {
-    T399L: { protocolo: 'meitrack-t399', protocoloNombre: 'Meitrack T399', transporte: 'tcp' },
-  },
   Coban: {
+    'GPS-103': { protocolo: 'coban-gps103', protocoloNombre: 'Coban GPS103', transporte: 'tcp' },
     'GPS-403': { protocolo: 'coban-gps103', protocoloNombre: 'Coban GPS103', transporte: 'tcp' },
   },
   Meitrack: {
@@ -74,7 +73,7 @@ export function validarImei(texto) {
 /** ICCID de la SIM: de 18 a 22 dígitos (viene impreso en la tarjeta). */
 export function validarIccid(texto) {
   const crudo = String(texto ?? '').trim()
-  if (!crudo) return { valor: '', error: 'Escribe el ICCID: viene impreso en la tarjeta SIM.' }
+  if (!crudo) return { valor: '', error: '' }
   if (/[^\d\s]/u.test(crudo)) return { valor: '', error: 'El ICCID lleva solo números.' }
   const valor = soloDigitos(crudo)
   if (valor.length < 18 || valor.length > 22) {
@@ -144,7 +143,8 @@ export function armarComandos({ clave = '', apn = '', ip = '', puerto = PUERTO_R
   return lista.map(({ titulo, cuerpo, respuesta }, i) => ({
     n: String(i + 1).padStart(2, '0'),
     titulo,
-    texto: cuerpo(c),
+    texto: i === 1 && !validReceiverIp(ip) ? null : cuerpo(c),
+    falta: i === 1 && !validReceiverIp(ip) ? 'El receptor no está configurado.' : '',
     visible: cuerpo(PUNTOS_CLAVE),
     respuesta,
   }))
@@ -160,16 +160,23 @@ export { haceCuanto }
  *   probado→ sin instalar, ya se le oyó alguna vez
  *   nunca  → sin instalar y jamás ha reportado
  * Un equipo instalado muestra el estado de SU unidad (`unidad`, o `equipo.unidad`), el mismo que
- * la flota y el mapa. `ultimaConexion` solo cuenta para los equipos sin instalar, o si la unidad no
- * está a la vista (es de otra empresa): entonces se dice solo si llegan mensajes.
+ * la flota y el mapa. Si la unidad no está a la vista, la comunicación y la
+ * posición del equipo se verifican por separado.
  */
 export function senalDe(equipo, ahora = Date.now(), unidad = equipo?.unidad ?? null) {
   const ultimo = equipo?.ultimaConexion ?? null
   if (equipo?.vehiculoId) {
-    const s = unidad ? estadoSenal(unidad, ahora) : estadoSenal({ ultimoReporte: ultimo, posicionEn: ultimo }, ahora)
+    if (!unidad && !equipo.posicionComprobada && transmitiendo(ultimo, ahora)) {
+      return { clave: 'con', tono: 'info', texto: `Con señal · ${haceCuanto(ultimo, ahora)}`, ubicacionDesconocida: true }
+    }
+    const s = estadoSenal(unidad ?? {
+      ultimoReporte: ultimo, posicionEn: equipo.posicionEn, recepcionGpsAt: ultimo,
+    }, ahora)
     if (s.clave === 'reportando' || s.clave === 'sin_ubicacion') {
       const texto = s.clave === 'sin_ubicacion' ? s.texto : `Con señal · ${s.hace}`
-      return { clave: 'con', tono: s.clave === 'sin_ubicacion' ? 'warn' : 'ok', texto }
+      return s.clave === 'sin_ubicacion'
+        ? { clave: 'con', tono: 'warn', texto, ubicacionPendiente: true }
+        : { clave: 'con', tono: 'ok', texto }
     }
     return { clave: 'sin', tono: 'bad', texto: s.clave === 'sin_gps' ? 'Nunca reportó' : s.texto }
   }

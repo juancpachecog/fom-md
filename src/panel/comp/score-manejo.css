@@ -18,6 +18,7 @@
 .sm-indice small { font-size: 17px; color: var(--e-texto-2); }
 .sm-estado { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; margin: 0; color: var(--sm-color); }
 .sm-estado i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.sm-reintentar { margin-top: 8px; }
 .sm-ayuda { margin: 8px 0 0; font-size: 12px; line-height: 1.6; color: var(--e-texto-2); max-width: 350px; }
 .sm-escala { height: 5px; border-radius: 6px; background: var(--e-sup-baja); margin-bottom: 20px; }
 .sm-escala span { display: block; height: 100%; border-radius: inherit; background: var(--sm-color); }

@@ -7,11 +7,10 @@ import { indiceDePersona } from '../datos/perfilUsuario'
 import { PESTANAS, PestanasPerfil, MetricasPerfil, Identidad, FichaDatos, UnidadAsignada, Conduccion, Inspecciones, Documentos } from '../comp/PerfilUsuario'
 import { useSesion } from '../useSesion'
 import { Icono } from '../Iconos'
-import { Cabecera, Campo, Cargando, Datos, ErrorCarga, Modal } from '../comp/ui'
+import { Cargando, Datos, ErrorCarga, Modal } from '../comp/ui'
 import { cargarMiPerfil, guardarMiPerfil } from '../datos/miPerfil'
-import { iniciales, fecha } from '../datos/formato'
+import { fecha } from '../datos/formato'
 import './perfil-alertas.css'
-import Avatar from '../comp/Avatar'
 import EditarMisDatos from '../comp/EditarMisDatos'
 import FotosDe from '../comp/FotosDe'
 import { claveDeTipo, huecosPersona } from '../comp/FotosIdentidad'
@@ -27,12 +26,12 @@ const PESTANAS_PROPIAS = PESTANAS
 const ESTADOS = { vigente: ['Vigente', 'verde'], por_vencer: ['Por vencer', 'ambar'], vencido: ['Vencido', 'rojo'] }
 const CAMPOS = [['nombre', 'Nombre y apellido', 'text'], ['cedula', 'Cédula', 'text'], ['telefono', 'Teléfono', 'tel'], ['direccion', 'Dirección', 'text'], ['fechaNacimiento', 'Fecha de nacimiento', 'date']]
 
-export default function MiPerfil() {
+export default function MiPerfil({ alSalir }) {
   const sesion = useSesion()
-  return <Perfil key={`${sesion?.perfil.correo || sesion?.perfil.id}:${sesion?.perfil.empresaGestion?.id || 'propia'}`} />
+  return <Perfil alSalir={alSalir} key={`${sesion?.perfil.correo || sesion?.perfil.id}:${sesion?.perfil.empresaGestion?.id || 'propia'}`} />
 }
 
-function Perfil() {
+function Perfil({ alSalir }) {
   const sesion = useSesion()
   const [parametros, setParametros] = useSearchParams()
   const pestana = PESTANAS_PROPIAS.some(t => t.v === parametros.get('vista')) ? parametros.get('vista') : 'datos'
@@ -138,25 +137,33 @@ function Perfil() {
   }
 
   return <div className="usr-perfil usr-propio pa-superficie">
-    <div className="usr-regreso"><Link className="pnl-volver" to="/panel"><Icono nombre="volver" tam={16} />Inicio</Link></div>
-    <Cabecera titulo="Mi perfil" bajada="Tus datos, conducción, inspecciones y documentos.">
-      {perfil?.editable && !cargando && <button className="pnl-btn primario" onClick={editar}><Icono nombre="editar" tam={18} />Editar mis datos</button>}
-    </Cabecera>
     <div className="pnl-cuerpo">
       {cargando ? <Cargando filas={4} /> : !perfil ? <ErrorCarga error={{ message: error }} onReintentar={() => setRevision(v => v + 1)} /> : <>
         {aviso && <p className="pa-confirmacion" role="status"><Icono nombre="check" tam={18} />{aviso}</p>}
-        <Identidad persona={persona} avatar={<Avatar userId={perfil.id} iniciales={iniciales(perfil.nombre)} nombre={perfil.nombre} clase="pnl-avatar-l" tam={160} />} />
-        <MetricasPerfil persona={persona} propio />
+        <div className="persona-distribucion">
+          <aside className="persona-lateral">
+            <Identidad persona={persona}
+              pie={!esMovil && <button type="button" className="pnl-btn persona-salir" onClick={alSalir}>
+                <Icono nombre="salir" tam={17}/>Cerrar sesión
+              </button>}
+              regreso={<Link className="persona-volver" to="/panel"><Icono nombre="volver" tam={16}/>Inicio</Link>}
+              acciones={perfil.editable && <button type="button" className="pnl-btn" onClick={editar}><Icono nombre="editar" tam={16}/>Editar mis datos</button>}
+            />
+            <MetricasPerfil persona={persona} propio alVerInspecciones={() => setPestana('inspecciones')} />
+          </aside>
+          <div className="persona-contenido">
         <PestanasPerfil valor={pestana} alCambiar={setPestana} opciones={PESTANAS_PROPIAS} />
         <section className="usr-panel-pestana" role="tabpanel" id={`usr-panel-${pestana}`} aria-labelledby={`usr-tab-${pestana}`}>
-          {pestana === 'datos' && <div className="pnl-grid dos-tercios">
-            <FichaDatos persona={persona} />
+          {pestana === 'datos' && <div className="persona-bloques">
+            <FichaDatos persona={persona} alVerDocumentos={() => setPestana('documentos')} />
             <UnidadAsignada persona={persona} unidadActual={persona.unidad} puedeEditar={false} unidades={[]} />
           </div>}
           {pestana === 'conduccion' && <Conduccion persona={persona} porTipo={porTipo} />}
           {pestana === 'inspecciones' && <Inspecciones inspecciones={persona.inspecciones ?? []} error={persona.inspeccionesError || (persona.inspeccionesDisponibles === false ? 'Tu historial de inspecciones todavía no está disponible en la web.' : '')} />}
           {pestana === 'documentos' && <Documentos persona={persona} alActualizar={() => setRevision(v => v + 1)} documentos={documentos} error={perfil.documentosError} alVer={setDocumento} />}
         </section>
+          </div>
+        </div>
       </>}
       {/* Solo en el teléfono: lo que no está en la barra de abajo, y cerrar sesión. */}
       <MovilAccesos />

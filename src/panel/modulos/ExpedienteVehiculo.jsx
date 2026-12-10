@@ -1,11 +1,13 @@
+import {ContenidoUnidad} from '../glass/PestanasUnidad'
+import {NavegacionUnidad,PortadaUnidad} from '../glass/Expediente'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { nombreUnidad } from '../datos/nombreUnidad'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
-import repo from '../datos/repo'
+import repo, { CONECTADO } from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
-import { esGestor } from '../roles'
+import { esAdminFom, esGestor, puedeRecibirUnidad } from '../roles'
 import {
   Cabecera, Cargando, Vacio, ErrorCarga, Tag, Tarjeta, Kpi, Barra, Modal, Campo,
   Volver, Pestanas, Datos,
@@ -17,9 +19,12 @@ import FichaUnidad from '../comp/FichaUnidad'
 import { SelectorArchivos } from '../comp/Archivos'
 import { subirVarios } from '../datos/archivos'
 import { ArchivosDeDocumento, ModalNuevoDocumento } from './Documentos'
-import FotoUnidad from '../comp/FotoUnidad'
 import FichaDatosUnidad from './FichaDatosUnidad'
+import AsignacionesUnidad from './AsignacionesUnidad'
+import EditarVehiculo from './EditarVehiculo'
+import FuncionesGpsUnidad from '../comp/FuncionesGpsUnidad'
 import UsuariosUnidad from './UsuariosUnidad'
+import EtiquetasVehiculo from './EtiquetasVehiculo'
 import { FranjaFichaMovil, UbicacionUnidadMovil, textoRecorridoHoy, useHoyDeUnidad } from './FichaUnidadMovil'
 import { estadoSenal, useMinuto } from '../datos/sinSenal'
 import * as f from '../datos/formato'
@@ -346,13 +351,19 @@ export default function ExpedienteVehiculo() {
   }, { replace: true })
   const sesion = useSesion()
   const movil = useEsMovil()
-  // En el teléfono: la parte que se está leyendo, para encender su chip.
-  const [parteVista, setParteVista] = useState('resumen')
-  const saltando = useRef(null)
+  const transferencia = parametros.get('transferencia')
+  const vuelveATransferencia = transferencia && esAdminFom(sesion?.perfil)
+  const volverA = vuelveATransferencia
+    ? `/panel/admin/transferencias?tipo=vehiculo&solicitud=${encodeURIComponent(transferencia)}`
+    : '/panel/flota'
+  const textoVolver = vuelveATransferencia ? 'Volver a la transferencia' : 'Volver a vehículos'
 
   const { datos: v, estado, error, recargar } = useDatos(() => repo.vehiculos.obtener(id), [id], 30_000)
   const areas = useDatos(() => repo.areas(), [])
-  const conductores = useDatos(() => repo.personal.listar({ soloConductores: true }), [])
+  const conductores = useDatos(async () => {
+    const personas = await repo.personal.listar()
+    return personas.filter(puedeRecibirUnidad)
+  }, [])
 
   const [pinSeleccionado, setPinSeleccionado] = useState(null)
   // En el teléfono (T-190): dónde está ahora y lo de hoy, y si el mapa de arriba enseña el día entero.
@@ -374,6 +385,7 @@ export default function ExpedienteVehiculo() {
   const [forma, setForma] = useState({ descripcion: '', tipoFalla: 'motor', ubicacion: '' })
   const [errorForma, setErrorForma] = useState('')
   const [archivando, setArchivando] = useState(false)
+  const [editando, setEditando] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [fotosOdt, setFotosOdt] = useState([])
   // Documentos de la unidad: registrar uno nuevo y ver o subir sus archivos.
@@ -381,32 +393,12 @@ export default function ExpedienteVehiculo() {
   const [archivosDe, setArchivosDe] = useState(null)
 
   const reloj = useRef(null)
-  useEffect(() => () => { clearTimeout(reloj.current); clearTimeout(saltando.current) }, [])
+  useEffect(() => () => clearTimeout(reloj.current), [])
 
-  /** Ir a una parte: en escritorio cambia la pestaña; en el teléfono baja hasta su sección. */
   function irAParte(clave) {
-    if (!movil) return setPestana(clave)
-    setParteVista(clave)
-    // Mientras dura el salto, el desplazamiento no va encendiendo las de en medio.
-    clearTimeout(saltando.current)
-    saltando.current = setTimeout(() => { saltando.current = null }, 900)
-    document.getElementById(`parte-${clave}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    setPestana(clave)
+    if (movil) document.querySelector('.mv-partes')?.scrollIntoView({ block: 'nearest' })
   }
-
-  // Al bajar a mano, el chip encendido sigue a la sección que se lee.
-  const hayFicha = estado === 'ok' && Boolean(v)
-  useEffect(() => {
-    if (!movil || !hayFicha || typeof IntersectionObserver === 'undefined') return undefined
-    const obs = new IntersectionObserver((entradas) => {
-      if (saltando.current) return
-      const visible = entradas
-        .filter((e) => e.isIntersecting)
-        .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)[0]
-      if (visible) setParteVista(visible.target.dataset.parte)
-    }, { rootMargin: '-140px 0px -55% 0px' })
-    document.querySelectorAll('.mv-seccion[data-parte]').forEach((s) => obs.observe(s))
-    return () => obs.disconnect()
-  }, [movil, hayFicha])
 
   function avisarGuardado(texto = 'Guardado') {
     setGuardado(texto)
@@ -463,7 +455,7 @@ export default function ExpedienteVehiculo() {
     setErrorForma('')
     try {
       await repo.vehiculos.asignarConductor(id, valor || null)
-      await recargar()
+      await Promise.all([recargar(), conductores.recargar()])
       setConductorElegido(null)
       avisarGuardado(valor ? 'Conductor asignado' : 'Asignación retirada')
     } catch (e) {
@@ -518,16 +510,14 @@ export default function ExpedienteVehiculo() {
   }
 
   const cargando = estado === 'cargando'
-  // En el teléfono se pintan todas las partes, una debajo de otra.
-  const ver = (clave) => movil || pestana === clave
+  const ver = (clave) => pestana === clave
   // «En revisión» son los seis estados del grupo, no solo en_revision (misma cuenta que Mantenimiento).
   const { abierta: abiertas, revision: enRevision } = contarOdt(v?.odts)
 
   return (
     <>
-      <Cabecera
+      {(movil||!v)&&<Cabecera
         className={`eu-cabecera${movil ? ' fum-cab' : ''}`}
-        imagen={v && !movil && <FotoUnidad key={v.id} unidad={v} variante="cabecera" />}
         titulo={v ? v.alias : 'Expediente de la unidad'}
         bajada={
           // Solo lo que existe. Un año nulo salia como la palabra «null» en
@@ -536,23 +526,10 @@ export default function ExpedienteVehiculo() {
             ? [`${v.marca} ${v.modelo}`.trim(), v.anio, v.placa].filter(Boolean).join(' · ')
             : 'Ficha completa de la unidad'
         }
-      >
-        {v && !movil && (
-          <>
-            <Tag color={senal.color}>{senal.texto}</Tag>
-            {esGestor(sesion?.perfil) && (
-              <button type="button" className="pnl-btn" onClick={() => setArchivando(true)}>
-                <Icono nombre="cerrar" tam={16} />
-                Archivar unidad
-              </button>
-            )}
-            <Tag color="azul">{etiqueta('vehiculo_tipo', v.tipo)}</Tag>
-          </>
-        )}
-      </Cabecera>
+      />}
 
       <div className="pnl-cuerpo">
-        <Volver a="/panel/flota">Vehículos</Volver>
+        {(movil || !v) && <Volver a={volverA}>{vuelveATransferencia ? textoVolver : 'Vehículos'}</Volver>}
 
         {cargando && <Cargando filas={6} />}
         {estado === 'error' && <ErrorCarga onReintentar={recargar} error={error} />}
@@ -575,6 +552,24 @@ export default function ExpedienteVehiculo() {
                 <button type="button" className="pnl-btn sutil" onClick={recargar}>Reintentar</button>
               </p>
             )}
+            {!movil ? <div className="ex-cuerpo">
+            <NavegacionUnidad v={v} opciones={PESTANAS} actual={pestana} elegir={setPestana}
+              nueva={abrirModalOdt} archivar={()=>setArchivando(true)} editar={esGestor(sesion?.perfil)}
+              editarDatos={CONECTADO ? () => setEditando(true) : undefined} volverA={volverA} textoVolver={textoVolver} />
+            {ver('resumen') && (
+              <Parte clave="resumen" movil={false}>
+                <PortadaUnidad key={v.id} v={v} ir={setPestana} eventos={eventosRecientes}
+                  editar={esGestor(sesion?.perfil)} ModalKm={ModalOdometro} recargar={recargar} />
+              </Parte>
+            )}
+            {pestana!=='resumen'&&<ContenidoUnidad key={v.id+pestana} actual={pestana} v={v} ir={setPestana}
+              areas={areas} cambiarArea={cambiarArea} guardandoArea={guardandoArea} errorArea={errorArea} guardado={guardado}
+              editar={esGestor(sesion?.perfil)} eventos={eventosRecientes} conductores={conductores} elegido={conductorElegido}
+              elegir={valor=>{setConductorElegido(valor);setErrorForma('')}} asignar={cambiarConductor} asignando={asignandoConductor}
+              errorForma={errorForma} nueva={abrirModalOdt} registrar={()=>setRegistrandoDoc(true)} archivos={setArchivosDe}
+              cambiarVencimiento={cambiarVencimiento} alGuardar={recargar}
+              editarDatos={CONECTADO ? () => setEditando(true) : undefined}/>}
+</div> : <>
             {(() => {
               const kpis = <div className="pnl-grid k4">
               <KpiKilometraje v={v} puedeRegistrar={esGestor(sesion?.perfil)} />
@@ -602,31 +597,32 @@ export default function ExpedienteVehiculo() {
                 a={enlaceEventoEnMapa({ vehiculoId: v.id })}
               />
             </div>
-              // En el teléfono: arriba dónde está, y las cuatro cifras en la hoja bajo la foto.
+              // La portada se conserva al cambiar de sección.
               if (!movil || !vivo.unidad) return kpis
               return (
-                <div className="fum">
-                  <UbicacionUnidadMovil unidad={vivo.unidad} cola={vivo.cola} puntosDia={vivo.puntos} ahora={ahora}
-                    verRecorrido={verRecorrido} alVerRecorrido={() => setVerRecorrido((x) => !x)} />
-                  <FranjaFichaMovil unidad={vivo.unidad} hoy={vivo.hoy} ahora={ahora}>{kpis}</FranjaFichaMovil>
+                <div className="fum pf-expediente">
+                  <FranjaFichaMovil unidad={vivo.unidad} hoy={vivo.hoy} ahora={ahora} alVerUsuarios={() => irAParte('usuarios')} />
+                  <PartesMovil activa={pestana} alElegir={irAParte} />
+                  {ver('resumen') && <>
+                    <UbicacionUnidadMovil unidad={vivo.unidad} cola={vivo.cola} puntosDia={vivo.puntos} ahora={ahora}
+                      verRecorrido={verRecorrido} alVerRecorrido={() => setVerRecorrido((x) => !x)} />
+                    <div className="pf-metricas">{kpis}</div>
+                  </>}
                 </div>
               )
             })()}
-
-            {movil
-              ? <PartesMovil activa={parteVista} alElegir={irAParte} />
-              : <Pestanas opciones={PESTANAS} valor={pestana} alCambiar={setPestana} />}
+            {!movil && <Pestanas opciones={PESTANAS} valor={pestana} alCambiar={setPestana} />}
 
             {/* ---------------- Resumen ---------------- */}
             {ver('resumen') && (
               <Parte clave="resumen" movil={movil}>
                 {movil ? (
                   // El mapa ya está arriba: aquí, lo de hoy en palabras y el día entero a un toque.
-                  <Tarjeta titulo="Recorrido" accion={<button type="button" className="pnl-link eu-ver" onClick={() => { setVerRecorrido(true); window.scrollTo({ top: 0, behavior: 'smooth' }) }}>Ver recorrido →</button>}>
+                  <Tarjeta titulo="Recorrido" accion={<button type="button" className="pnl-link eu-ver" onClick={() => { setVerRecorrido(true); document.getElementById('pf-ubicacion')?.scrollIntoView({ block: 'start' }) }}>Ver recorrido →</button>}>
                     <p className="fum-nota">{textoRecorridoHoy(vivo.hoy, vivo.unidad, ahora)}</p>
                   </Tarjeta>
                 ) : (
-                  <div className="pnl-expediente-hero"><Tarjeta titulo="Vehículo"><FichaUnidad unidad={v} conEnlace={false} /></Tarjeta><Tarjeta titulo="Recorrido del día" sinCuerpo><Mapa vehiculos={[v]} seleccionado={pinSeleccionado} alSeleccionar={setPinSeleccionado} recorrido={v.recorrido} alto="470px" ficha={false} /></Tarjeta></div>
+                  <div className="pnl-expediente-hero"><Tarjeta titulo="Vehículo"><FichaUnidad unidad={v} conEnlace={false} instalacionGpsId={v.id === id ? v.gps?.instalacionId : null} /></Tarjeta><Tarjeta titulo="Recorrido del día" sinCuerpo><Mapa vehiculos={[v]} seleccionado={pinSeleccionado} alSeleccionar={setPinSeleccionado} recorrido={v.recorrido} alto="470px" ficha={false} /></Tarjeta></div>
                 )}
                 <div className="eu-resumen-grid">
                   <ResumenDocumentos documentos={v.documentos} verTodo={() => irAParte('documentos')} />
@@ -638,8 +634,8 @@ export default function ExpedienteVehiculo() {
             {ver('ficha') && <Parte clave="ficha" movil={movil}><FichaDatosUnidad
               unidad={v} areas={areas} puedeEditar={esGestor(sesion?.perfil)} cambiarArea={cambiarArea}
               guardandoArea={guardandoArea} errorArea={errorArea} guardado={guardado}
-              verUsuarios={() => irAParte('usuarios')}
-            /></Parte>}
+              verUsuarios={() => irAParte('usuarios')} alGuardar={recargar}
+            />{CONECTADO && esGestor(sesion?.perfil) && <EtiquetasVehiculo key={v.id} vehicleId={v.id}/>}</Parte>}
 
             {/* ---------------- Telemetría ---------------- */}
             {ver('telemetria') && (
@@ -701,7 +697,9 @@ export default function ExpedienteVehiculo() {
                       </div>
                     </div>
                   </div>
+                  {CONECTADO && v.gps?.instalacionId && <FuncionesGpsUnidad instalacionId={v.gps.instalacionId} />}
                 </Tarjeta>
+                {CONECTADO && esGestor(sesion?.perfil) && <AsignacionesUnidad key={v.id} unidad={v} alCambiar={recargar} />}
               </Parte>
             )}
 
@@ -709,7 +707,7 @@ export default function ExpedienteVehiculo() {
               unidad={v} conductores={conductores} puedeEditar={esGestor(sesion?.perfil)}
               elegido={conductorElegido} elegir={valor => { setConductorElegido(valor); setErrorForma('') }}
               asignando={asignandoConductor} asignar={cambiarConductor} error={errorForma} guardado={guardado}
-            /></Parte>}
+            />{CONECTADO && esGestor(sesion?.perfil) && <AsignacionesUnidad key={v.id} unidad={v} alCambiar={recargar} />}</Parte>}
 
             {/* ---------------- Inspecciones ---------------- */}
             {ver('inspecciones') && (
@@ -909,12 +907,13 @@ export default function ExpedienteVehiculo() {
             )}
 
             {/* En el teléfono, Archivar va al final, como en la app (solo quien gestiona la flota). */}
-            {movil && esGestor(sesion?.perfil) && (
+            {movil && ver('ficha') && esGestor(sesion?.perfil) && (
               <button type="button" className="pnl-btn fum-archivar" onClick={() => setArchivando(true)}>
                 <Icono nombre="cerrar" tam={16} />
                 Archivar unidad
               </button>
             )}
+            </>}
           </>
         )}
       </div>
@@ -987,7 +986,10 @@ export default function ExpedienteVehiculo() {
         {archivosDe && <ArchivosDeDocumento documento={archivosDe} />}
       </Modal>
       {v && archivando && (
-        <ModalArchivar unidad={v} alCerrar={() => setArchivando(false)} alHecho={() => { setArchivando(false); recargar() }} />
+        <ModalArchivar unidad={v} alCambiar={recargar} alCerrar={() => setArchivando(false)} alHecho={() => { setArchivando(false); recargar() }} />
+      )}
+      {v && editando && esGestor(sesion?.perfil) && (
+        <EditarVehiculo key={v.id} unidad={v} alCerrar={() => setEditando(false)} alGuardar={recargar} />
       )}
     </>
   )
@@ -1001,7 +1003,7 @@ const BLOQUEO = {
   driverSessions: 'jornadas abiertas', driverAssignments: 'conductores asignados', gpsInstallations: 'equipos GPS instalados',
   workOrders: 'órdenes de trabajo abiertas', emergencies: 'emergencias activas',
 }
-function ModalArchivar({ unidad, alCerrar, alHecho }) {
+function ModalArchivar({ unidad, alCerrar, alHecho, alCambiar }) {
   const [motivo, setMotivo] = useState('')
   const [error, setError] = useState('')
   const [guardando, setGuardando] = useState(false)
@@ -1037,6 +1039,7 @@ function ModalArchivar({ unidad, alCerrar, alHecho }) {
           ) : (
             <p style={{ margin: '0 0 12px', color: 'var(--e-texto-2)' }}>La unidad sale de la operación y conserva todo su historial. No se borra nada.</p>
           )}
+          {CONECTADO && bloqueos.some(([k]) => k === 'driverAssignments' || k === 'gpsInstallations') && <AsignacionesUnidad unidad={unidad} alCambiar={async () => { await pre.recargar(); await alCambiar?.() }} />}
           <Campo etiqueta="Motivo" error={error}>
             <input className="pnl-input" value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Vendida, siniestrada, fuera de servicio…" />
           </Campo>

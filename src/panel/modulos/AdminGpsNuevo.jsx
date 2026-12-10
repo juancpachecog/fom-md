@@ -1,18 +1,24 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useConfirmar } from '../comp/Confirmar'
 import { pedir } from '../datos/api'
 import { MeitrackInstallationSetup } from '../meitrack/MeitrackInstallationSetup'
 import { registerInventory, sha256 } from '../meitrack/registration'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
-import { Cabeza, Detectado, IcoGps, Pastilla, RAIZ_GPS, useAhora } from '../comp/GpsPiezas'
+import { Cabeza, IcoGps, Pastilla, RAIZ_GPS, useAhora } from '../comp/GpsPiezas'
 import { ComandosSms, PruebaSenal } from './AdminGpsProbar'
 import { validarPreparacion, identidadConfirmada, coincideDetectado, testigoInventarioCoban } from '../datos/gps-discovery'
+import { samePhoneRecords } from '../datos/gpsInventory.js'
+import { receivedCobanCandidate } from '../datos/coban-identification.js'
 import {
-  CATALOGO_GPS, ESTADOS_SIM, haceCuanto, validarIccid, validarImei, validarLinea,
+  CATALOGO_GPS, ESTADOS_SIM, haceCuanto, nombreEquipo, validarIccid, validarImei, validarLinea,
 } from '../datos/gps'
+import DescubrimientoGps from '../comp/DescubrimientoGps'
+import { apiAutodeteccion } from '../datos/gpsAutodeteccion'
+import { ofrecerVehiculoTrasGps } from '../datos/continuarRegistroGps'
+import {muestraTramaVigente} from '../datos/revisionTramaGps'
 import './admin-gps.css'
 
 // ============================================================
@@ -26,14 +32,14 @@ const OPERADORES = [
   ['Movilnet', 'int.movilnet.com.ve'],
 ]
 
-const PASOS = ['Equipo', 'Línea SIM', 'Configurar y probar']
+const PASOS = ['Equipo', 'Línea SIM', 'Configurar GPS', 'Detectar dispositivos']
 
 const INICIAL = {
   marca: 'Coban', modelo: 'GPS-403', transporte: 'tcp', imei: '', serie: '', firmware: '',
   telefono: '', iccid: '', operador: '', apn: '', estadoSim: 'active', plan: '',
 }
 
-export default function AdminGpsNuevo() {
+export default function AdminGpsNuevo({ soloPrueba = false }) {
   const navegar = useNavigate()
   const { state } = useLocation()
   const sesion = useSesion()
@@ -46,21 +52,33 @@ export default function AdminGpsNuevo() {
   const [clave, setClave] = useState('')
   const [errores, setErrores] = useState({})
   const [equipo, setEquipo] = useState(null)
+  const [propuestas,setPropuestas] = useState({})
+  const [propuestaPendiente,setPropuestaPendiente] = useState(null)
+  const propuestaIntento = useRef(null)
   const [guardando, setGuardando] = useState(false)
+  const [verificandoLinea, setVerificandoLinea] = useState(false)
   const [errorAlta, setErrorAlta] = useState('')
   const [meitrackReceived, setMeitrackReceived] = useState(false)
   const [imeiSms, setImeiSms] = useState('')
+  const porDatos = true
   const [seleccionado, setSeleccionado] = useState(null)
+  const [revisionActual,setRevisionActual]=useState(null)
   const [guideLocked, setGuideLocked] = useState(false)
   const inFlight = useRef(false)
-  const detectados = useDatos(() => repo.admin.gps.sinEmparejar(), [], 30_000)
+  const detectados = useDatos(() => repo.admin.gps.sinEmparejar(), [], paso === 4 ? 5000 : 30_000)
+  useEffect(() => { if (paso === 4) detectados.recargar(); window.scrollTo({ top: 0, behavior: 'instant' }) }, [paso])
+  const inventario = useDatos(() => repo.admin.gps.listar(), [], 30_000)
+  const mismaLinea = samePhoneRecords(inventario.datos ?? [], datos.telefono)
 
   const modelo = CATALOGO_GPS[datos.marca]?.[datos.modelo] ?? null
   const meitrack = datos.marca === 'Meitrack' && datos.modelo === 'T399L'
-  const identidad = identidadConfirmada(datos.imei, imeiSms)
+  const coincideRecibido = (d, now = Date.now()) => receivedCobanCandidate(d, {knownImei: String(datos.imei).trim() ? validarImei(datos.imei).valor : '', transport:datos.transporte, now})
+  const candidatoRecibido = !meitrack && detectados.estado === 'ok' && (detectados.datos ?? []).find(d => d.imei === seleccionado && coincideRecibido(d,ahora))
+  const identidad = porDatos && !meitrack ? candidatoRecibido?.imei ?? null : identidadConfirmada(datos.imei, imeiSms)
   const imeiPreparacion = identidad ?? (!validarImei(datos.imei).error ? validarImei(datos.imei).valor : '')
-  const seleccionadoCoban = !meitrack && detectados.estado === 'ok' && (detectados.datos ?? []).find(d => d.imei === seleccionado && coincideDetectado(d, { inicial: datos.imei, sms: imeiSms, transporte: datos.transporte, ahora }))
-  const puedeRegistrar = !!identidad && (meitrack ? meitrackReceived && seleccionado === identidad : !!seleccionadoCoban)
+  const seleccionadoCoban = porDatos ? candidatoRecibido : !meitrack && detectados.estado === 'ok' && (detectados.datos ?? []).find(d => d.imei === seleccionado && coincideDetectado(d, { inicial: datos.imei, sms: imeiSms, transporte: datos.transporte, ahora }))
+  const tramaValidada=revisionActual?.imei===identidad && !revisionActual?.error && revisionActual?.transport===datos.transporte && muestraTramaVigente(revisionActual?.snapshot,ahora)
+  const puedeRegistrar = !soloPrueba && !!identidad && (meitrack ? meitrackReceived && seleccionado === identidad : !!seleccionadoCoban&&tramaValidada)
   const poner = (campo, valor) => {
     setSeleccionado(null)
     setMeitrackReceived(false)
@@ -69,7 +87,7 @@ export default function AdminGpsNuevo() {
     if (campo === 'imei' && valor !== imeiDeSenal) setImeiDeSenal(null)
   }
   const usarImei = (d) => {
-    if (equipo || !coincideDetectado(d, { inicial: datos.imei, sms: imeiSms, transporte: datos.transporte, ahora })) return
+    if (equipo || !(porDatos ? coincideRecibido(d,ahora) : coincideDetectado(d, { inicial: datos.imei, sms: imeiSms, transporte: datos.transporte, ahora }))) return
     setSeleccionado(d.imei)
     setErrores((e) => ({ ...e, imei: undefined }))
   }
@@ -85,7 +103,7 @@ export default function AdminGpsNuevo() {
   // Lo que se manda al servidor: los mismos nombres de campo que «Editar» (metadatosGps).
   const metadatos = () => ({
     simPhone: datos.telefono.trim(),
-    iccid: validarIccid(datos.iccid).valor,
+    ...(validarIccid(datos.iccid).valor ? { iccid: validarIccid(datos.iccid).valor } : {}),
     carrier: datos.operador.trim(),
     apn: datos.apn.trim(),
     simStatus: datos.estadoSim,
@@ -95,33 +113,63 @@ export default function AdminGpsNuevo() {
   })
 
   const siguiente2 = async () => {
+    if (verificandoLinea) return
     const e = validarLinea(datos)
     setErrores(e)
     if (Object.keys(e).length > 0) return
-    setPaso(3)
+    if (soloPrueba) { setPaso(3); return }
+    setVerificandoLinea(true)
+    try {
+      const existentes = samePhoneRecords(await repo.admin.gps.listar(), datos.telefono)
+      if (existentes.length && !await confirmar({ titulo: 'La línea ya está en el inventario',
+        texto: 'Revisa la ficha existente antes de crear otro equipo. Si estás trasladando la SIM a otro GPS, confirma que corresponde registrar un aparato distinto.', accion: 'Continuar con otro GPS' })) return
+      setPaso(3)
+    } catch { setErrores({ telefono: 'No se pudo comprobar el inventario. Reintenta antes de continuar.' }) }
+    finally { setVerificandoLinea(false) }
   }
 
+  const guardarPropuesta = async (id, imei) => {
+    const proposal = propuestas[imei]
+    if (!proposal) return
+    if (!propuestaIntento.current) {
+      const initial = await apiAutodeteccion(pedir).leer(id)
+      propuestaIntento.current = { body: {...proposal,expectedVersion:initial.revision,reason:'Selección durante el registro del GPS'},token:crypto.randomUUID() }
+    }
+    await apiAutodeteccion(pedir).guardar(id,propuestaIntento.current.body,propuestaIntento.current.token)
+    propuestaIntento.current = null; setPropuestaPendiente(null)
+  }
+  const reintentarPropuesta = async () => {
+    if (inFlight.current || !propuestaPendiente) return
+    inFlight.current=true;setGuardando(true);setErrorAlta('')
+    try {await guardarPropuesta(equipo.id,equipo.imei);await ofrecerVehiculoTrasGps(equipo.id,{confirmar,navegar,raiz:RAIZ_GPS})}
+    catch(e){setErrorAlta('El GPS ya está registrado. Falta confirmar la selección de funciones. '+e.message)}
+    finally{inFlight.current=false;setGuardando(false)}
+  }
   const registrarCoban = async () => {
-    if (inFlight.current || equipo || !puedeRegistrar || meitrack) return
+    if (soloPrueba || inFlight.current || equipo || !puedeRegistrar || meitrack) return
     inFlight.current = true
     setGuardando(true)
     setErrorAlta('')
     try {
+      const sampleKey=revisionActual.snapshot.sample.key
+      if (!await confirmar({ titulo: 'Registrar dispositivo', texto: 'Revisa el IMEI, la fecha, hora y ubicación de la pestaña Trama. ¿Registrar este GPS con las funciones elegidas? Se creará su ficha y podrás asociarlo a un vehículo.', accion: 'Registrar GPS' })) return
       if (!navigator.locks?.request) throw Error('Use un navegador compatible con la protección de intentos entre pestañas.')
       const payload = { imei: identidad, model: datos.modelo, manufacturer: datos.marca,
-        protocolFamily: modelo?.protocolo, ...metadatos(), ...(datos.serie.trim() ? { serialNumber: datos.serie.trim() } : {}) }
+        protocolFamily: modelo?.protocolo, ...metadatos(), ...(datos.serie.trim() ? { serialNumber: datos.serie.trim() } : {}), ...(porDatos ? {registrationMethod:'received_data',identityConfirmedByOperator:true} : {}) }
       const unitHash = await sha256(identidad)
       const id = await navigator.locks.request(`fom-727-registration:${unitHash}`, () => registerInventory(payload, {
         storage: localStorage, digest: sha256,
         request: async path => {
           if (path === 'registration') return testigoInventarioCoban(await repo.admin.gps.listar(), payload)
           const fresh = await repo.admin.gps.sinEmparejar()
-          if (!fresh.some(d => coincideDetectado(d, { inicial: datos.imei, sms: imeiSms, transporte: datos.transporte }))) throw Error('La señal coincidente ya no está disponible. Actualiza la lista.')
+          if (!fresh.some(d => d.imei === identidad && (porDatos ? coincideRecibido(d) : coincideDetectado(d, { inicial: datos.imei, sms: imeiSms, transporte: datos.transporte })))) throw Error('La señal coincidente ya no está disponible. Actualiza la lista.')
           return repo.admin.gps.registrar({ imei: identidad, modelo: datos.modelo, fabricante: datos.marca,
-            protocolo: modelo?.protocolo, serie: datos.serie.trim() || undefined, ...metadatos() }, sesion?.perfil)
+            protocolo: modelo?.protocolo, serie: datos.serie.trim() || undefined, ...metadatos(), ...(porDatos ? {registrationMethod:'received_data',identityConfirmedByOperator:true,discoverySampleKey:sampleKey} : {}) }, sesion?.perfil)
         },
       }))
-      setEquipo({ id, ...metadatos() })
+      setEquipo({ id, imei: identidad, ...metadatos() })
+      if (propuestas[identidad]) { setPropuestaPendiente({id,imei:identidad}); await guardarPropuesta(id,identidad) }
+      await ofrecerVehiculoTrasGps(id, { confirmar, navegar, raiz: RAIZ_GPS })
     } catch (err) {
       setErrorAlta(err.message)
     } finally {
@@ -131,11 +179,12 @@ export default function AdminGpsNuevo() {
   }
 
   const registrarMeitrack = async () => {
-    if (inFlight.current || equipo || !puedeRegistrar || !meitrack) return
+    if (soloPrueba || inFlight.current || equipo || !puedeRegistrar || !meitrack) return
     inFlight.current = true
     setGuardando(true)
     setErrorAlta('')
     try {
+      if (!await confirmar({ titulo: 'Registrar dispositivo', texto: '¿Crear la ficha de inventario del Meitrack identificado? No se instala ni se activa.', accion: 'Registrar GPS' })) return
       const payload = { imei: identidad, model: datos.modelo, manufacturer: datos.marca,
         protocolFamily: 'meitrack-t399', ...metadatos(),
         ...(datos.serie.trim() ? { serialNumber: datos.serie.trim() } : {}) }
@@ -143,7 +192,8 @@ export default function AdminGpsNuevo() {
       const unitHash = await sha256(payload.imei)
       const id = await navigator.locks.request(`fom-727-registration:${unitHash}`, () => registerInventory(payload, { storage: localStorage, digest: sha256,
         request: (path, cuerpo) => pedir(`/api/v1/console/meitrack-setup/${path}`, { metodo: 'POST', cuerpo, empresaContexto: null }) }))
-      setEquipo({ id, ...metadatos() })
+      setEquipo({ id, imei: identidad, ...metadatos() })
+      await ofrecerVehiculoTrasGps(id, { confirmar, navegar, raiz: RAIZ_GPS })
     } catch (err) { setErrorAlta(err.message) }
     finally { inFlight.current = false; setGuardando(false) }
   }
@@ -157,14 +207,14 @@ export default function AdminGpsNuevo() {
     })
     if (seguro) navegar(equipo ? `${RAIZ_GPS}/${equipo.id}` : RAIZ_GPS)
   }
-  const bajada = paso === 3
-    ? meitrack ? 'Configura por SMS y busca la señal coincidente al final para registrar sin activar.' : 'Envía los comandos por SMS a la línea del equipo y espera su primera señal.'
-    : 'Prepara el equipo y su línea, configura por SMS y confirma la identidad recibida antes de registrarlo.'
+  const bajada = paso === 4 ? 'Selecciona un GPS y consulta su comunicación junto a la lista.' : soloPrueba ? 'Prepara los SMS y observa la recepción del servidor. Esta pantalla no registra, instala ni activa el equipo.' : paso === 3
+    ? meitrack ? 'Configura por SMS y busca la señal coincidente para registrarlo.' : porDatos ? 'Identifica el Coban mediante su recepción y selecciona el dispositivo para registrarlo.' : 'Envía los comandos por SMS a la línea del equipo y espera su primera señal.'
+    : 'Prepara el equipo y su línea. Después configura los SMS y selecciona el dispositivo que aparezca en el descubrimiento.'
 
   // La vista del equipo para los comandos y la prueba: lo escrito aquí, con el id del registro.
   const equipoVista = {
     ...equipo,
-    imei: identidad ?? imeiPreparacion,
+    imei: equipo?.imei ?? identidad ?? imeiPreparacion,
     transport: datos.transporte,
     apn: datos.apn.trim(),
     carrier: datos.operador.trim(),
@@ -176,15 +226,16 @@ export default function AdminGpsNuevo() {
 
 
   return (
-    <div className="gp">
+    <div className={`gp${paso === 4 ? ' gp-detect-step' : ''}`}>
       <Cabeza
-        ruta={[['Administración FOM'], ['Inventario GPS', RAIZ_GPS], ['Nuevo GPS']]}
-        titulo="Nuevo GPS"
+        ruta={[['Hardware y telemetría'], ['Equipos GPS', RAIZ_GPS], [soloPrueba ? 'Probar comunicación' : 'Nuevo GPS']]}
+        titulo={soloPrueba ? 'Probar comunicación GPS' : 'Nuevo GPS'}
+        soloTituloGlobal
         bajada={bajada}
         acciones={<button type="button" className="gp-btn2" onClick={salir}>{equipo ? 'Ir al equipo' : 'Descartar'}</button>}
       />
 
-      <ol className="gp-steps gp-card" aria-label="Pasos del alta">
+      <ol className="gp-steps gp-card" aria-label={soloPrueba ? 'Pasos de la prueba' : 'Pasos del alta'}>
         {PASOS.map((t, i) => {
           const n = i + 1
           const clase = n === paso ? 'on' : n < paso ? 'done' : ''
@@ -201,9 +252,9 @@ export default function AdminGpsNuevo() {
         <div className="gp-grid l360">
           <section className="gp-card" style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '22px 24px' }} aria-labelledby="gp-p1">
             <div className="gp-titulo">
-              <p className="gp-k">Paso 1 de 3</p>
+              <p className="gp-k">Paso 1 de 4</p>
               <h2 className="gp-st" id="gp-p1">Datos del equipo</h2>
-              <span className="gp-lbl">Elige marca y modelo. Si aún no conoces el IMEI, podrás consultarlo por SMS y compararlo con la señal al final.</span>
+              <span className="gp-lbl">Elige marca y modelo. Si no conoces el IMEI, podrás identificar el Coban por sus comunicaciones o consultar la identidad por SMS.</span>
             </div>
             <div className="gp-campos">
               <Campo id="n-marca" etiqueta="Marca *" error={errores.marca}>
@@ -232,9 +283,9 @@ export default function AdminGpsNuevo() {
                     <button key={t} type="button" className="gp-chip alto" aria-pressed={datos.transporte === t} onClick={() => poner('transporte', t)}>{t.toUpperCase()}</button>
                   ))}
                 </div>
-                <span className="gp-hint">{meitrack ? 'Esta preparación admite TCP; no acredita el estado de fábrica del equipo.' : `${(modelo?.transporte ?? 'tcp').toUpperCase()} es el de fábrica del ${datos.modelo}.`}</span>
+                <span className="gp-hint">{meitrack ? 'Esta preparación admite TCP; no acredita el estado de fábrica del equipo.' : 'Elige el transporte configurado en tu equipo. La variante y sus datos se comprobarán en Trama.'}</span>
               </div>
-              <Campo id="n-imei" etiqueta="IMEI conocido (opcional)" todo error={errores.imei} ayuda={equipo ? 'Ya registrado: el IMEI no se corrige.' : 'Déjalo vacío si no lo conoces. El registro esperará la coincidencia entre el SMS y la señal recibida.'}>
+              <Campo id="n-imei" etiqueta="IMEI conocido (opcional)" todo error={errores.imei} ayuda={equipo ? 'Ya registrado: el IMEI no se corrige.' : 'Déjalo vacío si no lo conoces. Podrás seleccionar el dispositivo cuando aparezca en el descubrimiento.'}>
                 <div className={`gp-field${errores.imei ? ' mal' : imeiDeSenal ? ' ok' : ''}${equipo ? ' ro' : ''}`}>
                   <input id="n-imei" className="gp-mono" inputMode="numeric" autoComplete="off" maxLength={20} value={datos.imei} readOnly={Boolean(equipo)} onChange={(e) => poner('imei', e.target.value)} aria-invalid={Boolean(errores.imei)} />
                   {imeiDeSenal && <TomadoDeLaSenal d={(detectados.datos ?? []).find((x) => x.imei === imeiDeSenal)} ahora={ahora} />}
@@ -257,18 +308,19 @@ export default function AdminGpsNuevo() {
 
           <section className="gp-card gp-col">
             <h2 className="gp-st">Primero configura, después identifica</h2>
-            <p>En el último paso tendrás los comandos SMS y los dispositivos detectados sin registrar. Compara el IMEI que responda tu GPS, selecciona su señal y registra el equipo.</p>
+            <p>Primero tendrás los comandos SMS y, al avanzar, la lista de dispositivos detectados sin registrar. Podrás comparar la respuesta SMS o identificar el Coban mediante su recepción de datos.</p>
             <p>No se crea ningún registro al avanzar por estas pantallas.</p>
           </section>
 
         </div>
       )}
+      {paso === 2 && mismaLinea.length > 0 && <section className="gp-aviso" role="status"><p>Esta línea ya está registrada. Puedes corregir la ficha existente o retirar el duplicado sin crear otro equipo.</p>{mismaLinea.map(g => <Link key={g.id} className="gp-enlace" to={`${RAIZ_GPS}/${g.id}?vista=datos`}>Ver / editar {nombreEquipo(g)}</Link>)}</section>}
 
       {paso === 2 && (
         <div className="gp-grid l360">
           <section className="gp-card" style={{ display: 'flex', flexDirection: 'column', gap: 18, padding: '22px 24px' }} aria-labelledby="gp-p2">
             <div className="gp-titulo">
-              <p className="gp-k">Paso 2 de 3</p>
+              <p className="gp-k">Paso 2 de 4</p>
               <h2 className="gp-st" id="gp-p2">Línea SIM</h2>
               <span className="gp-lbl">La línea por la que el equipo manda sus datos y recibe los comandos.</span>
             </div>
@@ -276,7 +328,7 @@ export default function AdminGpsNuevo() {
               <Campo id="n-tel" etiqueta="Teléfono de la línea *" error={errores.telefono}>
                 <div className={`gp-field${errores.telefono ? ' mal' : ''}`}><input id="n-tel" type="tel" placeholder="0414-5523187" maxLength={30} value={datos.telefono} onChange={(e) => poner('telefono', e.target.value)} /></div>
               </Campo>
-              <Campo id="n-iccid" etiqueta="ICCID *" error={errores.iccid} ayuda="De 18 a 22 dígitos, impreso en la tarjeta.">
+              <Campo id="n-iccid" etiqueta="ICCID (opcional)" error={errores.iccid} ayuda="Puedes dejarlo en blanco. Si lo indicas, debe tener de 18 a 22 dígitos, impreso en la tarjeta.">
                 <div className={`gp-field${errores.iccid ? ' mal' : ''}`}><input id="n-iccid" className="gp-mono" inputMode="numeric" autoComplete="off" maxLength={26} value={datos.iccid} onChange={(e) => poner('iccid', e.target.value)} /></div>
               </Campo>
               <Campo id="n-op" etiqueta="Operador *" error={errores.operador}>
@@ -309,8 +361,8 @@ export default function AdminGpsNuevo() {
             {errorAlta && <div className="gp-aviso error" role="alert">{errorAlta}</div>}
             <div className="gp-pie entre">
               <button type="button" className="gp-btn2" onClick={() => setPaso(1)} disabled={guardando}><IcoGps nombre="anterior" />Anterior</button>
-              <button type="button" className="gp-btn" onClick={siguiente2} disabled={guardando}>
-                Siguiente: Configurar y probar<IcoGps nombre="siguiente" />
+              <button type="button" className="gp-btn" onClick={siguiente2} disabled={guardando || verificandoLinea}>
+                Siguiente: Configurar GPS<IcoGps nombre="siguiente" />
               </button>
             </div>
           </section>
@@ -329,60 +381,47 @@ export default function AdminGpsNuevo() {
               <Pastilla tono="info">{datos.transporte.toUpperCase()}</Pastilla>
               {equipo && <Pastilla tono="ok">Registrado</Pastilla>}
             </div>
-              <span className="gp-hint">Al seguir, preparas la configuración. El registro espera la coincidencia de identidad y la recepción comprobada; no activa el GPS.</span>
+              <span className="gp-hint">{soloPrueba ? 'Al seguir, preparas los comandos y observas la comunicación sin crear ningún registro.' : 'Al seguir, preparas la configuración. El registro espera la coincidencia de identidad y la recepción comprobada; no activa el GPS.'}</span>
           </section>
         </div>
       )}
 
-      {paso === 3 && meitrack && <>
-        <MeitrackInstallationSetup password={clave} imei={imeiPreparacion} firmware={datos.firmware.trim()} apn={datos.apn.trim()}
+      {paso >= 3 && meitrack && <>
+        <MeitrackInstallationSetup alVolver={() => setPaso(3)} fase={paso === 4 ? 'deteccion' : 'configuracion'} listado={detectados} ahora={ahora} seleccionado={seleccionado} password={clave} imei={imeiPreparacion} firmware={datos.firmware.trim()} apn={datos.apn.trim()}
           knownImei={!validarImei(datos.imei).error ? validarImei(datos.imei).valor : ''} onCapture={setMeitrackReceived}
           onIdentityChange={value => { setImeiSms(value.imei); setDatos(d => ({ ...d, firmware: value.firmware, transporte:'tcp' })); setSeleccionado(null); setMeitrackReceived(false) }}
           onLockChange={setGuideLocked} onSelect={() => { if (identidad && meitrackReceived) setSeleccionado(identidad) }}
-          selected={!!identidad && seleccionado === identidad} canRegister={puedeRegistrar} onRegister={registrarMeitrack}
+          selected={!!identidad && seleccionado === identidad} canRegister={puedeRegistrar} onRegister={registrarMeitrack} soloPrueba={soloPrueba}
           registered={!!equipo} registering={guardando} registrationError={errorAlta} />
-        <button type="button" className="gp-btn2" disabled={guideLocked || !!equipo} onClick={() => setPaso(2)}>Anterior: Línea SIM</button>
+        {paso === 3 && <div className="gp-discovery-navigation"><button type="button" className="gp-btn2" disabled={guardando || guideLocked || !!equipo} onClick={() => setPaso(2)}>Anterior: Línea SIM</button><button type="button" className="gp-btn" onClick={() => setPaso(4)}>Siguiente: detectar dispositivos</button></div>}
       </>}
-      {paso === 3 && !meitrack && (
-        <section className="gp-card" aria-label="Identidad consultada por SMS">
-          <h2 className="gp-st">Configura y confirma la identidad</h2>
-          <p>Envía los comandos desde tu teléfono. La consulta de identidad no requiere conocer el IMEI de antemano. Compara la respuesta del mismo GPS con la señal recibida antes de registrar.</p>
-          <Campo id="n-imei-sms" etiqueta="IMEI consultado por SMS" ayuda="Puede quedar pendiente mientras envías las consultas de abajo. Después introduce sólo sus 15 dígitos, sin contraseñas ni respuestas completas.">
-            <div className="gp-field"><input id="n-imei-sms" inputMode="numeric" autoComplete="off" value={imeiSms} readOnly={!!equipo} onChange={e => { setImeiSms(e.target.value); setSeleccionado(null) }} /></div>
-          </Campo>
-          {imeiSms && !identidad && <p role="alert">El IMEI consultado no es válido o no coincide con el indicado al principio. No selecciones otro dispositivo para continuar.</p>}
-
-        </section>
-      )}
-      {paso === 3 && !meitrack && (
-        <>
-          <div className="gp-aviso" role="status">{equipo ? 'Registro comprobado en inventario; instalar y activar son pasos separados.' : 'Preparación sin registro. Configura por SMS, consulta el IMEI y elige la señal coincidente al final.'}</div>
-          <div className="gp-grid l400">
+      {paso >= 3 && !meitrack && (
+        <div hidden={paso !== 3}>
+          <div className="gp-aviso" role="status">{soloPrueba ? 'Prueba sin registro: copia los SMS para enviarlos desde tu teléfono y observa las comunicaciones.' : equipo ? 'Registro comprobado en inventario; instalar y activar son pasos separados.' : porDatos ? 'Preparación sin registro. Elige la recepción del Coban y confirma qué equipo corresponde. No se exige respuesta SMS.' : 'Preparación sin registro. Configura por SMS, consulta el IMEI y elige la señal coincidente al final.'}</div>
+          <div className="gp-config-flow">
             <ComandosSms equipo={equipoVista} clave={clave} alCambiarClave={setClave} />
             {equipo && <PruebaSenal equipo={equipoVista} />}
           </div>
           <div style={{ display: 'flex', gap: 10 }}>
-            <button type="button" className="gp-btn2" disabled={!!equipo} onClick={() => setPaso(2)}><IcoGps nombre="anterior" />Anterior</button>
+            <button type="button" className="gp-btn2" disabled={!!equipo} onClick={() => setPaso(2)}><IcoGps nombre="anterior" />Anterior</button><button type="button" className="gp-btn" onClick={() => setPaso(4)}>Siguiente: detectar dispositivos<IcoGps nombre="siguiente" /></button>
           </div>
-        </>
+        </div>
       )}
-      {paso === 3 && !meitrack && !equipo && (
-        <section className="gp-card gp-col" aria-labelledby="det-final">
-          <h2 className="gp-st" id="det-final">Detectados sin registrar · confirmar al final</h2>
-          <p>Compara el IMEI de la respuesta SMS. Selecciona la identidad coincidente con recepción comprobada y el mismo transporte.</p>
-          <>
-
-            {detectados.estado === 'error' && <p role="alert">{detectados.error?.message}</p>}
-            {(detectados.datos ?? []).length === 0 && <p>No hay dispositivos sin registrar detectados todavía. Envía los comandos y actualiza la lista.</p>}
-            {(detectados.datos ?? []).map(d => <Detectado key={d.imei} d={d} ahora={ahora} elegido={seleccionado === d.imei} detallado>
-              <button type="button" className="gp-btn2 chico" disabled={!coincideDetectado(d, { inicial: datos.imei, sms: imeiSms, transporte: datos.transporte, ahora })} onClick={() => usarImei(d)}>{seleccionado === d.imei ? 'Coincidencia seleccionada' : 'Seleccionar este dispositivo'}</button>
-            </Detectado>)}
-            <button type="button" className="gp-btn2" onClick={() => detectados.recargar()}>Actualizar lista</button>
-          </>
-          {errorAlta && <p role="alert">{errorAlta}</p>}
-          <button type="button" className="gp-btn" disabled={guardando || !puedeRegistrar} onClick={registrarCoban}>{guardando ? 'Comprobando registro…' : 'Registrar sin activar'}</button>
-        </section>
-      )}
+      {paso === 4 && equipo && <section className="gp-card gp-col" aria-label="GPS registrado">
+        <div className="gp-titulo"><p className="gp-k">Registro completado</p><h2 className="gp-st">El GPS ya está en el inventario</h2><span className="gp-mono">{equipo.imei}</span></div>
+        <p className="gp-lbl">Puedes registrar un vehículo ahora y asociarle este equipo, o hacerlo más tarde desde su ficha.</p>
+        <div className="gp-acciones">
+          {propuestaPendiente && <button type="button" className="gp-btn" disabled={guardando} onClick={reintentarPropuesta}>Guardar funciones y continuar</button>}
+          {errorAlta && <p className="gp-error" role="alert">{errorAlta} El GPS ya está registrado; este paso no vuelve a crearlo.</p>}
+          <Link className="gp-btn" to={`${RAIZ_GPS}/${equipo.id}/instalar`} state={{ crearVehiculoTrasRegistro: true }}>Crear vehículo y asociar GPS</Link>
+          <Link className="gp-btn2" to={`${RAIZ_GPS}/${equipo.id}`}>Ir al equipo</Link>
+        </div>
+      </section>}
+      {paso === 4 && !meitrack && !equipo && <>
+        <DescubrimientoGps listado={detectados} ahora={ahora} seleccionado={seleccionado} alSeleccionar={usarImei}
+          puedeElegir={d => coincideRecibido(d, ahora)} puedeRegistrar={puedeRegistrar} alRegistrar={registrarCoban}
+          guardando={guardando} error={errorAlta} registrado={!!equipo} soloPrueba={soloPrueba} alVolver={() => setPaso(3)} propuestas={propuestas} alCambiarPropuesta={(imei,value) => setPropuestas(prev => ({...prev,[imei]:value}))} alRevision={(imei,revision)=>setRevisionActual({...revision,imei})} />
+      </>}
       {dialogo}
     </div>
   )

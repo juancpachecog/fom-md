@@ -163,20 +163,6 @@
 .fom-dark .leaflet-bar a { background: #1d2530; color: #f3f5f8; border-color: var(--e-borde-fuerte); }
 .fom-dark .pnl-marcador-punto { box-shadow: 0 0 0 5px #10222d88; }
 .pnl-resumen { display: grid; gap: 18px; }
-.pnl-resumen-metricas { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 16px; }
-.pnl-flota-metrica { display: grid; grid-template-columns: 48px 1fr 1.25fr; align-items: center; gap: 16px; padding: 22px; background: var(--e-sup); border: 1px solid var(--e-borde); border-radius: 16px; }
-.pnl-metrica-icono { display: grid; place-items: center; width: 48px; height: 48px; background: #142c43; color: var(--e-primario); border-radius: 12px; }
-.pnl-flota-metrica h2 { font-size: 14px; line-height: 1.4; }
-.pnl-flota-metrica strong { font-size: 40px; line-height: 1.2; font-variant-numeric: tabular-nums; }
-.pnl-flota-metrica small { color: var(--e-texto-2); margin-left: 6px; }
-.pnl-flota-barra { display: flex; height: 10px; overflow: hidden; border-radius: 8px; background: #45515e; }
-.pnl-flota-barra i { background: var(--e-exito); width: var(--proporcion); }
-.pnl-flota-leyenda { display: flex; gap: 10px; justify-content: space-between; margin-top: 12px; color: var(--e-texto-2); font-size: 12px; }
-.pnl-flota-leyenda span:first-child { color: var(--e-exito); }
-.pnl-resumen-central { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr); gap: 16px; align-items: start; }
-.pnl-resumen-mapa .pnl-mapa { border-radius: 0 0 16px 16px; }
-.pnl-resumen-select { max-width: 190px; }
-.pnl-resumen-unidad { min-width: 0; }
 .fom-dark .mp-enlace.activo { color: var(--e-primario); background: var(--e-info-sup); border-radius: 10px; }
 .mp-layout { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; gap: 22px; }
 .mp-identidad, .mp-contenido { display: grid; gap: 20px; min-width: 0; }
@@ -216,16 +202,6 @@
   .mp-form, .mp-contenido .pnl-datos { grid-template-columns: minmax(0, 1fr); }
   .mp-documento { flex-wrap: wrap; }
 }
-@media (min-width: 1051px) {
-  .pnl-resumen-central { align-items: stretch; }
-  .pnl-resumen-unidad { position: relative; }
-  .pnl-resumen-unidad > .pnl-card { position: absolute; inset: 0; display: flex; flex-direction: column; overflow: hidden; }
-  .pnl-resumen-unidad .pnl-card-cab { flex: none; }
-  .pnl-resumen-unidad .pnl-card-cuerpo { min-height: 0; overflow-y: auto; padding: 0 20px 16px; scrollbar-width: thin; }
-  .pnl-resumen-unidad .fom-vehicle-visual { height: clamp(64px, 10vh, 100px); }
-  .fom-dark .pnl-resumen-unidad .pnl-ficha-datos > div { padding: 10px 12px; }
-}
-.pnl-resumen-acciones { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 16px; }
 .pnl-control-grid { display: grid; grid-template-columns: 250px minmax(0,1fr) 290px; gap: 16px; align-items: start; }
 .pnl-expediente-hero { display: grid; grid-template-columns: minmax(280px, .9fr) minmax(0, 1.4fr); align-items: start; gap: 18px; }
 .fom-dark .mu-redesign { display: grid; grid-template-columns: minmax(300px,.8fr) minmax(0,1.3fr); gap: 20px; padding: 0 28px 28px; }
@@ -277,9 +253,6 @@
   .fom-dark .pnl-cuerpo { padding-inline: 24px; }
   .fom-dark .pnl-kpi.con-icono { padding: 18px; padding-top: 72px; }
   .pnl-kpi-icono { top: 16px; left: 18px; }
-  .pnl-resumen-metricas { grid-template-columns: 1.5fr 1fr 1fr; }
-  .pnl-flota-metrica { grid-template-columns: 44px 1fr; }
-  .pnl-flota-desglose { grid-column: 1 / -1; }
   .pnl-control-grid { grid-template-columns: 215px minmax(0,1fr); }
   .pnl-control-detalle { grid-column: 1 / -1; }
   .pnl-control-grid .pnl-ficha-datos { grid-template-columns: repeat(3,minmax(0,1fr)); }
@@ -294,9 +267,6 @@
   .mu-redesign .mu-vehicle, .mu-redesign .mu-mapa { grid-column: 1; }
   .pnl-topbar-perfil b, .pnl-fuente { display: none; }
   .fom-dark .pnl-grid.k4 { grid-template-columns: repeat(2,minmax(0,1fr)); }
-  .pnl-resumen-central { grid-template-columns: minmax(0,1fr); }
-  .pnl-resumen-acciones { grid-template-columns: repeat(3,minmax(0,1fr)); }
-  .pnl-resumen-select { max-width: 230px; }
 }
 @media (max-width: 900px) {
   .fom-dark { display: block; }
@@ -324,10 +294,6 @@
   .fom-dark .pnl-grid.k4 { gap: 12px; }
   .fom-dark .pnl-kpi.con-icono { padding: 16px; padding-top: 70px; }
   .fom-dark .pnl-kpi > b { font-size: 28px; }
-  .pnl-resumen-metricas { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
-  .pnl-flota-metrica { grid-column: 1 / -1; }
-  .pnl-resumen-acciones { grid-template-columns: minmax(0,1fr); }
-  .pnl-resumen-acciones .pnl-kpi.con-icono { padding: 20px 20px 20px 80px; }
   .pnl-control-grid { grid-template-columns: minmax(0,1fr); }
   .pnl-control-grid .pnl-filas { max-height: 220px; }
   .pnl-control-grid .pnl-ficha-datos, .pnl-admin-detalle .pnl-datos { grid-template-columns: minmax(0,1fr); }

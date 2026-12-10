@@ -1,3 +1,5 @@
+import SelectorAsignacion from '../comp/SelectorAsignacion'
+import * as VS from '../glass/Supervision'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import repo from '../datos/repo'
@@ -50,10 +52,7 @@ function ElegirEmpresaAlertas() {
     {empresas.estado === 'ok' && <Tarjeta titulo="Consultar alertas de una empresa">
       {lista.length ? <form className="fa-empresa-selector" onSubmit={abrir} aria-busy={entrando}>
         <p>Tu acceso de administrador se conserva. Solo cambia la empresa que estás consultando.</p>
-        <Campo etiqueta="Empresa"><select className="pnl-input" aria-label="Empresa para consultar alertas" value={empresaId} onChange={e => { setEmpresaId(e.target.value); setError('') }} disabled={entrando} required>
-          <option value="">Selecciona una empresa</option>
-          {lista.map(e => <option key={e.id} value={e.id}>{e.nombre}</option>)}
-        </select></Campo>
+        <Campo grupo etiqueta="Empresa"><SelectorAsignacion tipo="empresa" nombre="Empresa" vacio="Elegir empresa" opciones={lista} valor={empresaId} elegir={id => { setEmpresaId(id); setError('') }} disabled={entrando}/></Campo>
         {error && <p role="alert" className="pnl-error-texto">{error}</p>}
         <button type="submit" className="pnl-btn primario" disabled={!empresaId || entrando}><Icono nombre="campana" tam={18} />{entrando ? 'Abriendo alertas…' : 'Ver alertas'}</button>
       </form> : <Vacio icono="empresa" titulo="No hay empresas disponibles" texto="Las empresas autorizadas aparecerán aquí para consultar sus alertas." />}
@@ -103,7 +102,11 @@ function BandejaAlertas() {
   const marcar = n => estaLeida(n) ? undefined : ejecutar(`leer-${n.id}`, () => repo.alertas.marcarLeida(n.id), 'La notificación se marcó como leída.')
   const descartar = n => ejecutar(`descartar-${n.id}`, () => repo.alertas.descartar(n.id), 'La notificación se descartó de tu bandeja.')
 
+  const [detalle,setDetalle] = useState(false)
+  const selector = <div className="glass-vistas"><button type="button" aria-pressed={!detalle} onClick={()=>setDetalle(false)}>Bandeja</button><button type="button" aria-pressed={detalle} onClick={()=>setDetalle(true)}>Vista detallada</button></div>
+  if (!detalle) return <div className="pnl-cuerpo">{selector}<VS.Alertas cambiarEmpresa={esAdminFom(sesion?.perfil)&&sesion.perfil.empresaGestion?salirEmpresa:null} {...{pestana,setPestana,sinLeer,deHoy,lista,notif,manejo,grupos,filtrosNotif,filtro,setFiltro,filtrosEvento,tipoEvento,setTipoEvento,eventosFiltrados,puedeActuar,marcar,descartar,estaLeida,ejecutar,aviso,errorAccion,TablaEventos}}/></div>
   return <div className="fa-superficie pa-superficie">
+    {selector}
     <Cabecera titulo="Alertas" bajada="Revisa lo nuevo y sigue con tu operación.">
       {esAdminFom(sesion?.perfil) && sesion.perfil.empresaGestion && <button type="button" className="pnl-btn" onClick={salirEmpresa}><Icono nombre="empresa" tam={17} />Cambiar empresa</button>}
       {pestana === 'notificaciones' && <>

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import repo from '../datos/repo'
+import { claveIdempotente } from '../datos/api'
 import { miAsignacion } from '../datos/asignacion-conductor'
 import { problemaDelArchivo } from '../datos/cloudinary'
 import { estadoVisible } from '../datos/historial-odt'
@@ -166,6 +167,8 @@ export default function InspeccionConductor() {
 
   // Las vistas previas de las fotos se sueltan al salir de la pantalla.
   const fotosVivas = useRef(new Set())
+  const intentoEnvio = useRef(null)
+  const enviandoAhora = useRef(false)
   useEffect(() => () => fotosVivas.current.forEach((u) => URL.revokeObjectURL(u)), [])
 
   const planillas = useMemo(() => planillasVisibles(lista?.planillas), [lista])
@@ -198,20 +201,27 @@ export default function InspeccionConductor() {
   }
 
   async function enviar() {
-    if (!vehiculo || !activa || !yo) return
+    if (!vehiculo || !activa || !yo || enviandoAhora.current) return
     setError(null)
     const problema = problemaParaEnviar(items, respuestas)
     if (problema) {
       setError(problema)
       return
     }
+    enviandoAhora.current = true
     setEnviando(true)
     try {
       const respondidas = items.map((it) => respuestas[it.id]).map((r) => ({ ...r, fotos: r.fotos?.map((x) => x.archivo) }))
+      const ubicacion = vehiculo.ubicacionTexto ?? ''
+      const firma = JSON.stringify([vehiculo.id, activa.id, ubicacion, respondidas.map(({ fotos, ...respuesta }) => respuesta)])
+      if (intentoEnvio.current?.firma !== firma) {
+        intentoEnvio.current = { firma, clave: claveIdempotente() }
+      }
       const r = await datos.enviar(
-        { vehiculo, plantilla: activa.plantilla, respuestas: respondidas, ubicacion: vehiculo.ubicacionTexto ?? '' },
+        { vehiculo, plantilla: activa.plantilla, respuestas: respondidas, ubicacion, idempotencia: intentoEnvio.current.clave },
         yo,
       )
+      intentoEnvio.current = null
       // Vuelve a la lista con esa planilla en «Hecha»: no se ofrece otra vez hoy.
       setEnviado({ ...r, planillaId: activa.id, nombre: activa.plantilla.nombre })
       marcarHecha(activa.id, { inspeccion: r.detalle, detalle: r.detalle })
@@ -219,6 +229,7 @@ export default function InspeccionConductor() {
       abrir(null)
     } catch (e) {
       if (e?.yaHecha) {
+        intentoEnvio.current = null
         // Alguien se adelantó: se recarga la lista para ver esa planilla como hecha.
         const nueva = await cargarLista().catch(() => null)
         if (nueva) setLista(nueva)
@@ -230,6 +241,7 @@ export default function InspeccionConductor() {
         setError(e?.message || 'No se pudo enviar la inspección.')
       }
     } finally {
+      enviandoAhora.current = false
       setEnviando(false)
     }
   }
@@ -706,11 +718,17 @@ function EnviadaAhora({ enviado, yo, alVer, alAbrirOdt }) {
 function AccionesDeBloqueo({ vehiculoId }) {
   const [mensaje, setMensaje] = useState(null)
   const [pidiendo, setPidiendo] = useState(false)
+  const intentoAviso = useRef(null)
+  const avisoConfirmado = mensaje?.tono === 'exito'
 
   async function pedirOtraUnidad() {
+    if (pidiendo || avisoConfirmado) return
     setPidiendo(true)
+    if (intentoAviso.current?.vehiculoId !== vehiculoId) {
+      intentoAviso.current = { vehiculoId, clave: claveIdempotente() }
+    }
     try {
-      await datos.pedirOtraUnidad(vehiculoId)
+      await datos.pedirOtraUnidad(vehiculoId, intentoAviso.current.clave)
       setMensaje({ tono: 'exito', titulo: 'Solicitud enviada', texto: 'Tu supervisor recibió la solicitud de otra unidad.' })
     } catch (e) {
       setMensaje({ tono: 'peligro', titulo: 'No se pudo pedir otra unidad', texto: e?.message || 'Intenta de nuevo.' })
@@ -727,7 +745,7 @@ function AccionesDeBloqueo({ vehiculoId }) {
         </p>
       )}
       <div className="ic-acciones">
-        <Boton texto="Pedir otra unidad" alPulsar={pedirOtraUnidad} ocupado={pidiendo} />
+        {!avisoConfirmado && <Boton texto="Pedir otra unidad" alPulsar={pedirOtraUnidad} ocupado={pidiendo} />}
         <Boton texto="Esperar reparación" variante="secundario"
           alPulsar={() => setMensaje({ tono: 'info', titulo: 'Entendido.', texto: 'Te avisaremos cuando tu unidad esté reparada y lista.' })} />
       </div>

@@ -1,0 +1,23 @@
+.lista-flota-mapa{position:relative;overflow-y:auto;overscroll-behavior:contain;min-height:0;scrollbar-width:thin;flex:1 1 auto}
+.lista-flota-mapa button{display:grid;align-items:center;grid-template-columns:clamp(50px,22%,76px) minmax(0,1fr) auto;gap:4px 10px;width:100%;text-align:left;padding:10px 6px;background:none;color:var(--e-texto);font:inherit;font-size:14px;cursor:pointer;border:none;border-bottom:1px solid var(--e-borde);font-variant-numeric:tabular-nums}
+.lista-flota-mapa button:hover{background:var(--e-sup-alta)}
+.lista-flota-mapa button[aria-pressed=true]{background:color-mix(in srgb,var(--e-primario) 17%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--e-primario) 47%,transparent);border-radius:13px;border-color:transparent}
+.lf-identidad{display:grid;gap:3px;min-width:0}
+.lf-identidad>*{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lista-flota-mapa .foto-flota-mini{grid-row:1 / span 2}
+.lista-flota-mapa .foto-flota-mini img{display:block;max-width:100%;max-height:100%}
+.lf-ubicacion{grid-column:2 / -1;display:flex;align-items:center;gap:5px;min-width:0;color:var(--e-texto-2);font-size:11px;line-height:1.35}
+.lf-ubicacion .ico{flex:none;color:var(--e-foco,#75b9fa)}
+.lf-ubicacion span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lista-flota-mapa strong{white-space:nowrap;text-align:right}
+.lista-flota-mapa small{font-size:12px;color:var(--e-texto-2);font-weight:450}
+.lista-flota-mapa strong small{font-size:11px}
+.lf-estado{font-size:12px;display:grid;align-items:center;gap:3px 5px;text-align:right;white-space:nowrap}
+.lf-estado>small,.lf-estado>strong{grid-column:1/-1}
+.lf-estado>small{font-size:11px}
+.lf-estado>span{display:flex;align-items:center;justify-content:flex-end;gap:5px;grid-column:1/-1}
+.lf-estado>span:before{content:"";width:7px;height:7px;border-radius:50%;background:#adb8cc}
+.lf-estado[data-estado=en_marcha]>span:before{background:#51dfab}
+.lf-estado[data-estado=parada]>span:before{background:#75baff}
+.lf-estado[data-estado=sin_senal]>span:before{background:#ffbb69}
+.lf-estado[data-estado=sin_ubicacion]>span:before{background:#ef91ae}

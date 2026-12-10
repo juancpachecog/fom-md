@@ -1,5 +1,6 @@
+import SelectorAsignacion from '../comp/SelectorAsignacion'
+import * as VS from '../glass/Supervision'
 import { useMemo, useRef, useState } from 'react'
-import { etiquetaUnidad } from '../datos/nombreUnidad'
 import { Link } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
@@ -100,7 +101,8 @@ export default function Documentos() {
   const [aviso, setAviso] = useState(null)
 
   const { datos, estado, error, recargar } = useDatos(() => repo.documentos.listar({}), [])
-  const lista = useMemo(() => filtrar(datos ?? [], { ambito, estadoDoc, q }), [datos, ambito, estadoDoc, q])
+  const [mes,setMes]=useState('')
+  const lista = useMemo(() => filtrar(datos ?? [], { ambito, estadoDoc, q }).filter(d=>!mes||d.venceEn?.startsWith(mes)), [datos, ambito, estadoDoc, q, mes])
 
   return (
     <>
@@ -131,7 +133,7 @@ export default function Documentos() {
         {estado === 'error' && <ErrorCarga onReintentar={recargar} error={error} />}
         {estado === 'ok' && (
           <Contenido
-            todos={datos}
+            todos={datos} mes={mes} setMes={setMes}
             lista={lista}
             ambito={ambito}
             setAmbito={setAmbito}
@@ -164,7 +166,7 @@ export default function Documentos() {
   )
 }
 
-function Contenido({ todos, lista, ambito, setAmbito, estadoDoc, setEstadoDoc, q, setQ, abrirRenovar, archivar }) {
+function Contenido({ mes,setMes,todos, lista, ambito, setAmbito, estadoDoc, setEstadoDoc, q, setQ, abrirRenovar, archivar }) {
   const [fotosDe, setFotosDe] = useState(null)
   const [porArchivar, setPorArchivar] = useState(null)
   const verFotos = (d) => setFotosDe(d)
@@ -185,6 +187,8 @@ function Contenido({ todos, lista, ambito, setAmbito, estadoDoc, setEstadoDoc, q
   const urgentes = todosUrgentes.slice(0, 10)
   const totalUrgentes = todosUrgentes.length
   const hayFiltro = Boolean(ambito || estadoDoc)
+  const [detalle,setDetalle] = useState(false)
+  function cambiarDetalle(v){setMes('');setDetalle(v)}
   const porMes = useMemo(() => vencimientosPorMes(todos), [todos])
 
   // Cada grupo cuenta respetando el otro filtro, para que el número diga lo que se va a ver.
@@ -193,6 +197,8 @@ function Contenido({ todos, lista, ambito, setAmbito, estadoDoc, setEstadoDoc, q
 
   return (
     <>
+<div className="glass-vistas"><button type="button" aria-pressed={!detalle} onClick={()=>cambiarDetalle(false)}>Calendario</button><button type="button" aria-pressed={detalle} onClick={()=>cambiarDetalle(true)}>Vencimientos y lista</button></div>
+      {detalle ? <>
       <div className="pnl-grid k4">
         <Kpi
           titulo="Vencidos"
@@ -370,6 +376,7 @@ function Contenido({ todos, lista, ambito, setAmbito, estadoDoc, setEstadoDoc, q
           </div>
         )}
       </Tarjeta>
+      </> : <VS.Documentos {...{todos,lista,ambito,setAmbito,estadoDoc,setEstadoDoc,q,setQ,abrirRenovar,verFotos,setPorArchivar,porMes,rutaTitular,mes,setMes}}/>}
       <Modal titulo="¿Archivar este documento?" abierto={Boolean(porArchivar)} alCerrar={() => setPorArchivar(null)} ancho={460}>
         {porArchivar && (
           <>
@@ -561,22 +568,18 @@ export function ModalNuevoDocumento({ abierto, alCerrar, alGuardar, fijo = null 
           <p className="pnl-campo-fijo"><b>{fijo.nombre}</b></p>
         </Campo>
       ) : (
-      <Campo etiqueta="De quién es" error={error.sujeto}>
+      <Campo grupo etiqueta="De quién es" error={error.sujeto}>
         <div className="pnl-chips">
           <select className="pnl-input" value={d.ambito} onChange={set('ambito')} aria-label="Ámbito">
             <option value="vehiculo">De una unidad</option>
             <option value="persona">De una persona</option>
           </select>
           {d.ambito === 'vehiculo' ? (
-            <select className="pnl-input" value={d.vehiculoId} onChange={set('vehiculoId')} aria-label="Unidad">
-              <option value="">Elige la unidad…</option>
-              {(vehiculos.datos ?? []).map((v) => <option key={v.id} value={v.id}>{etiquetaUnidad(v)}</option>)}
-            </select>
+            <SelectorAsignacion tipo="unidad" nombre="Unidad" vacio="Elegir unidad" opciones={vehiculos.datos}
+              valor={d.vehiculoId} elegir={vehiculoId => setD(x => ({ ...x, vehiculoId }))}/>
           ) : (
-            <select className="pnl-input" value={d.personaId} onChange={set('personaId')} aria-label="Persona">
-              <option value="">Elige la persona…</option>
-              {(gente.datos ?? []).map((p) => <option key={p.id} value={p.userId ?? p.id}>{p.nombre}</option>)}
-            </select>
+            <SelectorAsignacion tipo="persona" nombre="Persona" vacio="Elegir persona" opciones={gente.datos}
+              valor={d.personaId} elegir={personaId => setD(x => ({ ...x, personaId }))}/>
           )}
         </div>
       </Campo>

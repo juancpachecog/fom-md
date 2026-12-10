@@ -4,6 +4,10 @@ import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { vehicleMarkerUrl, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
 import * as f from '../datos/formato'
 import { puntoEnRuta } from '../datos/recorrido'
+import { textoVelocidadRecorrido } from './velocidadRecorrido'
+import useGruposVehiculos from './useGruposVehiculos'
+import { ZOOM_MAXIMO_GRUPOS } from './gruposVehiculos'
+import '../../styles/fleet-map.css'
 
 // ============================================================
 // MAPA REAL DE GOOGLE MAPS
@@ -77,6 +81,7 @@ export default function MapaGoogle({
   cola = null,
   foco = null,
   espacioFicha = false,
+  agruparVehiculos = false,
   alVerRecorrido,
   alto = 'clamp(320px, 52vh, 560px)',
 }) {
@@ -86,6 +91,8 @@ export default function MapaGoogle({
   const linea = useRef(null)
   const vehiculosRef = useRef(vehiculos)
   vehiculosRef.current = vehiculos
+  const alSeleccionarRef = useRef(alSeleccionar)
+  alSeleccionarRef.current = alSeleccionar
   const capasRuta = useRef([])
   const [estado, setEstado] = useState('cargando') // cargando | listo | error
 
@@ -112,6 +119,7 @@ export default function MapaGoogle({
         mapa.current = new maps.Map(contenedor.current, {
           center: CENTRO,
           zoom: 9,
+          ...(agruparVehiculos ? { maxZoom: ZOOM_MAXIMO_GRUPOS } : {}),
           disableDefaultUI: true,
           zoomControl: true,
           fullscreenControl: true,
@@ -177,10 +185,55 @@ export default function MapaGoogle({
     if (!mapa.current.__encuadrado && vistos.size) {
       const limites = new maps.LatLngBounds()
       vehiculos.filter(validPosition).forEach((v) => limites.extend({ lat: v.lat, lng: v.lng }))
-      mapa.current.fitBounds(limites, 48)
+      const panel = contenedor.current.closest('.control-map')?.querySelector('.cc-explorador')
+      if (agruparVehiculos && vistos.size > 1 && limites.getNorthEast().equals(limites.getSouthWest())) {
+        mapa.current.setCenter(limites.getCenter())
+        mapa.current.setZoom(12)
+      } else {
+        mapa.current.fitBounds(limites, panel?.offsetWidth ? { left: panel.offsetLeft + panel.offsetWidth + 24, top: 54, right: 100, bottom: 54 } : 48)
+      }
       mapa.current.__encuadrado = true
     }
-  }, [vehiculos, seleccionado, estado, tokens, alSeleccionar])
+  }, [vehiculos, seleccionado, estado, tokens, alSeleccionar, agruparVehiculos])
+
+  useGruposVehiculos(agruparVehiculos, estado === 'listo', vehiculos, seleccionado, () => {
+    const m = mapa.current
+    const { OverlayView } = window.google.maps
+    return {
+      vista: () => ({ zoom: m.getZoom(), latitud: m.getCenter().lat(), escalaTesela: 2 }),
+      escuchar: (actualizar) => {
+        const evento = m.addListener('idle', actualizar)
+        return () => evento.remove()
+      },
+      montar: (elemento, grupo) => {
+        let posicion = grupo
+        const capa = new OverlayView()
+        capa.onAdd = () => {
+          capa.getPanes().overlayMouseTarget.append(elemento)
+          OverlayView.preventMapHitsAndGesturesFrom(elemento)
+        }
+        capa.draw = () => {
+          const { lat, lng } = posicion
+          const pixel = capa.getProjection()?.fromLatLngToDivPixel({ lat, lng })
+          if (!pixel) return
+          elemento.style.left = `${pixel.x}px`
+          elemento.style.top = `${pixel.y}px`
+        }
+        capa.onRemove = () => elemento.remove()
+        capa.setMap(m)
+        return {
+          mover: (punto) => { posicion = punto; capa.draw() },
+          quitar: () => capa.setMap(null),
+        }
+      },
+      ocultar: (id, oculto) => marcadores.current.get(id)?.setVisible(!oculto),
+      acercar: ({ lat, lng }) => {
+        m.panTo({ lat, lng })
+        m.setZoom(Math.min(ZOOM_MAXIMO_GRUPOS, m.getZoom() + 3))
+      },
+      elegir: (id) => alSeleccionarRef.current?.(id),
+    }
+  })
 
   // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom). Los refrescos no mueven nada.
   useEffect(() => {
@@ -226,10 +279,17 @@ export default function MapaGoogle({
     for (const v of viajes ?? []) {
       const trazo = v.puntos.map((p) => ({ lat: p.lat, lng: p.lng }))
       trazo.forEach((p) => limites.extend(p))
-      const linea = new g.Polyline({ map: mapa.current, path: trazo, strokeColor: tokens.primario, strokeOpacity: 0.95, strokeWeight: 5 })
+      const linea = new g.Polyline({
+        map: mapa.current, path: trazo, strokeColor: tokens.primario, strokeOpacity: 0.95, strokeWeight: 5,
+        icons: [{
+          icon: { path: g.SymbolPath.FORWARD_OPEN_ARROW, scale: 2.5, strokeColor: '#d7edff', strokeOpacity: 0.8, strokeWeight: 1.4 },
+          offset: '48px', repeat: '96px',
+        }],
+      })
       linea.addListener('click', (e) => {
         const p = puntoEnRuta(v.puntos, { lat: e.latLng.lat(), lng: e.latLng.lng() })
-        info.setContent(`<strong>${f.hora(p.hora)}</strong><br>${f.fechaCorta(p.hora)}${p.velocidadKmh == null ? '' : `<br>${f.velocidad(p.velocidadKmh)}`}<br>Viaje ${v.numero}`)
+        if (!p) return
+        info.setContent(`<strong>${f.hora(p.hora)}</strong><br>${f.fechaCorta(p.hora)}<br>${textoVelocidadRecorrido(p)}<br>Viaje ${v.numero}`)
         info.setPosition({ lat: p.lat, lng: p.lng })
         info.open(mapa.current)
       })
@@ -276,6 +336,13 @@ export default function MapaGoogle({
   }, [cola, estado, tokens, seleccionado])
 
   useEffect(() => {
+    if (estado === 'listo' && foco?.flota && mapa.current) {
+      const limites = new window.google.maps.LatLngBounds()
+      foco.limites.forEach(([lat, lng]) => limites.extend({ lat, lng }))
+      const panel = contenedor.current.closest('.control-map')?.querySelector('.cc-explorador')
+      mapa.current.fitBounds(limites, { left: (panel?.offsetLeft ?? 0) + (panel?.offsetWidth ?? 0) + 24, top: 54, right: 100, bottom: 54 })
+      return
+    }
     if (estado === 'listo' && foco && mapa.current) { mapa.current.panTo({ lat: foco.lat, lng: foco.lng }); mapa.current.setZoom(Math.max(mapa.current.getZoom() ?? 0, 16)) }
   }, [foco, estado])
 

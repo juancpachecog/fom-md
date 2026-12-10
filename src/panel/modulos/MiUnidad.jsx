@@ -1,3 +1,4 @@
+import MiniFoto from '../comp/MiniFoto'
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import repo from '../datos/repo'
@@ -206,6 +207,8 @@ export default function MiUnidad() {
         titulo="Mi unidad"
         bajada={unidad ? 'Dónde está, cómo está y qué te toca hoy.' : 'La unidad que tienes asignada hoy.'}
       >
+        <Link to="/panel/mapa" className="pnl-btn"><Icono nombre="mapa" tam={17}/>Abrir mapa</Link>
+        <Link to="/panel/inspeccion" className="pnl-btn"><Icono nombre="check" tam={17}/>Inspección del día</Link>
         <Link to="/panel/sos" className="sos-cab-boton" aria-label="Pedir ayuda de emergencia (SOS)">
           <Icono nombre="llamar" tam={18} />SOS
         </Link>
@@ -228,8 +231,8 @@ export default function MiUnidad() {
         <div className="mu mu-redesign">
           {/* --- Franja de identidad ------------------------------------ */}
           <section className="pnl-card mu-identidad" aria-label="Identidad de la unidad">
-            <div className="mu-identidad-icono" aria-hidden="true">
-              <Icono nombre="camion" tam={28} />
+            <div className="mu-vehiculo-mini" aria-hidden="true">
+              <MiniFoto unidad={unidad} ancho={100} alto={64}/>
             </div>
             <div className="mu-identidad-txt">
               <div className="mu-identidad-linea">

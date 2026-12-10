@@ -1,5 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { textoVelocidadRecorrido } from '../src/panel/comp/velocidadRecorrido.js'
 import { analizar, colaReciente, compactarQuietud, detectarParadas, distanciaM, puntoEnRuta, quitarSaltos, ultimosMinutos } from '../src/panel/datos/recorrido.js'
 
 // Un punto cada minuto a partir de las 08:00; ~111 m por cada 0,001° de latitud.
@@ -129,6 +130,16 @@ test('deriva: una nube de puntos de un GPS parado se colapsa a un solo punto', (
   const nube = []
   for (let m = 0; m < 11; m++) nube.push(ruido(m, 10.1, -71.4))
   assert.equal(compactarQuietud(nube).length, 1)
+})
+
+test('la velocidad mostrada distingue los datos ausentes del cero reportado', () => {
+  const primera = { ...pt(0, 10.1), velocidadKmh: 0 }
+  const ultima = { ...pt(1, 10.1), velocidadKmh: null }
+  const [combinada] = compactarQuietud([primera, ultima])
+  assert.equal(combinada.hora, ultima.hora)
+  assert.equal(textoVelocidadRecorrido(combinada), 'Velocidad sin dato')
+  assert.equal(textoVelocidadRecorrido(primera), '0 km/h')
+  assert.equal(textoVelocidadRecorrido({ ...ultima, velocidadKmh: 57 }), '57 km/h')
 })
 
 test('deriva: un carro parado 11 min no se dibuja como una nube en la cola', () => {

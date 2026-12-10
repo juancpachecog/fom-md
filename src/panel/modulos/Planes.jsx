@@ -1,5 +1,5 @@
+import SelectorAsignacion from '../comp/SelectorAsignacion'
 import { useEffect, useState } from 'react'
-import { etiquetaUnidad } from '../datos/nombreUnidad'
 import { normalizarCodigoPlan, validarCodigoPlan } from '../datos/codigoPlan'
 import { Link } from 'react-router-dom'
 import repo from '../datos/repo'
@@ -7,7 +7,7 @@ import { useDatos } from '../useDatos'
 import { Buscador, Campo, Cargando, Chips, ErrorCarga, Modal, Tag, Tarjeta, Vacio } from '../comp/ui'
 import * as f from '../datos/formato'
 import { Icono } from '../Iconos'
-import VehicleVisual from '../../components/VehicleVisual'
+import { ImagenModelo as VehicleVisual } from '../comp/VistaModelo'
 
 // ============================================================
 // PLANES DE MANTENIMIENTO
@@ -259,11 +259,9 @@ function ModalCubrir({ plan, vehiculos, alCerrar, guardar, fallo }) {
   return (
     <Modal titulo={plan ? `Asignar unidad · ${plan.servicio}` : ''} abierto={Boolean(plan)} alCerrar={alCerrar} ancho={820}>
       <div className="mnt-plan-form"><div><h3>Elige la unidad</h3>
-      <Campo etiqueta="Unidad" error={error || fallo}>
-        <select className="pnl-input" value={vehiculoId} onChange={(e) => setVehiculoId(e.target.value)}>
-          <option value="">Elige…</option>
-          {vehiculos.map((v) => <option key={v.id} value={v.id}>{etiquetaUnidad(v)}</option>)}
-        </select>
+      <Campo grupo etiqueta="Unidad" error={error || fallo}>
+        <SelectorAsignacion tipo="unidad" nombre="Unidad" vacio="Elegir unidad" opciones={vehiculos}
+          valor={vehiculoId} elegir={setVehiculoId}/>
       </Campo>
       <div className="pnl-grid k2">
         <Campo etiqueta="Último servicio (km)">
@@ -276,7 +274,7 @@ function ModalCubrir({ plan, vehiculos, alCerrar, guardar, fallo }) {
       <Campo etiqueta="Próximo vencimiento (fecha)">
         <input className="pnl-input" type="date" value={d.proximaFecha} onChange={set('proximaFecha')} />
       </Campo>
-      </div><aside className="mnt-plan-preview"><VehicleVisual modelo={vehiculos.find(v=>v.id===vehiculoId)?.modelo ?? ''} compacta/><h3>{plan?.servicio}</h3><p>{vehiculos.find(v=>v.id===vehiculoId)?.placa || 'Selecciona una unidad'}</p><div className="mnt-plan-interval"><b>{plan?.cadaKm ? f.numero(plan.cadaKm) : plan?.cadaDias || '—'}</b><span>{plan?.cadaKm ? 'km' : 'días'}</span></div><p>Registra el último servicio y el próximo vencimiento para esta unidad.</p></aside></div>
+      </div><aside className="mnt-plan-preview"><VehicleVisual unidad={vehiculos.find(v=>v.id===vehiculoId)} compacta/><h3>{plan?.servicio}</h3><p>{vehiculos.find(v=>v.id===vehiculoId)?.placa || 'Selecciona una unidad'}</p><div className="mnt-plan-interval"><b>{plan?.cadaKm ? f.numero(plan.cadaKm) : plan?.cadaDias || '—'}</b><span>{plan?.cadaKm ? 'km' : 'días'}</span></div><p>Registra el último servicio y el próximo vencimiento para esta unidad.</p></aside></div>
       <div style={PIE}>
         <button type="button" className="pnl-btn sutil" onClick={alCerrar} disabled={guardando}>Cancelar</button>
         <button type="button" className="pnl-btn primario" onClick={confirmar} disabled={guardando}>{guardando ? 'Guardando…' : 'Asignar al plan'}</button>
@@ -316,17 +314,13 @@ function ModalAccion({ abierto, vehiculos, planes, alCerrar, guardar, fallo }) {
   return (
     <Modal titulo="Nueva acción de mantenimiento" abierto={abierto} alCerrar={alCerrar} ancho={860}>
       <div className="mnt-plan-form"><div><h3>1. Unidad y servicio</h3>
-      <Campo etiqueta="Unidad" error={error || fallo}>
-        <select className="pnl-input" value={d.vehiculoId} onChange={set('vehiculoId')}>
-          <option value="">Elige…</option>
-          {vehiculos.map((v) => <option key={v.id} value={v.id}>{etiquetaUnidad(v)}</option>)}
-        </select>
+      <Campo grupo etiqueta="Unidad" error={error || fallo}>
+        <SelectorAsignacion tipo="unidad" nombre="Unidad" vacio="Elegir unidad" opciones={vehiculos}
+          valor={d.vehiculoId} elegir={vehiculoId => setD(x => ({ ...x, vehiculoId }))}/>
       </Campo>
-      <Campo etiqueta={d.tipo === 'preventive' ? 'Plan (obligatorio)' : 'Plan (opcional)'}>
-        <select className="pnl-input" value={d.planId} onChange={set('planId')}>
-          <option value="">Sin plan</option>
-          {planes.map((p) => <option key={p.id} value={p.id}>{p.servicio}</option>)}
-        </select>
+      <Campo grupo etiqueta={d.tipo === 'preventive' ? 'Plan (obligatorio)' : 'Plan (opcional)'}>
+        <SelectorAsignacion tipo="plan" nombre="Plan de mantenimiento" vacio="Sin plan" opciones={planes}
+          valor={d.planId} elegir={planId => setD(x => ({ ...x, planId }))} permiteQuitar/>
       </Campo>
       {d.tipo === 'preventive' && <Campo
         etiqueta="Servicio n.º"
@@ -374,7 +368,7 @@ function ModalAccion({ abierto, vehiculos, planes, alCerrar, guardar, fallo }) {
           </select>
         </Campo>
       </div>
-      </div><aside className="mnt-plan-preview"><VehicleVisual modelo={vehiculos.find(v=>v.id===d.vehiculoId)?.modelo ?? ''} compacta/><h3>{d.titulo || 'El servicio que vas a programar'}</h3><p>{vehiculos.find(v=>v.id===d.vehiculoId)?.placa || 'Selecciona la unidad'}</p><Tag color={CRITICIDAD[d.relevancia][1]}>{CRITICIDAD[d.relevancia][0]}</Tag><hr/><b>Vencimiento</b><p>{d.venceKm !== '' ? `${f.numero(Number(d.venceKm))} km` : 'Sin kilometraje'}{d.venceEn ? ` · ${f.fecha(d.venceEn)}` : ''}</p><p>Una acción es un servicio programado. Puedes abrir su orden de trabajo después.</p></aside></div>
+      </div><aside className="mnt-plan-preview"><VehicleVisual unidad={vehiculos.find(v=>v.id===d.vehiculoId)} compacta/><h3>{d.titulo || 'El servicio que vas a programar'}</h3><p>{vehiculos.find(v=>v.id===d.vehiculoId)?.placa || 'Selecciona la unidad'}</p><Tag color={CRITICIDAD[d.relevancia][1]}>{CRITICIDAD[d.relevancia][0]}</Tag><hr/><b>Vencimiento</b><p>{d.venceKm !== '' ? `${f.numero(Number(d.venceKm))} km` : 'Sin kilometraje'}{d.venceEn ? ` · ${f.fecha(d.venceEn)}` : ''}</p><p>Una acción es un servicio programado. Puedes abrir su orden de trabajo después.</p></aside></div>
       <div style={PIE}>
         <button type="button" className="pnl-btn sutil" onClick={alCerrar} disabled={guardando}>Cancelar</button>
         <button type="button" className="pnl-btn primario" onClick={confirmar} disabled={guardando}>{guardando ? 'Guardando…' : 'Crear acción'}</button>

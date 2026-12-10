@@ -698,16 +698,13 @@ function FilaEvento({ icono, etiqueta, valor }) {
 
 /**
  * TU MANEJO: el selector 7 / 30 días y la tarjeta del índice con el anillo.
- * Como en la app, sin dato no hay tarjeta: un índice que no se pudo leer no se
- * pinta como un cero.
+ * Los períodos siguen disponibles mientras carga y cuando falta una calificación.
  */
 export function ManejoAnillo() {
   const [dias, setDias] = useState(DIAS_MANEJO[0])
-  const carga = useDatos(() => repo.manejo.miScore({ dias }), [dias])
-  // Lo último que se enseñó: al cambiar de período la tarjeta no desaparece mientras carga.
-  const [ultimo, setUltimo] = useState(null)
-  if (carga.datos && carga.datos !== ultimo) setUltimo(carga.datos)
-  const visible = carga.datos ?? (carga.estado === 'cargando' ? ultimo : null)
+  const carga = useDatos(async () => ({ dias, score: await repo.manejo.miScore({ dias }) }), [dias])
+  const periodoActual = carga.datos?.dias === dias
+  const visible = periodoActual ? carga.datos.score : null
   const selector = (
     <div className="pnl-chips mvu-dias" role="group" aria-label="Período del manejo">
       {DIAS_MANEJO.map((d) => (
@@ -715,15 +712,28 @@ export function ManejoAnillo() {
       ))}
     </div>
   )
-  if (!visible) {
-    if (carga.estado !== 'error' || !ultimo) return null
-    return (
-      <div className="mvu-manejo">
-        {selector}
-        <p className="mvu-error" role="alert">No pudimos consultar el manejo de este período.</p>
-      </div>
-    )
-  }
+  if (carga.estado === 'error') return (
+    <div className="mvu-manejo">
+      {selector}
+      <p className="mvu-error" role="alert">No pudimos consultar el manejo de este período.</p>
+      <button type="button" className="pnl-btn sutil" onClick={carga.recargar}>Reintentar</button>
+    </div>
+  )
+  if (!periodoActual || carga.estado === 'cargando') return (
+    <div className="mvu-manejo" aria-busy="true">
+      {selector}
+      <p role="status">Consultando el período…</p>
+    </div>
+  )
+  if (calificacionManejo(visible) === 'unavailable') return (
+    <div className="mvu-manejo">
+      {selector}
+      <section className="mvu-indice apagado" aria-label="Índice de manejo">
+        <span className="mvu-overline">Índice de manejo</span>
+        <p role="status">{visible?.km === 0 ? 'Sin kilómetros evaluados en este período.' : 'Índice no disponible para este período.'}</p>
+      </section>
+    </div>
+  )
   const s = indiceDeManejo(visible)
   const conActividad = s.km > 0
   const rango = rangoDeIndice(s.total)
