@@ -29,10 +29,12 @@ export const ESTADOS_SIM = [
   ['active', 'Activa'], ['inactive', 'Inactiva'], ['suspended', 'Suspendida'], ['unknown', 'Desconocido'],
 ]
 
+export const familiaGps = valor => String(valor ?? '').trim().toLowerCase().replace(/^coban[ -]gps103$/u, 'coban-gps103')
+
 /** Nombre del protocolo para mostrar: «coban-gps103» → «Coban GPS103». */
 export function nombreProtocolo(clave) {
   for (const modelos of Object.values(CATALOGO_GPS)) {
-    for (const m of Object.values(modelos)) if (m.protocolo === clave) return m.protocoloNombre
+    for (const m of Object.values(modelos)) if (m.protocolo === familiaGps(clave)) return m.protocoloNombre
   }
   return clave || '—'
 }

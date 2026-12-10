@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { pestanaEquipo } from '../hardware-navegacion'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
@@ -175,7 +175,10 @@ function Diagnostico({ g, unidad, tele, posiciones, ultimaPos, posicionComprobad
 
   return (
     <>
-      {meitrack&&<section className="gp-card gp-col" role="status"><h2 className="gp-st">{ubicacion.title}</h2><p>{ubicacion.detail}</p></section>}
+      {meitrack && <section className="gp-card gp-col" aria-label="Estado de ubicación">
+        <div role="status"><h2 className="gp-st">{ubicacion.title}</h2><p>{ubicacion.detail}</p></div>
+        {ubicacion.state === 'clock_pending' && <Link className="gp-btn2" to={`${RAIZ_GPS}/${g.id}/probar#validacion-hora-gps`}>Comprobar hora del GPS</Link>}
+      </section>}
       <div className="gp-grid l400">
         <div className="gp-pila">
           <section className={`gp-card gp-diag ${tonoCard}`} aria-live="polite">
@@ -186,7 +189,7 @@ function Diagnostico({ g, unidad, tele, posiciones, ultimaPos, posicionComprobad
                 <Pastilla tono={est.tono}>{est.texto}</Pastilla>
               </div>
               {senal.clave === 'con' && senal.tono === 'warn' && (
-                <span className="gp-lbl">Último mensaje {cuandoFue(g.ultimaConexion, ahora)}. El equipo está conectado, pero no hay una posición publicada para la unidad, por eso no sale en el mapa.</span>
+                <span className="gp-lbl">{g.ultimaConexion && `Último mensaje ${cuandoFue(g.ultimaConexion, ahora)}. `}El equipo comunica. El mapa conserva la última posición válida que se haya publicado.</span>
               )}
               {senal.clave === 'con' && senal.tono !== 'warn' && (
                 <span className="gp-lbl">Última trama {cuandoFue(g.ultimaConexion, ahora)}. {senal.ubicacionDesconocida

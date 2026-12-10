@@ -45,6 +45,16 @@ test('heartbeat Coban fresco conserva posición histórica sin rejuvenecer movim
  assert.equal(conRecepcionEquipo(unidad,{...equipo,protocolFamily:'unknown'},null,ahora),unidad)
 })
 
+test('un Coban registrado con la grafía anterior conserva su recepción aunque la posición sea histórica', () => {
+  const posicionEn = '2026-11-03T12:01:00Z'
+  const v = conRecepcionEquipo({ ...unidad, ultimoReporte: posicionEn, posicionEn, velocidadKmh: 0, lat: 1, lng: 2 },
+    { ...equipo, protocolFamily: 'coban gps103' }, null, ahora)
+  assert.equal(v.ultimoReporte, equipo.lastConnectionAt)
+  assert.equal(v.posicionEn, posicionEn)
+  assert.equal(v.velocidadKmh, null)
+  assert.equal(estadoUnidad(v, ahora).clave, 'sin_ubicacion')
+})
+
 test('señal actual no sustituye la fecha independiente de posición para la marcha',()=>{
  const v=conRecepcionEquipo({...unidad,ultimoReporte:equipo.lastConnectionAt,posicionEn:'2026-11-03T12:00:00Z',velocidadKmh:60,estadoMarcha:'en_marcha'},equipo,null,ahora)
  assert.equal(v.soloRecepcion,true);assert.equal(v.velocidadKmh,null);assert.equal(v.estadoMarcha,null)

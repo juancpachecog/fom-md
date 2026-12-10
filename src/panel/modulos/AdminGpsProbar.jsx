@@ -1,5 +1,5 @@
-import { useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
 import { useSesion } from '../useSesion'
@@ -239,9 +239,15 @@ export function PruebaSenal({ equipo, alTerminar }) {
 /** /panel/admin/gps/:id/probar — repetir la prueba de un equipo ya registrado. */
 export function ProbarGps() {
   const { id } = useParams()
+  const { hash } = useLocation()
   const navegar = useNavigate()
   const [clave, setClave] = useState('')
   const { datos: g, estado, error, recargar } = useDatos(() => repo.admin.gps.obtener(id), [id])
+  useEffect(() => {
+    if (estado === 'ok' && hash === '#validacion-hora-gps') {
+      document.getElementById('validacion-hora-gps')?.focus()
+    }
+  }, [estado, hash])
   return (
     <div className="gp">
       <Cabeza

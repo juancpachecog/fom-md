@@ -1,5 +1,6 @@
 import { pedir } from './api'
 import { numero } from './formato.js'
+export { familiaGps as familiaFunciones } from './gps.js'
 
 const BASE = '/api/v1/console'
 const consultar = (url, options = {}) => pedir(url, { ...options, empresaContexto: null })
@@ -54,8 +55,6 @@ export async function registrarPruebaFuncion(id,functionId,body,token){
 export const nombreFuncion = key => ({ 'battery.level':'Batería', 'fuel.level':'Combustible', 'environment.humidity':'Humedad', 'navigation.altitude':'Altitud', 'navigation.speed': 'Velocidad GPS', 'navigation.heading': 'Rumbo GPS',
   'ignition.acc': 'Contacto (ACC)', 'door.open': 'Puerta abierta', 'input.digital.active': 'Entrada digital activa',
   'input.voltage': 'Voltaje de entrada', 'engine.rpm': 'Régimen del motor (RPM)', 'engine.running': 'Giro del motor detectado' })[key] || key
-
-export const familiaFunciones = value => String(value ?? '').trim().toLowerCase().replace(/^coban[ -]gps103$/u, 'coban-gps103')
 
 export function nombreFuente(channel) {
   const fixed = {

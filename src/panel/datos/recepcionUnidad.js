@@ -1,10 +1,11 @@
 import { conSenalAlDia, soloRecepcion } from './sinSenal.js'
+import { familiaGps } from './gps.js'
 
 // Une únicamente el equipo de la instalación visible en la API autorizada.
 // La recepción es evidencia de señal (`recepcionGpsAt`); nunca crea posición, velocidad ni marcha.
 // Qué estado sale de esa evidencia lo decide `estadoSenal` (sinSenal.js), no este archivo.
 export function conRecepcionEquipo(unidad, equipo, ubicacion = null, ahora = Date.now()) {
-  if (!equipo || equipo.vehicleId !== unidad.id || !['meitrack-t399', 'coban-gps103'].includes(equipo.protocolFamily)
+  if (!equipo || equipo.vehicleId !== unidad.id || !['meitrack-t399', 'coban-gps103'].includes(familiaGps(equipo.protocolFamily))
     || !equipo.installationId || (unidad.empresaId && equipo.operatingTenantId !== unidad.empresaId)) return unidad
   const recibido = Date.parse(equipo.lastConnectionAt)
   const instalado = Date.parse(equipo.installedAt)
