@@ -36,7 +36,7 @@ export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSelecci
           <span>{texto}</span>
           {s.clave === 'sin_senal' ? <small>{s.hace}</small> :
             s.velocidadKmh != null && <strong>{numero(Math.round(s.velocidadKmh))} <small>km/h</small></strong>}
-          {s.clave === 'reportando' && <small>{motor || 'Motor sin dato'}</small>}
+          {s.clave === 'reportando' && motor && <small>{motor}</small>}
         </span>
         <span className="lf-ubicacion"><Icono nombre="pin" tam={13} /><span>{ubicacion}</span></span>
       </button>

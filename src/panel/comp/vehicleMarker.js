@@ -26,8 +26,8 @@ export function vehicleMarkerSvg(vehicle, selected = false, ahora = Date.now()) 
   const plate = normalizarPlaca(textoUnidad(vehicle.placa)) || nombreUnidad(vehicle)
   const label = escapeXml(plate.length > 15 ? plate.slice(0, 14) + '…' : plate)
   const ancho = callada || status.clave === 'reportando' ? 125 : Math.max(97, Math.min(125, plate.length * 8 + 34))
-  const detalle = etiquetaPosicionMapa(vehicle) || tiempo || (selected && status.senal.clave === 'reportando' ?
-    (status.clave === 'reportando' ? (motor ? 'Sin velocidad GPS' : 'Motor sin dato') : (motor || 'Motor sin dato')) : '')
+  const detalle = etiquetaPosicionMapa(vehicle) || tiempo ||
+    (selected && status.clave !== 'reportando' ? motor || '' : '')
   const alto = detalle ? 49 : 43
   const fondo = selected ? '#0965cb' : '#0c1e32'
   return `<svg xmlns="http://www.w3.org/2000/svg" width="174" height="76" viewBox="0 0 174 76" overflow="visible">

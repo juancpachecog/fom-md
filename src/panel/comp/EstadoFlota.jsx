@@ -14,7 +14,7 @@ const ESTADOS = [
   { v: 'sin_senal', t: 'Sin señal', color: COLOR.conexion.sin_senal, fijo: true },
   { v: 'sin_ubicacion', t: 'Sin ubicación', color: COLOR.conexion.sin_ubicacion },
   { v: 'sin_gps', t: 'Sin GPS', color: COLOR.conexion.sin_gps },
-  { v: 'reportando', t: 'Sin velocidad GPS' },
+  { v: 'reportando', t: 'Reportando' },
 ]
 
 const TONOS_FLOTA = { en_marcha: '#51dfab', parada: '#75baff', sin_senal: '#ffbb69', sin_ubicacion: '#ef91ae', sin_gps: '#adb8cc', reportando: '#b5aad6' }
