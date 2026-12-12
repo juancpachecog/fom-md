@@ -1,0 +1,137 @@
+import { createHash } from 'node:crypto'
+import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises'
+import { basename, join } from 'node:path'
+
+const [published, overlay] = process.argv.slice(2)
+if (!published || !overlay) throw new Error('Uso: node scripts/overlay-863.mjs <web-20261211> <carpeta-nueva>')
+
+const sha256 = data => createHash('sha256').update(data).digest('hex')
+const assets = join(published, 'assets')
+const index = await readFile(join(published, 'index.html'), 'utf8')
+const original = new Map()
+for (const filename of (await readdir(assets)).filter(name => /\.(js|css)$/.test(name))) {
+  original.set(filename, await readFile(join(assets, filename), 'utf8'))
+}
+
+const expected = {
+  'index.html': '00fdfe98d74b631aab209cec4d3fcaada6e3de716675bc4df0e2693075c846e1',
+  'auth-DNy-f5hN.js': '20565bfb6763878939feb6a1cf5691ce880207a19bd42e61000f5c76d8c405e4',
+  'fleet-map-50ooM-st.js': 'a51877463f57646a4fe465fd2147eca2d93db36aab01f40a77c3da4bb3f3a923',
+  'Consola-CTjiSX6T.js': 'e60ffc6d5e2288b4f2180f137f0f641561910b6ca8b1590390eb3ffe17059241',
+  'CentroControl-C-0LKt3u.js': 'edd4b6c3be30ceccaca78bf54318eef477292de049bf159361849a3914f2be32',
+  'routeDirections-1qDg73-9.js': '56792342ad436902dce0ecabbfad83e17080cd768f35570a3f9d70647b96af69',
+  'MapaMapbox-C8uLwr8N.js': '4679189729a53b6acf312a1e8db8158f0c5e0fb9f8173ee67324b2567242a64d',
+}
+for (const [name, digest] of Object.entries(expected)) {
+  const content = name === 'index.html' ? index : original.get(name)
+  if (!content || sha256(content) !== digest) throw new Error(`Artefacto inesperado: ${name}`)
+}
+
+const prepared = new Map(original)
+function replaceExactly(text, old, replacement) {
+  const index = text.indexOf(old)
+  if (index === -1 || text.indexOf(old, index + old.length) !== -1) {
+    throw new Error(`Referencia ambigua en el artefacto: ${old}`)
+  }
+  return text.slice(0, index) + replacement + text.slice(index + old.length)
+}
+function adjust(file, replacements, imports = '') {
+  let source = original.get(file)
+  for (const [needle, substitution] of replacements) {
+    source = replaceExactly(source, needle, substitution)
+  }
+  prepared.set(file, imports + source)
+}
+
+const projection = await readFile(new URL('../src/panel/datos/posicionMapa.js', import.meta.url), 'utf8')
+const projectionAsset = `posicionMapa-${sha256(projection).slice(0, 16)}.js`
+adjust('auth-DNy-f5hN.js', [
+  [
+    'vehiculos:({limite:e=200,desplazamiento:t=0,q:n="",enteId:o=""}={})=>{const r=new URLSearchParams({limit:e,offset:t});n&&r.set("q",n);',
+    'vehiculos:({limite:e=200,desplazamiento:t=0,q:n="",enteId:o="",posicionMapa=false}={})=>{const r=new URLSearchParams({limit:e,offset:t});n&&r.set("q",n);if(posicionMapa)r.set("mapPosition","reception");',
+  ],
+])
+adjust('fleet-map-50ooM-st.js', [
+  ['posicionEn:e.lastPositionAt??null,conductorPrincipalId', 'posicionEn:e.lastPositionAt??null,...(e.mapReception?{recepcionMapa:e.mapReception}:{}),conductorPrincipalId'],
+  ['let we=null,Rt=0,Yn=null;', 'let we=null,Rt=0,Yn=null,cacheDeMapa=false;'],
+  [
+    'async function Ir(e=""){const n=Date.now(),t=le();if(!e&&we&&Yn===t&&n-Rt<vr)return we;const a=Z((o,i)=>p.vehiculos({q:e,limite:i,desplazamiento:o})).then',
+    `async function Ir(e="",posicionMapa=false){
+      const n=Date.now(),t=le();
+      if(!e&&we&&Yn===t&&cacheDeMapa===posicionMapa&&n-Rt<vr)return we;
+      const a=Z((o,i)=>{
+        const params={q:e,limite:i,desplazamiento:o,posicionMapa};
+        return p.vehiculos(params).catch(error=>{
+          if(!posicionMapa||error?.estado!==400)throw error;
+          return p.vehiculos({...params,posicionMapa:false});
+        });
+      }).then`,
+  ],
+  ['Rt=n,Yn=t,we=a,', 'Rt=n,Yn=t,cacheDeMapa=posicionMapa,we=a,'],
+  [
+    'async listar({q:e="",areaId:n=""}={}){let t=!1;const[a,o,i]=await Promise.all([Ir(e),',
+    'async listar({q:e="",areaId:n="",posicionMapa=false}={}){let t=!1;const[a,o,i]=await Promise.all([Ir(e,posicionMapa),',
+  ],
+])
+adjust('Consola-CTjiSX6T.js', [
+  ['c=be(e,()=>H.vehiculos.listar({}),Hn[t]??18e4)', 'c=be(e&&t==="/panel/mapa"?e+":mapa":e,()=>H.vehiculos.listar({posicionMapa:t==="/panel/mapa"}),Hn[t]??18e4)'],
+])
+adjust('CentroControl-C-0LKt3u.js', [
+  ['${o.conductorNombre}`).join("|")', '${o.conductorNombre}:${JSON.stringify(o.recepcionMapa??null)}`).join("|")'],
+  ['Y=wa(F),K=', 'Y=wa(c.useMemo(()=>F?.map(conPosicionPorRecepcion),[F])),K='],
+], `import { conPosicionPorRecepcion } from "./${projectionAsset}";\n`)
+adjust('routeDirections-1qDg73-9.js', [
+  [
+    'children:K}),k.clave==="sin_ubicacion"&&R(h,N)',
+    `children:K}),
+      h.posicionMapaRecibidaEn&&e.jsxs("p",{role:"status",className:"fleet-status-nota",children:[
+        h.posicionMapaCalidad==="estimada"?"Ubicación estimada por recepción.":"Última ubicación estimada. No se ha confirmado una posición más reciente.",
+        " Recibida el ",Y(h.posicionMapaRecibidaEn),"."
+      ]}),
+      !h.posicionMapaRecibidaEn&&k.clave==="sin_ubicacion"&&R(h,N)`,
+  ],
+  ['movimiento."]}),w&&!w.available', 'movimiento."]}),!h.posicionMapaRecibidaEn&&w&&!w.available'],
+  ['f=l||(n&&r.senal', 'f=etiquetaPosicionMapa(t)||l||(n&&r.senal'],
+], `import { etiquetaPosicionMapa } from "./${projectionAsset}";\n`)
+adjust('MapaMapbox-C8uLwr8N.js', [
+  [
+    's=n?r.senal.texto:[r.texto,i].filter(Boolean).join(" · ")',
+    's=[n?r.senal.texto:r.texto,!n&&i,etiquetaPosicionMapa(e)].filter(Boolean).join(" · ")',
+  ],
+  ['t.title=`${Ge(e)}${n?` · ${s}`:""}`', 't.title=`${Ge(e)}${n||e.posicionMapaCalidad?` · ${s}`:""}`'],
+], `import { etiquetaPosicionMapa } from "./${projectionAsset}";\n`)
+
+// Renombrar también los importadores mantiene dos grafos completos: las
+// pestañas abiertas pueden seguir cargando el release anterior por sus URLs.
+const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
+const affected = new Set(changed.map(([name]) => name))
+let previous
+do {
+  previous = affected.size
+  for (const [name, text] of prepared) {
+    if (!affected.has(name) && [...affected].some(dependency => text.includes(dependency))) affected.add(name)
+  }
+} while (affected.size !== previous)
+const suffix = sha256(JSON.stringify({ expected, changed, projection })).slice(0, 16)
+const renames = new Map([...affected].map(name => [name, name.replace(/\.(js|css)$/, `-863-${suffix}.$1`)]))
+function remap(content) {
+  for (const [oldName, newName] of renames) content = content.replaceAll(oldName, newName)
+  return content
+}
+const files = new Map([['index.html', remap(index)], [`assets/${projectionAsset}`, projection]])
+if (files.get('index.html') === index) throw new Error('El candidato no tiene una entrada nueva')
+for (const [name, alias] of renames) {
+  if (basename(name) !== name || original.has(alias)) throw new Error('Colisión de nombre en el artefacto')
+  files.set(`assets/${alias}`, remap(prepared.get(name)))
+}
+
+await mkdir(overlay)
+await mkdir(join(overlay, 'assets'))
+for (const [relative, contents] of files) await writeFile(join(overlay, relative), contents, { flag: 'wx' })
+const receipt = {
+  changedModules: changed.map(([name]) => name),
+  renames: Object.fromEntries(renames),
+  files: Object.fromEntries([...files].map(([name, contents]) => [name, sha256(contents)])),
+}
+await writeFile(join(overlay, 'manifest.json'), JSON.stringify(receipt, null, 2) + '\n', { flag: 'wx' })
+console.log(`Módulos con lógica nueva: ${changed.length}. Archivos del candidato: ${files.size}.`)
