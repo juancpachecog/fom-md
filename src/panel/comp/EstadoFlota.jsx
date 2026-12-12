@@ -14,10 +14,10 @@ const ESTADOS = [
   { v: 'sin_senal', t: 'Sin señal', color: COLOR.conexion.sin_senal, fijo: true },
   { v: 'sin_ubicacion', t: 'Sin ubicación', color: COLOR.conexion.sin_ubicacion },
   { v: 'sin_gps', t: 'Sin GPS', color: COLOR.conexion.sin_gps },
-  { v: 'reportando', t: 'Reportando' },
+  { v: 'reportando', t: 'Reportando', color: COLOR.conexion.reportando },
 ]
 
-const TONOS_FLOTA = { en_marcha: '#51dfab', parada: '#75baff', sin_senal: '#ffbb69', sin_ubicacion: '#ef91ae', sin_gps: '#adb8cc', reportando: '#b5aad6' }
+const TONOS_FLOTA = { verde: '#51dfab', ambar: '#ffbb69', gris: '#adb8cc' }
 
 export function estadosVisibles(grupos, estado) {
   return ESTADOS.filter(e => e.fijo || e.v === estado || grupos.get(e.v).length > 0)
@@ -39,7 +39,7 @@ export default function EstadoFlota({ grupos, estado = '', elegir, listo = true,
       <svg viewBox="0 0 92 92" aria-hidden="true" fill="none" strokeWidth="7">
         <circle cx="46" cy="46" r="41" stroke="#ffffff12" />
         {segmentos.filter(e => e.cantidad).map(e => <circle key={e.v} cx="46" cy="46" r="41" pathLength="100"
-          transform="rotate(-90 46 46)" stroke={TONOS_FLOTA[e.v]} opacity={!estado || estado === e.v ? 1 : .2}
+          transform="rotate(-90 46 46)" stroke={TONOS_FLOTA[e.color]} opacity={!estado || estado === e.v ? 1 : .2}
           strokeDasharray={e.longitud - (e.longitud === 100 ? 0 : Math.min(1.25, e.longitud * .3)) + ' 100'}
           strokeDashoffset={-e.inicio}/>)}
       </svg>
@@ -47,7 +47,7 @@ export default function EstadoFlota({ grupos, estado = '', elegir, listo = true,
     </button>
     <div className="estado-flota-leyenda">
       {segmentos.map(e => <button type="button" key={e.v} aria-pressed={estado === e.v}
-        style={{'--estado-tono': TONOS_FLOTA[e.v]}} onClick={() => elegir(estado === e.v ? '' : e.v)}>
+        style={{'--estado-tono': TONOS_FLOTA[e.color]}} onClick={() => elegir(estado === e.v ? '' : e.v)}>
         <i aria-hidden="true" /><span>{e.t}</span><b>{listo ? f.numero(e.cantidad) : '–'}</b>
       </button>)}
     </div>

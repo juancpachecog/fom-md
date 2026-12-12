@@ -17,7 +17,5 @@
 .lf-estado>small{font-size:11px}
 .lf-estado>span{display:flex;align-items:center;justify-content:flex-end;gap:5px;grid-column:1/-1}
 .lf-estado>span:before{content:"";width:7px;height:7px;border-radius:50%;background:#adb8cc}
-.lf-estado[data-estado=en_marcha]>span:before{background:#51dfab}
-.lf-estado[data-estado=parada]>span:before{background:#75baff}
-.lf-estado[data-estado=sin_senal]>span:before{background:#ffbb69}
-.lf-estado[data-estado=sin_ubicacion]>span:before{background:#ef91ae}
+.lf-estado[data-color=verde]>span:before{background:#51dfab}
+.lf-estado[data-color=ambar]>span:before{background:#ffbb69}

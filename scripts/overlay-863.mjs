@@ -23,6 +23,7 @@ const expected = {
   'MapaMapbox-C8uLwr8N.js': '4679189729a53b6acf312a1e8db8158f0c5e0fb9f8173ee67324b2567242a64d',
   'Flota-Cc2-3xmv.js': '712da79308a8b0b0d44554dda167d83b9a507025e6abd92bfe42a55eb08001e9',
   'ListaFlotaMapa-BoxfZ3jg.js': 'd544bb799f6637c69e7debba200437816efa599b0686870b8e62c15eca41cae8',
+  'ListaFlotaMapa-BljSSngj.css': '6cfe0f01622c307e7ca4116935796c0456a89126dfed741cdbe3a6d251f8e7fe',
 }
 for (const [name, digest] of Object.entries(expected)) {
   const content = name === 'index.html' ? index : original.get(name)
@@ -48,7 +49,8 @@ function adjust(file, replacements, imports = '') {
 const projection = await readFile(new URL('../src/panel/datos/posicionMapa.js', import.meta.url), 'utf8')
 const projectionAsset = `posicionMapa-${sha256(projection).slice(0, 16)}.js`
 adjust('auth-DNy-f5hN.js', [
-  ['l("reportando","Sin velocidad GPS")', 'l("reportando","Reportando")'],
+  ['marcha_estado:{en_marcha:"verde",parada:"azul"}', 'marcha_estado:{en_marcha:"verde",parada:"ambar"}'],
+  ['return{...l("reportando","Sin velocidad GPS"),color:"gris",tono:be.gris}', 'return l("reportando","Reportando")'],
   [
     'vehiculos:({limite:e=200,desplazamiento:t=0,q:n="",enteId:o=""}={})=>{const r=new URLSearchParams({limit:e,offset:t});n&&r.set("q",n);',
     'vehiculos:({limite:e=200,desplazamiento:t=0,q:n="",enteId:o="",posicionMapa=false}={})=>{const r=new URLSearchParams({limit:e,offset:t});n&&r.set("q",n);if(posicionMapa)r.set("mapPosition","reception");',
@@ -58,9 +60,22 @@ adjust('Flota-Cc2-3xmv.js', [
   ['v:"reportando",t:"Sin velocidad GPS"', 'v:"reportando",t:"Reportando"'],
 ])
 adjust('ListaFlotaMapa-BoxfZ3jg.js', [
-  ['v:"reportando",t:"Sin velocidad GPS"', 'v:"reportando",t:"Reportando"'],
+  ['v:"reportando",t:"Sin velocidad GPS"', 'v:"reportando",t:"Reportando",color:d.conexion.reportando'],
+  [
+    'b={en_marcha:"#51dfab",parada:"#75baff",sin_senal:"#ffbb69",sin_ubicacion:"#ef91ae",sin_gps:"#adb8cc",reportando:"#b5aad6"}',
+    'b={verde:"#51dfab",ambar:"#ffbb69",gris:"#adb8cc"}',
+  ],
+  ['stroke:b[s.v]', 'stroke:b[s.color]'],
+  ['"--estado-tono":b[s.v]', '"--estado-tono":b[s.color]'],
+  ['"data-estado":o.marcha||o.clave', '"data-color":o.color'],
   ['o.clave==="reportando"&&t.jsx("small",{children:e||"Motor sin dato"})',
     'o.clave==="reportando"&&e&&t.jsx("small",{children:e})'],
+])
+adjust('ListaFlotaMapa-BljSSngj.css', [
+  [
+    '.lf-estado[data-estado=en_marcha]>span:before{background:#51dfab}.lf-estado[data-estado=parada]>span:before{background:#75baff}.lf-estado[data-estado=sin_senal]>span:before{background:#ffbb69}.lf-estado[data-estado=sin_ubicacion]>span:before{background:#ef91ae}',
+    '.lf-estado[data-color=verde]>span:before{background:#51dfab}.lf-estado[data-color=ambar]>span:before{background:#ffbb69}',
+  ],
 ])
 adjust('fleet-map-50ooM-st.js', [
   ['posicionEn:e.lastPositionAt??null,conductorPrincipalId', 'posicionEn:e.lastPositionAt??null,...(e.mapReception?{recepcionMapa:e.mapReception}:{}),conductorPrincipalId'],

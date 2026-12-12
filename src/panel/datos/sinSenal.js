@@ -112,8 +112,8 @@ export function estadoSenal(v, ahora = Date.now()) {
   const marcha = vel != null
     ? (vel >= VEL_MARCHA_KMH ? 'en_marcha' : 'parada')
     : (Object.hasOwn(COLOR.marcha_estado, v?.estadoMarcha) ? v.estadoMarcha : null)
-  if (!marcha) return { ...pinta('reportando', 'Reportando'), color: 'gris', tono: TONO.gris }
-  // Con señal, el color dice la marcha: verde en marcha, azul detenida (no dos verdes iguales).
+  if (!marcha) return pinta('reportando', 'Reportando')
+  // Cuando hay marcha conocida, el ámbar distingue a una unidad detenida.
   const color = COLOR.marcha_estado[marcha]
   return { ...pinta('reportando', ETIQUETA.marcha_estado[marcha]), color, tono: TONO[color], marcha, velocidadKmh: vel }
 }
