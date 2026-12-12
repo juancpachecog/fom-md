@@ -4,6 +4,7 @@ import { agruparFlota } from '../datos/flotaPanel'
 import { useSearchParams } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
+import { conPosicionPorRecepcion } from '../datos/posicionMapa'
 import { suspenderInactividadEnMonitor } from '../auth'
 import { lecturaKmSeleccionado } from '../datos/kmHoy'
 import {
@@ -116,7 +117,7 @@ function useEstable(valor, firma) {
   return guardado.current.v
 }
 // El conductor entra en la firma: el buscador también filtra por su nombre.
-const firmaFlota = (lista) => lista.map((v) => `${v.id}:${v.placa}:${v.alias}:${v.numero}:${v.areaId}:${v.marca}:${v.modelo}:${v.tipo}:${v.color}:${v.rumbo}:${v.lat}:${v.lng}:${v.ubicacionTexto}:${v.estadoMarcha}:${v.velocidadKmh}:${v.ignition}:${v.ultimoReporte}:${v.posicionEn}:${v.recepcionGpsAt}:${v.conductorNombre}`).join('|') + (lista.incompleta ? '|incompleta' : '') + (lista.conductoresFallo ? '|sinconductores' : '')
+const firmaFlota = (lista) => lista.map((v) => `${v.id}:${v.placa}:${v.alias}:${v.numero}:${v.areaId}:${v.marca}:${v.modelo}:${v.tipo}:${v.color}:${v.rumbo}:${v.lat}:${v.lng}:${v.ubicacionTexto}:${v.estadoMarcha}:${v.velocidadKmh}:${v.ignition}:${v.ultimoReporte}:${v.posicionEn}:${v.recepcionGpsAt}:${v.conductorNombre}:${JSON.stringify(v.recepcionMapa ?? null)}`).join('|') + (lista.incompleta ? '|incompleta' : '') + (lista.conductoresFallo ? '|sinconductores' : '')
 const firmaPuntos = (p) => `${p.length}|${p[0]?.hora}|${p.at(-1)?.hora}|${p.at(-1)?.lat}|${p.at(-1)?.lng}`
 const firmaAnalisis = (a) => `${firmaPuntos(a.puntos)}|${a.viajes.length}|${a.paradas.length}`
 
@@ -236,7 +237,8 @@ export default function CentroControl({ flotaCompartida: flota }) {
   // Cada minuto se recalcula la señal (5 min sin reportar = «Sin señal»), sin pedir nada más;
   // la pantalla solo se vuelve a pintar si alguna unidad cambió de estado (los «hace …» se
   // renuevan solos en la lista y en la ficha, que llevan su propio reloj).
-  const alDia = useUnidadesAlDia(datosFlota)
+  const posicionesMapa = useMemo(() => datosFlota?.map(conPosicionPorRecepcion), [datosFlota])
+  const alDia = useUnidadesAlDia(posicionesMapa)
   // Área y buscador primero; sobre eso se cuentan los estados (la cifra de cada chip) y se filtra
   // por el estado elegido. El estado es el de `estadoUnidad` (regla única): la marcha solo existe
   // con señal, así que una unidad callada nunca pasa el filtro de «En marcha» ni de «Detenidas».

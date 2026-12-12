@@ -28,7 +28,9 @@ const intervalosFlota = { '/panel/mapa': 15000, '/panel': 30000, '/panel/flota':
 export function usePendientesPanel(clave, avisos, ruta, operativo) {
   const empresa = operativo ? clave : null
   const resumen = useLectura(empresa, () => HAY_API ? api.resumenOperacion().then(r => r ?? {}) : repo.resumen(), 60000)
-  const vehiculos = useLectura(clave, () => repo.vehiculos.listar({}), intervalosFlota[ruta] ?? 180000)
+  const posicionMapa = ruta === '/panel/mapa'
+  const claveFlota = clave && (posicionMapa ? `${clave}:mapa` : clave)
+  const vehiculos = useLectura(claveFlota, () => repo.vehiculos.listar({ posicionMapa }), intervalosFlota[ruta] ?? 180000)
   const inspecciones = useLectura(empresa, () => {
     const hoy = hoyISO()
     return repo.inspecciones.listar({ desde: hoy, hasta: hoy })

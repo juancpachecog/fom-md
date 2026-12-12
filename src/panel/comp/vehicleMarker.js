@@ -3,6 +3,7 @@ import { estadoUnidad } from '../datos/estadoUnidad.js'
 import { textoMotor } from '../datos/sinSenal.js'
 import { nombreUnidad, textoUnidad } from '../datos/nombreUnidad.js'
 import { normalizarPlaca } from '../datos/placas.js'
+import { etiquetaPosicionMapa } from '../datos/posicionMapa.js'
 
 export const MARKER_SIZE = [174, 76]
 export const MARKER_ANCHOR = [26, 40]
@@ -25,7 +26,7 @@ export function vehicleMarkerSvg(vehicle, selected = false, ahora = Date.now()) 
   const plate = normalizarPlaca(textoUnidad(vehicle.placa)) || nombreUnidad(vehicle)
   const label = escapeXml(plate.length > 15 ? plate.slice(0, 14) + '…' : plate)
   const ancho = callada || status.clave === 'reportando' ? 125 : Math.max(97, Math.min(125, plate.length * 8 + 34))
-  const detalle = tiempo || (selected && status.senal.clave === 'reportando' ?
+  const detalle = etiquetaPosicionMapa(vehicle) || tiempo || (selected && status.senal.clave === 'reportando' ?
     (status.clave === 'reportando' ? (motor ? 'Sin velocidad GPS' : 'Motor sin dato') : (motor || 'Motor sin dato')) : '')
   const alto = detalle ? 49 : 43
   const fondo = selected ? '#0965cb' : '#0c1e32'

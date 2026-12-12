@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { etiquetaUnidad, nombreUnidad } from '../datos/nombreUnidad'
 import { textoMotor } from '../datos/sinSenal'
+import { etiquetaPosicionMapa } from '../datos/posicionMapa'
 import FichaUnidad, { estadoUnidad } from './FichaUnidad'
 import { vehicleMarkerSvg, MARKER_SIZE, MARKER_ANCHOR, validPosition } from './vehicleMarker'
 import useGruposVehiculos from './useGruposVehiculos'
@@ -205,14 +206,14 @@ function pintarUnidad(el, v, sel) {
   // Sin señal o sin ubicación, el texto accesible y el globo del cursor dicen cuánto lleva así.
   const sinSenal = estado.clave === 'sin_senal' || estado.clave === 'sin_ubicacion'
   const motor = textoMotor(v.ignition, estado.senal)
-  const texto = sinSenal ? estado.senal.texto : [estado.texto, motor].filter(Boolean).join(' · ')
+  const texto = [sinSenal ? estado.senal.texto : estado.texto, !sinSenal && motor, etiquetaPosicionMapa(v)].filter(Boolean).join(' · ')
   const firma = [sel ? 1 : 0, v.placa ?? '', nombreUnidad(v), v.rumbo ?? '', v.marca, v.modelo, v.tipo, v.color, estado.clave, texto].join('|')
   if (el.dataset.firma === firma) return
   el.dataset.firma = firma
   el.innerHTML = vehicleMarkerSvg(v, sel)
   el.classList.toggle('selected', sel)
   el.style.zIndex = sel ? '1000' : '0'
-  el.title = `${etiquetaUnidad(v)}${sinSenal ? ` · ${texto}` : ''}`
+  el.title = `${etiquetaUnidad(v)}${sinSenal || v.posicionMapaCalidad ? ` · ${texto}` : ''}`
   el.setAttribute('aria-label', `${etiquetaUnidad(v)}, ${texto}`)
   el.setAttribute('aria-pressed', String(sel))
 }

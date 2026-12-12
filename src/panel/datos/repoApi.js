@@ -95,6 +95,7 @@ function comoUnidad(v) {
     // cada pantalla, a la hora de ahora.
     ultimoReporte: v.lastReportAt ?? null,
     posicionEn: v.lastPositionAt ?? null,
+    ...(v.mapReception ? { recepcionMapa: v.mapReception } : {}),
 
     // Sin respaldo todavía en la superficie de lectura.
     conductorPrincipalId: null,
@@ -120,6 +121,7 @@ const VENTANA_COMPARTIDA_MS = 3000
 let enVuelo = null
 let enVueloDesde = 0
 let enVueloEmpresa = null
+let enVueloPosicionMapa = false
 
 /**
  * Un documento del servidor con el vocabulario de la pantalla. El estado sale
@@ -196,13 +198,20 @@ function documentosPorUnidad() {
   return peticion
 }
 
-async function flota(q = '') {
+async function flota(q = '', posicionMapa = false) {
   const ahora = Date.now()
   const empresaContexto = empresaGestionActualId()
-  if (!q && enVuelo && enVueloEmpresa === empresaContexto && ahora - enVueloDesde < VENTANA_COMPARTIDA_MS) {
+  if (!q && enVuelo && enVueloEmpresa === empresaContexto && enVueloPosicionMapa === posicionMapa && ahora - enVueloDesde < VENTANA_COMPARTIDA_MS) {
     return enVuelo
   }
-  const peticion = leerTodasLasPaginas((desplazamiento, limite) => api.vehiculos({ q, limite, desplazamiento }))
+  const peticion = leerTodasLasPaginas((desplazamiento, limite) => {
+    const parametros = { q, limite, desplazamiento, posicionMapa }
+    return api.vehiculos(parametros).catch(error => {
+      if (!posicionMapa || error?.estado !== 400) throw error
+      // El panel puede permanecer abierto durante el retorno a una API anterior.
+      return api.vehiculos({ ...parametros, posicionMapa: false })
+    })
+  })
     .then(async (r) => {
       const [unidades, equipos] = await Promise.all([
         conPosicionDirecta(r.items.map(comoUnidad)),
@@ -215,6 +224,7 @@ async function flota(q = '') {
   if (!q) {
     enVueloDesde = ahora
     enVueloEmpresa = empresaContexto
+    enVueloPosicionMapa = posicionMapa
     enVuelo = peticion
     // Un fallo no debe quedar cacheado: el siguiente intento tiene que salir
     // de verdad al servidor.
@@ -773,10 +783,10 @@ export const repoApi = {
       const lectura = (r?.items ?? [])[0]
       return lectura ? { km: Number(lectura.odometerKm), origen: lectura.source, en: lectura.observedAt } : null
     },
-    async listar({ q = '', areaId = '' } = {}) {
+    async listar({ q = '', areaId = '', posicionMapa = false } = {}) {
       let conductoresFallo = false
       const [lista, conductores, docs] = await Promise.all([
-        flota(q),
+        flota(q, posicionMapa),
         // Los conductores no son imprescindibles para pintar el mapa: si esa
         // llamada falla, la flota se muestra igual y sin nombre en vez de no
         // mostrarse. Salen de lo guardado (5 min), no de un pedido por refresco.

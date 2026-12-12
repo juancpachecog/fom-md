@@ -465,9 +465,10 @@ export const api = {
   // el del aparato y no el de la unidad.
 
   /** Vehículos de la empresa, con su estado en vivo. Máximo 200 por página: la flota entera se lee en `repoApi`. */
-  vehiculos: ({ limite = 200, desplazamiento = 0, q = '', enteId = '' } = {}) => {
+  vehiculos: ({ limite = 200, desplazamiento = 0, q = '', enteId = '', posicionMapa = false } = {}) => {
     const p = new URLSearchParams({ limit: limite, offset: desplazamiento })
     if (q) p.set('q', q)
+    if (posicionMapa) p.set('mapPosition', 'reception')
     const ruta = enteId ? `${CONSOLA}/tenants/${enteId}/vehicles` : `${CONSOLA}/vehicles`
     return pedir(`${ruta}?${p}`)
   },
