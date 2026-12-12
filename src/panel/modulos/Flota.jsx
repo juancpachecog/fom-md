@@ -203,7 +203,7 @@ export default function Flota({ vehiculos }) {
     { v: 'sin_ubicacion', t: 'Sin ubicación', n: porArea.filter((v) => grupoEstado(v) === 'sin_ubicacion').length },
     { v: 'sin_senal', t: 'Sin señal', n: porArea.filter((v) => grupoEstado(v) === 'sin_senal').length },
     { v: 'sin_gps', t: 'Sin GPS', n: porArea.filter(v => grupoEstado(v) === 'sin_gps').length },
-    { v: 'reportando', t: 'Sin velocidad GPS', n: porArea.filter(v => grupoEstado(v) === 'reportando').length },
+    { v: 'reportando', t: 'Reportando', n: porArea.filter(v => grupoEstado(v) === 'reportando').length },
     { v: 'sin_conductor', t: 'Sin conductor', n: porArea.filter(v => !v.conductorPrincipalId).length },
     { v: 'atencion', t: 'Requieren atención', n: porArea.filter(requiereAtencion).length },
   ]

@@ -43,7 +43,7 @@ test('conSenalAlDia guarda la señal de la regla única; sin reporte, Sin señal
   const sinVelocidad = conSenalAlDia(leida, T0 + MIN)
   assert.equal(sinVelocidad.senal.clave, 'reportando')
   assert.equal(estadoUnidad(sinVelocidad, T0 + MIN).clave, 'reportando')
-  assert.equal(estadoUnidad(sinVelocidad, T0 + MIN).texto, 'Sin velocidad GPS')
+  assert.equal(estadoUnidad(sinVelocidad, T0 + MIN).texto, 'Reportando')
   // Sin reportar 5 minutos o más: Sin señal (equipo sin corriente).
   const callada = conSenalAlDia(leida, T0 + SIN_SENAL_MS)
   assert.equal(callada.senal.clave, 'sin_senal')

@@ -21,6 +21,8 @@ const expected = {
   'CentroControl-C-0LKt3u.js': 'edd4b6c3be30ceccaca78bf54318eef477292de049bf159361849a3914f2be32',
   'routeDirections-1qDg73-9.js': '56792342ad436902dce0ecabbfad83e17080cd768f35570a3f9d70647b96af69',
   'MapaMapbox-C8uLwr8N.js': '4679189729a53b6acf312a1e8db8158f0c5e0fb9f8173ee67324b2567242a64d',
+  'Flota-Cc2-3xmv.js': '712da79308a8b0b0d44554dda167d83b9a507025e6abd92bfe42a55eb08001e9',
+  'ListaFlotaMapa-BoxfZ3jg.js': 'd544bb799f6637c69e7debba200437816efa599b0686870b8e62c15eca41cae8',
 }
 for (const [name, digest] of Object.entries(expected)) {
   const content = name === 'index.html' ? index : original.get(name)
@@ -46,10 +48,19 @@ function adjust(file, replacements, imports = '') {
 const projection = await readFile(new URL('../src/panel/datos/posicionMapa.js', import.meta.url), 'utf8')
 const projectionAsset = `posicionMapa-${sha256(projection).slice(0, 16)}.js`
 adjust('auth-DNy-f5hN.js', [
+  ['l("reportando","Sin velocidad GPS")', 'l("reportando","Reportando")'],
   [
     'vehiculos:({limite:e=200,desplazamiento:t=0,q:n="",enteId:o=""}={})=>{const r=new URLSearchParams({limit:e,offset:t});n&&r.set("q",n);',
     'vehiculos:({limite:e=200,desplazamiento:t=0,q:n="",enteId:o="",posicionMapa=false}={})=>{const r=new URLSearchParams({limit:e,offset:t});n&&r.set("q",n);if(posicionMapa)r.set("mapPosition","reception");',
   ],
+])
+adjust('Flota-Cc2-3xmv.js', [
+  ['v:"reportando",t:"Sin velocidad GPS"', 'v:"reportando",t:"Reportando"'],
+])
+adjust('ListaFlotaMapa-BoxfZ3jg.js', [
+  ['v:"reportando",t:"Sin velocidad GPS"', 'v:"reportando",t:"Reportando"'],
+  ['o.clave==="reportando"&&t.jsx("small",{children:e||"Motor sin dato"})',
+    'o.clave==="reportando"&&e&&t.jsx("small",{children:e})'],
 ])
 adjust('fleet-map-50ooM-st.js', [
   ['posicionEn:e.lastPositionAt??null,conductorPrincipalId', 'posicionEn:e.lastPositionAt??null,...(e.mapReception?{recepcionMapa:e.mapReception}:{}),conductorPrincipalId'],
@@ -81,6 +92,11 @@ adjust('CentroControl-C-0LKt3u.js', [
   ['Y=wa(F),K=', 'Y=wa(c.useMemo(()=>F?.map(conPosicionPorRecepcion),[F])),K='],
 ], `import { conPosicionPorRecepcion } from "./${projectionAsset}";\n`)
 adjust('routeDirections-1qDg73-9.js', [
+  [',g.velocidadKmh==null&&n.clave!=="reportando"&&e.jsx("span",{className:"fc-sin-dato",children:"Sin velocidad GPS"})', ''],
+  [
+    'y.clave!=="reportando"&&e.jsxs("div",{className:"fleet-speed",children:[e.jsx(b,{nombre:"velocidad",tam:25}),e.jsxs("strong",{children:[k.velocidadKmh==null?"Sin velocidad GPS":P(k.velocidadKmh),k.velocidadKmh!=null&&e.jsx("small",{children:" km/h"})]})]})',
+    'y.clave!=="reportando"&&k.velocidadKmh!=null&&e.jsxs("div",{className:"fleet-speed",children:[e.jsx(b,{nombre:"velocidad",tam:25}),e.jsxs("strong",{children:[P(k.velocidadKmh),e.jsx("small",{children:" km/h"})]})]})',
+  ],
   [
     'children:K}),k.clave==="sin_ubicacion"&&R(h,N)',
     `children:K}),
@@ -91,7 +107,10 @@ adjust('routeDirections-1qDg73-9.js', [
       !h.posicionMapaRecibidaEn&&k.clave==="sin_ubicacion"&&R(h,N)`,
   ],
   ['movimiento."]}),w&&!w.available', 'movimiento."]}),!h.posicionMapaRecibidaEn&&w&&!w.available'],
-  ['f=l||(n&&r.senal', 'f=etiquetaPosicionMapa(t)||l||(n&&r.senal'],
+  [
+    'f=l||(n&&r.senal.clave==="reportando"?r.clave==="reportando"?a?"Sin velocidad GPS":"Motor sin dato":a||"Motor sin dato":"")',
+    'f=etiquetaPosicionMapa(t)||l||(n&&r.clave!=="reportando"?a||"":"")',
+  ],
 ], `import { etiquetaPosicionMapa } from "./${projectionAsset}";\n`)
 adjust('MapaMapbox-C8uLwr8N.js', [
   [
