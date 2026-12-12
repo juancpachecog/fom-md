@@ -32,7 +32,7 @@ export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSelecci
         <MiniFoto unidad={u} ancho="100%" alto={44}><Icono nombre="camion" tam={28} /></MiniFoto>
         <span className="lf-identidad"><b>{u.placa || nombreUnidad(u)}</b>
           <small>{[u.marca,u.modelo].filter(Boolean).join(' ') || nombreUnidad(u)}</small></span>
-        <span className="lf-estado" data-estado={s.marcha || s.clave}>
+        <span className="lf-estado" data-color={s.color}>
           <span>{texto}</span>
           {s.clave === 'sin_senal' ? <small>{s.hace}</small> :
             s.velocidadKmh != null && <strong>{numero(Math.round(s.velocidadKmh))} <small>km/h</small></strong>}

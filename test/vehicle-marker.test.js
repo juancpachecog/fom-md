@@ -10,9 +10,10 @@ test('GPS sin señal prevalece sobre la última velocidad y el encendido', () =>
   assert.equal(estadoUnidad({ ultimoReporte: hace(10), posicionEn: hace(10), ignition: true, velocidadKmh: 54 }, ahora).clave, 'sin_senal')
   assert.equal(estadoUnidad({ ...alDia }, ahora).clave, 'reportando')
   assert.equal(estadoUnidad({ ...alDia }, ahora).texto, 'Reportando')
+  assert.equal(estadoUnidad({ ...alDia }, ahora).color, 'verde')
   assert.equal(estadoUnidad({ ...alDia, estadoMarcha: 'parada' }, ahora).texto, 'Detenida')
   assert.equal(estadoUnidad({ ...alDia, estadoMarcha: 'en_marcha' }, ahora).texto, 'En marcha')
-  assert.equal(estadoUnidad({ ...alDia, velocidadKmh: 0 }, ahora).color, 'azul')
+  assert.equal(estadoUnidad({ ...alDia, velocidadKmh: 0 }, ahora).color, 'ambar')
   assert.equal(estadoUnidad({ ...alDia, velocidadKmh: 54 }, ahora).clave, 'en_marcha')
   // El encendido no confirma la marcha.
   assert.equal(estadoUnidad({ ...alDia, ignition: true }, ahora).texto, 'Reportando')
