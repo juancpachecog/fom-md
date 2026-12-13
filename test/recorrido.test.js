@@ -1,11 +1,25 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { textoVelocidadRecorrido } from '../src/panel/comp/velocidadRecorrido.js'
+import { conVelocidadEstimada } from '../src/panel/datos/velocidadEstimadaRecorrido.js'
 import { analizar, colaReciente, compactarQuietud, detectarParadas, distanciaM, puntoEnRuta, quitarSaltos, ultimosMinutos } from '../src/panel/datos/recorrido.js'
 
 // Un punto cada minuto a partir de las 08:00; ~111 m por cada 0,001° de latitud.
 const T0 = Date.parse('2026-10-02T08:00:00Z')
 const pt = (min, lat, lng = -71.4) => ({ lat, lng, hora: new Date(T0 + min * 60000).toISOString(), velocidadKmh: 0 })
+
+test('estima por tramo y conserva la lectura original, incluido cero', () => {
+  const a = { ...pt(0, 10), gpsId: 'gps', indiceApi: 1, baseHora: 'recepcion', velocidadKmh: null }
+  const b = { ...pt(1, 10.0045), gpsId: 'gps', indiceApi: 0, baseHora: 'recepcion', velocidadKmh: null }
+  const ver = (c) => conVelocidadEstimada([a, c], distanciaM)[1]
+  assert.equal(textoVelocidadRecorrido(ver(b)), '30 km/h (estimada)')
+  assert.equal(ver(b).velocidadKmh, null)
+  assert.equal(textoVelocidadRecorrido(ver({ ...b, velocidadKmh: 0 })), '0 km/h')
+  for (const cambio of [{ gpsId: 'otro' }, { indiceApi: -1 }, { baseHora: 'evento' }, { hora: a.hora },
+    { hora: pt(3, 10).hora }, { lat: 11 }, { lat: a.lat }]) {
+    assert.equal(textoVelocidadRecorrido(ver({ ...b, ...cambio })), 'Velocidad sin dato')
+  }
+})
 
 /** Rueda 10 minutos, se estaciona 12, rueda otros 10. */
 function jornada() {

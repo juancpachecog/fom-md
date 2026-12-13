@@ -19,7 +19,8 @@ import { hoyISO } from './formato'
 import { clasificarVencimiento, diasDeCalendario } from './vencimientos'
 import { unidadesSinDiariaHoy } from './inspeccionesHoy'
 import { AVISO_SIN_DIAS_EN_SERVIDOR, diasParaEnviar, normalizarDias } from './diasPlanilla'
-import { quitarSaltos } from './recorrido'
+import { distanciaM, quitarSaltos } from './recorrido'
+import { conVelocidadEstimada } from './velocidadEstimadaRecorrido.js'
 import { estadoSenal } from './sinSenal.js'
 import { conRecepcionEquipo, conRecepcionFlota } from './recepcionUnidad.js'
 import { leerRecepcionGps } from './leerRecepcionGps.js'
@@ -501,11 +502,13 @@ alCambiar((s) => {
 })
 
 function puntosDe(filas) {
-  return quitarSaltos(filas
-    .filter((p) => p.positionValid && p.latitude != null && p.longitude != null)
-    .map((p) => ({
+  const puntos = quitarSaltos(filas
+    .map((p, indiceApi) => p.positionValid && p.latitude != null && p.longitude != null ? {
       lat: p.latitude,
       lng: p.longitude,
+      gpsId: p.gpsDeviceId,
+      indiceApi,
+      baseHora: p.eventTime ? 'evento' : 'recepcion',
       velocidadKmh: p.telemetry?.speedKph ?? null,
       rumbo: p.telemetry?.headingDeg ?? null,
       ignition: p.telemetry?.ignition ?? null,
@@ -513,8 +516,10 @@ function puntosDe(filas) {
       // Para decidir si la unidad sigue al día se mira cuándo LLEGÓ (como `lastPositionAt`), no la
       // hora del equipo: un punto guardado en el GPS y mandado tarde no es una señal de ahora.
       recibido: p.receivedAt || p.eventTime,
-    }))
+    } : null)
+    .filter(Boolean)
     .reverse())
+  return conVelocidadEstimada(puntos, distanciaM)
 }
 
 /** Un equipo GPS del servidor dicho como lo usa el panel (inventario y detalle). */

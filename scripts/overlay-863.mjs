@@ -48,6 +48,8 @@ function adjust(file, replacements, imports = '') {
 
 const projection = await readFile(new URL('../src/panel/datos/posicionMapa.js', import.meta.url), 'utf8')
 const projectionAsset = `posicionMapa-${sha256(projection).slice(0, 16)}.js`
+const speed = await readFile(new URL('../src/panel/datos/velocidadEstimadaRecorrido.js', import.meta.url), 'utf8')
+const speedAsset = `velocidadEstimadaRecorrido-${sha256(speed).slice(0, 16)}.js`
 adjust('auth-DNy-f5hN.js', [
   ['marcha_estado:{en_marcha:"verde",parada:"azul"}', 'marcha_estado:{en_marcha:"verde",parada:"ambar"}'],
   ['return{...l("reportando","Sin velocidad GPS"),color:"gris",tono:be.gris}', 'return l("reportando","Reportando")'],
@@ -78,6 +80,11 @@ adjust('ListaFlotaMapa-BljSSngj.css', [
   ],
 ])
 adjust('fleet-map-50ooM-st.js', [
+  [
+    'function Vt(e){return fi(e.filter(n=>n.positionValid&&n.latitude!=null&&n.longitude!=null).map(n=>{var t,a,o;return{lat:n.latitude,lng:n.longitude,',
+    'function Vt(e){return conVelocidadEstimada(fi(e.map((n,indiceApi)=>{if(!n.positionValid||n.latitude==null||n.longitude==null)return null;var t,a,o;return{lat:n.latitude,lng:n.longitude,gpsId:n.gpsDeviceId,indiceApi,baseHora:n.eventTime?"evento":"recepcion",',
+  ],
+  ['recibido:n.receivedAt||n.eventTime}}).reverse())}function Ft', 'recibido:n.receivedAt||n.eventTime}}).filter(Boolean).reverse()),Ve)}function Ft'],
   ['posicionEn:e.lastPositionAt??null,conductorPrincipalId', 'posicionEn:e.lastPositionAt??null,...(e.mapReception?{recepcionMapa:e.mapReception}:{}),conductorPrincipalId'],
   ['let we=null,Rt=0,Yn=null;', 'let we=null,Rt=0,Yn=null,cacheDeMapa=false;'],
   [
@@ -98,7 +105,7 @@ adjust('fleet-map-50ooM-st.js', [
     'async listar({q:e="",areaId:n=""}={}){let t=!1;const[a,o,i]=await Promise.all([Ir(e),',
     'async listar({q:e="",areaId:n="",posicionMapa=false}={}){let t=!1;const[a,o,i]=await Promise.all([Ir(e,posicionMapa),',
   ],
-])
+], `import { conVelocidadEstimada } from "./${speedAsset}";\n`)
 adjust('Consola-CTjiSX6T.js', [
   ['c=be(e,()=>H.vehiculos.listar({}),Hn[t]??18e4)', 'c=be(e&&t==="/panel/mapa"?e+":mapa":e,()=>H.vehiculos.listar({posicionMapa:t==="/panel/mapa"}),Hn[t]??18e4)'],
 ])
@@ -107,6 +114,10 @@ adjust('CentroControl-C-0LKt3u.js', [
   ['Y=wa(F),K=', 'Y=wa(c.useMemo(()=>F?.map(conPosicionPorRecepcion),[F])),K='],
 ], `import { conPosicionPorRecepcion } from "./${projectionAsset}";\n`)
 adjust('routeDirections-1qDg73-9.js', [
+  [
+    'function nt(t){const n=be(t);return n===null?"Velocidad sin dato":O(n)}',
+    'function nt(t){const n=be(t);if(n!==null)return O(n);const e=t?.velocidadEstimadaKmh;return Number.isFinite(e)&&e>0?O(e)+" (estimada)":"Velocidad sin dato"}',
+  ],
   [',g.velocidadKmh==null&&n.clave!=="reportando"&&e.jsx("span",{className:"fc-sin-dato",children:"Sin velocidad GPS"})', ''],
   [
     'y.clave!=="reportando"&&e.jsxs("div",{className:"fleet-speed",children:[e.jsx(b,{nombre:"velocidad",tam:25}),e.jsxs("strong",{children:[k.velocidadKmh==null?"Sin velocidad GPS":P(k.velocidadKmh),k.velocidadKmh!=null&&e.jsx("small",{children:" km/h"})]})]})',
@@ -146,13 +157,13 @@ do {
     if (!affected.has(name) && [...affected].some(dependency => text.includes(dependency))) affected.add(name)
   }
 } while (affected.size !== previous)
-const suffix = sha256(JSON.stringify({ expected, changed, projection })).slice(0, 16)
+const suffix = sha256(JSON.stringify({ expected, changed, projection, speed })).slice(0, 16)
 const renames = new Map([...affected].map(name => [name, name.replace(/\.(js|css)$/, `-863-${suffix}.$1`)]))
 function remap(content) {
   for (const [oldName, newName] of renames) content = content.replaceAll(oldName, newName)
   return content
 }
-const files = new Map([['index.html', remap(index)], [`assets/${projectionAsset}`, projection]])
+const files = new Map([['index.html', remap(index)], [`assets/${projectionAsset}`, projection], [`assets/${speedAsset}`, speed]])
 if (files.get('index.html') === index) throw new Error('El candidato no tiene una entrada nueva')
 for (const [name, alias] of renames) {
   if (basename(name) !== name || original.has(alias)) throw new Error('Colisión de nombre en el artefacto')
