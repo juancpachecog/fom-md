@@ -4,7 +4,7 @@ import { agruparFlota } from '../datos/flotaPanel'
 import { useSearchParams } from 'react-router-dom'
 import repo from '../datos/repo'
 import { useDatos } from '../useDatos'
-import { conPosicionPorRecepcion } from '../datos/posicionMapa'
+import { conPosicionPorRecepcion, orientarSeleccion, procedenciaMapa } from '../datos/posicionMapa'
 import { suspenderInactividadEnMonitor } from '../auth'
 import { lecturaKmSeleccionado } from '../datos/kmHoy'
 import {
@@ -221,7 +221,8 @@ export default function CentroControl({ flotaCompartida: flota }) {
     15000
   )
   const colaActual = cola.datos?.vehiculoId === seleccionado
-  const colaInfo = useEstable(useMemo(() => colaReciente(colaActual ? cola.datos.puntos : []), [colaActual, cola.datos]), (c) => `${firmaPuntos(c.puntos)}|${c.ampliada}`)
+  const seleccionMapa = useMemo(() => conPosicionPorRecepcion(flota.datos?.find(v => v.id === seleccionado) ?? {}), [flota.datos, seleccionado])
+  const colaInfo = useEstable(useMemo(() => procedenciaMapa(seleccionMapa, colaActual ? cola.datos.puntos : [], colaReciente), [seleccionMapa, colaActual, cola.datos]), (c) => `${firmaPuntos(c.puntos)}|${c.ampliada}`)
   const colaPuntos = colaInfo?.puntos ?? []
   // Al pedir el recorrido: el rango completo, con viajes, paradas y la hora de cada punto.
   const dia = useDatos(
@@ -237,7 +238,7 @@ export default function CentroControl({ flotaCompartida: flota }) {
   // Cada minuto se recalcula la señal (5 min sin reportar = «Sin señal»), sin pedir nada más;
   // la pantalla solo se vuelve a pintar si alguna unidad cambió de estado (los «hace …» se
   // renuevan solos en la lista y en la ficha, que llevan su propio reloj).
-  const posicionesMapa = useMemo(() => datosFlota?.map(conPosicionPorRecepcion), [datosFlota])
+  const posicionesMapa = useMemo(() => datosFlota?.map(v => orientarSeleccion(conPosicionPorRecepcion(v), seleccionado, colaPuntos)), [datosFlota, seleccionado, colaPuntos])
   const alDia = useUnidadesAlDia(posicionesMapa)
   // Área y buscador primero; sobre eso se cuentan los estados (la cifra de cada chip) y se filtra
   // por el estado elegido. El estado es el de `estadoUnidad` (regla única): la marcha solo existe
