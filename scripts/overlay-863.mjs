@@ -111,8 +111,10 @@ adjust('Consola-CTjiSX6T.js', [
 ])
 adjust('CentroControl-C-0LKt3u.js', [
   ['${o.conductorNombre}`).join("|")', '${o.conductorNombre}:${JSON.stringify(o.recepcionMapa??null)}`).join("|")'],
-  ['Y=wa(F),K=', 'Y=wa(c.useMemo(()=>F?.map(conPosicionPorRecepcion),[F])),K='],
-], `import { conPosicionPorRecepcion } from "./${projectionAsset}";\n`)
+  ['W=be(c.useMemo(()=>ya(X?S.datos.puntos:[]),[X,S.datos])',
+    'W=be(c.useMemo(()=>procedenciaMapa(conPosicionPorRecepcion(s.datos?.find(v=>v.id===t)??{}),X?S.datos.puntos:[],ya),[s.datos,t,X,S.datos])'],
+  ['Y=wa(F),K=', 'Y=wa(c.useMemo(()=>F?.map(v=>orientarSeleccion(conPosicionPorRecepcion(v),t,de)),[F,t,de])),K='],
+], `import { conPosicionPorRecepcion, orientarSeleccion, procedenciaMapa } from "./${projectionAsset}";\n`)
 adjust('routeDirections-1qDg73-9.js', [
   [
     'function nt(t){const n=be(t);return n===null?"Velocidad sin dato":O(n)}',
@@ -127,24 +129,16 @@ adjust('routeDirections-1qDg73-9.js', [
     'children:K}),k.clave==="sin_ubicacion"&&R(h,N)',
     `children:K}),
       h.posicionMapaRecibidaEn&&e.jsxs("p",{role:"status",className:"fleet-status-nota",children:[
-        h.posicionMapaCalidad==="estimada"?"Ubicación estimada por recepción.":"Última ubicación estimada. No se ha confirmado una posición más reciente.",
-        " Recibida el ",Y(h.posicionMapaRecibidaEn),"."
+        "Posición recibida el ",Y(h.posicionMapaRecibidaEn),"."
       ]}),
       !h.posicionMapaRecibidaEn&&k.clave==="sin_ubicacion"&&R(h,N)`,
   ],
   ['movimiento."]}),w&&!w.available', 'movimiento."]}),!h.posicionMapaRecibidaEn&&w&&!w.available'],
   [
     'f=l||(n&&r.senal.clave==="reportando"?r.clave==="reportando"?a?"Sin velocidad GPS":"Motor sin dato":a||"Motor sin dato":"")',
-    'f=etiquetaPosicionMapa(t)||l||(n&&r.clave!=="reportando"?a||"":"")',
+    'f=l||(n&&r.clave!=="reportando"?a||"":"")',
   ],
-], `import { etiquetaPosicionMapa } from "./${projectionAsset}";\n`)
-adjust('MapaMapbox-C8uLwr8N.js', [
-  [
-    's=n?r.senal.texto:[r.texto,i].filter(Boolean).join(" · ")',
-    's=[n?r.senal.texto:r.texto,!n&&i,etiquetaPosicionMapa(e)].filter(Boolean).join(" · ")',
-  ],
-  ['t.title=`${Ge(e)}${n?` · ${s}`:""}`', 't.title=`${Ge(e)}${n||e.posicionMapaCalidad?` · ${s}`:""}`'],
-], `import { etiquetaPosicionMapa } from "./${projectionAsset}";\n`)
+])
 
 // Renombrar también los importadores mantiene dos grafos completos: las
 // pestañas abiertas pueden seguir cargando el release anterior por sus URLs.

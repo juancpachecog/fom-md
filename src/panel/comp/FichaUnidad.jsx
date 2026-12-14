@@ -137,8 +137,7 @@ export default function FichaUnidad({ unidad, variante = 'panel', conCabecera = 
   const avisos = <>
     {ultimo && <small className="fleet-status-nota">{ultimo}</small>}
     {v.posicionMapaRecibidaEn && <p role="status" className="fleet-status-nota">
-      {v.posicionMapaCalidad === 'estimada' ? 'Ubicación estimada por recepción.' : 'Última ubicación estimada. No se ha confirmado una posición más reciente.'}
-      {' '}Recibida el {f.fechaHora(v.posicionMapaRecibidaEn)}.
+      Posición recibida el {f.fechaHora(v.posicionMapaRecibidaEn)}.
     </p>}
     {/* Solo la recepción del equipo está al día (la regla da «Sin ubicación»): se explica por qué el punto del mapa es viejo. */}
     {!v.posicionMapaRecibidaEn && s.clave === 'sin_ubicacion' && soloRecepcion(v, ahora) && s.posicionEn && Number.isFinite(v.lat) && Number.isFinite(v.lng) && <p role="status" className="fleet-status-nota">El GPS está reportando. La posición del mapa es histórica: recibida el {f.fechaHora(s.posicionEn)}. No hay una posición reciente para confirmar el movimiento.</p>}

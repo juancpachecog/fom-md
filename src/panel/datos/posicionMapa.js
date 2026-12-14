@@ -17,6 +17,9 @@ export function conPosicionPorRecepcion(unidad) {
   if (!esMasNueva) return conRecepcion
 
   const reciente = observacion.quality === 'received_live' && recibidaEn === recepcion
+  const trayectoriaRecepcion = (observacion.trail ?? []).map(p => ({
+    lat: p.latitude, lng: p.longitude, hora: p.receivedAt,
+  }))
   return {
     ...conRecepcion,
     lat: posicion.latitude,
@@ -26,14 +29,48 @@ export function conPosicionPorRecepcion(unidad) {
     posicionMapaCalidad: reciente ? 'estimada' : 'anterior',
     posicionEn: reciente ? posicion.receivedAt : unidad.posicionEn,
     velocidadKmh: null,
-    rumbo: null,
+    trayectoriaRecepcion,
+    rumbo: rumboDeTrayectoria(trayectoriaRecepcion),
     ignition: null,
     estadoMarcha: null,
   }
 }
 
-export function etiquetaPosicionMapa(unidad) {
-  if (unidad.posicionMapaCalidad === 'estimada') return 'Ubicación estimada'
-  if (unidad.posicionMapaCalidad === 'anterior') return 'Estimación anterior'
-  return ''
+const rad = grados => grados * Math.PI / 180
+
+export function rumboDeTrayectoria(puntos) {
+  const fin = puntos.at(-1)
+  if (!fin) return null
+  for (let i = puntos.length - 2; i >= 0; i--) {
+    const inicio = puntos[i]
+    const segundos = (Date.parse(fin.hora) - Date.parse(inicio.hora)) / 1000
+    if (!(segundos > 0 && segundos <= 120)) break
+    const este = rad(fin.lng - inicio.lng) * Math.cos(rad((inicio.lat + fin.lat) / 2))
+    const norte = rad(fin.lat - inicio.lat)
+    if (Math.hypot(este, norte) * 6371000 >= 20) return (Math.atan2(este, norte) * 180 / Math.PI + 360) % 360
+  }
+  return null
+}
+
+export function procedenciaMapa(unidad, historial, colaReciente) {
+  const puntos = unidad?.posicionMapaRecibidaEn ? unidad.trayectoriaRecepcion ?? [] : historial
+  let inicio = puntos.length - 1
+  while (inicio > 0) {
+    const a = puntos[inicio - 1], b = puntos[inicio]
+    const segundos = (Date.parse(b.hora) - Date.parse(a.hora)) / 1000
+    if (!(segundos > 0 && segundos <= 120) || a.gpsId !== b.gpsId || a.baseHora !== b.baseHora) break
+    inicio--
+  }
+  const tramo = puntos.slice(inicio)
+  const cola = colaReciente(tramo)
+  return cola.puntos.length > 1 || rumboDeTrayectoria(tramo) === null
+    ? cola : { puntos: tramo.slice(-12), ampliada: false }
+}
+
+export function orientarSeleccion(unidad, id, puntos) {
+  if (unidad.id !== id || unidad.posicionMapaRecibidaEn) return unidad
+  const ultimo = puntos.at(-1)
+  if (!ultimo || ![ultimo.hora, ultimo.recibido].includes(unidad.posicionEn)) return unidad
+  const rumbo = rumboDeTrayectoria(puntos)
+  return rumbo === null ? unidad : { ...unidad, rumbo }
 }
