@@ -83,6 +83,7 @@ export function conPosicionFresca(unidad, punto) {
   // recepción, como `lastPositionAt`): un punto viejo no debe pisar algo más reciente.
   const llego = punto.recibido ?? punto.hora
   const nuevo = !unidad.posicionEn || Date.parse(llego) > Date.parse(unidad.posicionEn)
+  if (!nuevo && Number.isFinite(unidad.lat) && Number.isFinite(unidad.lng)) return unidad
   if (!nuevo) return conPunto
   const masNueva = !unidad.ultimoReporte || Date.parse(llego) > Date.parse(unidad.ultimoReporte)
   return {

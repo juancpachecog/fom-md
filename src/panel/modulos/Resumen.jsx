@@ -1,3 +1,4 @@
+import { procedenciaMapa, orientarSeleccion } from '../datos/posicionMapa'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { etiquetaUnidad, nombreUnidad } from '../datos/nombreUnidad'
@@ -65,10 +66,14 @@ function Escritorio({ grupos, unidades, visibles, seleccion, alSeleccionar, nume
   const id = seleccion && seleccion.senal.clave !== 'sin_gps' && conPosicion(seleccion) ? seleccion.id : null
   const ruta = useDatos(async () => {
     if (!id) return null
-    const tramo = colaReciente(await repo.colaReciente(id))
-    return { id, ...tramo, metros: largo(tramo.puntos) }
-  }, [id], 30000)
-  const tramo = id && ruta.datos?.id === id && ruta.estado !== 'error' ? ruta.datos : null
+    return { id, puntos: await repo.colaReciente(id) }
+  }, [id], 15000)
+  const tramo = useMemo(() => {
+    if (!id || (!seleccion.posicionMapaRecibidaEn && (ruta.datos?.id !== id || ruta.estado === 'error'))) return null
+    const cola = procedenciaMapa(seleccion, ruta.datos?.puntos ?? [], colaReciente)
+    return { ...cola, metros: largo(cola.puntos) }
+  }, [id, seleccion, ruta.datos, ruta.estado])
+  const orientadas = useMemo(() => visibles.map(v => orientarSeleccion(v, id, tramo?.puntos ?? [])), [visibles, id, tramo])
   const distancia = tramo?.metros > 0
     ? (tramo.metros < 1000 ? num(Math.round(tramo.metros)) + ' m' : f.numero(tramo.metros / 1000, 1) + ' km') : '—'
   const velocidad = seleccion?.senal.velocidadKmh
@@ -94,7 +99,7 @@ function Escritorio({ grupos, unidades, visibles, seleccion, alSeleccionar, nume
       </div>
     </Link> : <div className="rs-vacia"><p>Sin unidad seleccionada</p><button type="button" className="pnl-btn" onClick={limpiar}>Limpiar filtros</button></div>}
     <section className="rs-mapa" aria-label="Mapa de la flota">
-      <Mapa vehiculos={visibles} seleccionado={seleccion?.id} alSeleccionar={alSeleccionar} alto="100%" leyenda={false} ficha={false} cola={tramo?.puntos} estelaFom />
+      <Mapa vehiculos={orientadas} seleccionado={seleccion?.id} alSeleccionar={alSeleccionar} alto="100%" leyenda={false} ficha={false} cola={tramo?.puntos} estelaFom />
       <Link className="rs-ampliar" to={mapa} title="Abrir Centro de control" aria-label="Ampliar mapa">
         <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg>
       </Link>

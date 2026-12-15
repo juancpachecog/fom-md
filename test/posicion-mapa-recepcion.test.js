@@ -36,3 +36,21 @@ test('la estimación no reemplaza una posición oficial de igual o mayor recepci
   assert.equal(mapa.ignition, false)
   assert.equal(mapa.posicionMapaCalidad, undefined)
 });
+
+test('resumen, centro y ficha eligen la misma posición y no dibujan la cola antigua', async () => {
+  const { posicionDeFicha, procedenciaMapa } = await import('../src/panel/datos/posicionMapa.js')
+  const equipo = { id: 'gps', vehicleId: oficial.id, protocolFamily: 'meitrack-t399' }
+  const leer = async id => ({ positions: [{ ...posicion, source: 'verified_reception', positionValid: true,
+    vehicleId: id, gpsDeviceId: equipo.id, segmentStart: true }] })
+  const ficha = await posicionDeFicha(oficial, equipo, leer)
+  const lista = conPosicionPorRecepcion({ ...oficial, recepcionMapa: {
+    lastReceivedAt: reciente, position: posicion, quality: 'received_live', trail: [posicion],
+  } })
+  assert.deepEqual(ficha, lista)
+  assert.equal(conPosicionPorRecepcion(lista), lista)
+  const cola = procedenciaMapa(lista, [{ lat: 9, lng: 7, hora: oficial.posicionEn }], puntos => ({ puntos }))
+  assert.deepEqual(cola.puntos, [{ lat: 11, lng: -72, hora: reciente }])
+  assert.equal(await posicionDeFicha(oficial, { ...equipo, vehicleId: 'otra' }, leer), oficial)
+  assert.equal(await posicionDeFicha(oficial, equipo, async () => leer('otra')), oficial)
+  assert.equal(await posicionDeFicha(oficial, equipo, async () => { throw Error() }), oficial)
+})
