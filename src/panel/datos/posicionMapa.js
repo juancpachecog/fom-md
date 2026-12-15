@@ -28,7 +28,7 @@ export function conPosicionPorRecepcion(unidad) {
     ubicacionTexto: null,
     posicionMapaRecibidaEn: posicion.receivedAt,
     posicionMapaCalidad: reciente ? 'estimada' : 'anterior',
-    posicionEn: reciente ? posicion.receivedAt : unidad.posicionEn,
+    posicionEn: posicion.receivedAt,
     velocidadKmh: null,
     trayectoriaRecepcion,
     rumbo: rumboDeTrayectoria(trayectoriaRecepcion),
@@ -79,6 +79,7 @@ export function orientarSeleccion(unidad, id, puntos) {
 // El expediente puede abrirse sin listar la flota. Se consulta únicamente la
 // unidad autorizada y se conserva la fecha de cada posición verificada.
 export async function posicionDeFicha(unidad, equipo, leer) {
+  if (unidad.recepcionMapa) return conPosicionPorRecepcion(unidad)
   if (equipo?.protocolFamily !== 'meitrack-t399' || !unidad.id || equipo.vehicleId !== unidad.id || !equipo.id) return unidad
   const desde = new Date(Date.now() - 600000).toISOString()
   const datos = await leer(unidad.id, 120, desde).catch(() => null)

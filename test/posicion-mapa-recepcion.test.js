@@ -24,7 +24,7 @@ test('un mensaje ambiguo actualiza la señal y conserva el punto canónico o la 
   assert.equal(soloSenal.ultimoReporte, observacion.lastReceivedAt)
   const mapa = conPosicionPorRecepcion({ ...oficial, recepcionMapa: { ...observacion, position: posicion } })
   assert.equal(mapa.posicionMapaCalidad, 'anterior')
-  assert.equal(mapa.posicionEn, oficial.posicionEn)
+  assert.equal(mapa.posicionEn, posicion.receivedAt)
   assert.deepEqual([mapa.lat, mapa.lng], [11, -72])
 });
 
@@ -53,4 +53,15 @@ test('resumen, centro y ficha eligen la misma posición y no dibujan la cola ant
   assert.equal(await posicionDeFicha(oficial, { ...equipo, vehicleId: 'otra' }, leer), oficial)
   assert.equal(await posicionDeFicha(oficial, equipo, async () => leer('otra')), oficial)
   assert.equal(await posicionDeFicha(oficial, equipo, async () => { throw Error() }), oficial)
+})
+
+test('la ficha Coban conserva la hora del contacto y separa la última señal', async () => {
+  const { posicionDeFicha } = await import('../src/panel/datos/posicionMapa.js')
+  const ultimoReporte = '2026-12-11T14:00:00Z'
+  const unidad = { ...oficial, ultimoReporte, recepcionMapa: {
+    quality: 'freshness_unknown', lastReceivedAt: reciente, position: posicion, trail: [],
+  } }
+  const ficha = await posicionDeFicha(unidad, { protocolFamily: 'coban-gps103' }, assert.fail)
+  assert.deepEqual(ficha, conPosicionPorRecepcion(unidad))
+  assert.deepEqual([ficha.ultimoReporte, ficha.posicionEn, ficha.rumbo], [ultimoReporte, reciente, null])
 })
