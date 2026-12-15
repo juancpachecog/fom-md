@@ -1,3 +1,4 @@
+import { conPosicionPorRecepcion, posicionDeFicha } from './posicionMapa'
 import { leerTodasLasPaginas, listarTodasOdts } from './listar-odts'
 // ============================================================
 // REPOSITORIO REAL — traduce la API de fom-core a las formas del panel
@@ -199,7 +200,7 @@ function documentosPorUnidad() {
   return peticion
 }
 
-async function flota(q = '', posicionMapa = false) {
+async function flota(q = '', posicionMapa = true) {
   const ahora = Date.now()
   const empresaContexto = empresaGestionActualId()
   if (!q && enVuelo && enVueloEmpresa === empresaContexto && enVueloPosicionMapa === posicionMapa && ahora - enVueloDesde < VENTANA_COMPARTIDA_MS) {
@@ -218,7 +219,7 @@ async function flota(q = '', posicionMapa = false) {
         conPosicionDirecta(r.items.map(comoUnidad)),
         leerRecepcionGps(() => api.equiposGps()),
       ])
-      const lista = conRecepcionFlota(unidades, equipos, empresaContexto)
+      const lista = conRecepcionFlota(unidades.map(conPosicionPorRecepcion), equipos, empresaContexto)
       if (r.incompleta) lista.incompleta = true
       return lista
     })
@@ -788,7 +789,7 @@ export const repoApi = {
       const lectura = (r?.items ?? [])[0]
       return lectura ? { km: Number(lectura.odometerKm), origen: lectura.source, en: lectura.observedAt } : null
     },
-    async listar({ q = '', areaId = '', posicionMapa = false } = {}) {
+    async listar({ q = '', areaId = '', posicionMapa = true } = {}) {
       let conductoresFallo = false
       const [lista, conductores, docs] = await Promise.all([
         flota(q, posicionMapa),
@@ -872,7 +873,7 @@ export const repoApi = {
       const ubicacionGps = equipo?.protocolFamily === 'meitrack-t399'
         ? await repoApi.gpsEscritura.telemetria(equipo.id, { limite: 1 }).then(r => r.ubicacion).catch(() => ({ state: 'unavailable' })) : null
       return {
-        ...conRecepcionEquipo(comoUnidad(ficha.vehicle), equipo, ubicacionGps),
+        ...conRecepcionEquipo(await posicionDeFicha(comoUnidad(ficha.vehicle), equipo, api.recorrido), equipo, ubicacionGps),
         conductorPrincipalId: asignacion?.id ?? null,
         asignacionId: asignacion?.asignacionId ?? null,
         conductorNombre: asignacion?.nombre ?? 'Sin asignar',

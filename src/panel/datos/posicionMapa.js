@@ -1,5 +1,6 @@
-/** La evidencia por recepción solo se aplica a la vista del mapa. */
+/** Posición de presentación compartida por todas las vistas de flota. */
 export function conPosicionPorRecepcion(unidad) {
+  if (unidad.posicionMapaRecibidaEn === unidad.recepcionMapa?.position?.receivedAt && unidad.posicionMapaRecibidaEn) return unidad
   const observacion = unidad.recepcionMapa
   if (!observacion || !['received_live', 'freshness_unknown'].includes(observacion.quality)) return unidad
   const recepcion = Date.parse(observacion.lastReceivedAt)
@@ -73,4 +74,24 @@ export function orientarSeleccion(unidad, id, puntos) {
   if (!ultimo || ![ultimo.hora, ultimo.recibido].includes(unidad.posicionEn)) return unidad
   const rumbo = rumboDeTrayectoria(puntos)
   return rumbo === null ? unidad : { ...unidad, rumbo }
+}
+
+// El expediente puede abrirse sin listar la flota. Se consulta únicamente la
+// unidad autorizada y se conserva la fecha de cada posición verificada.
+export async function posicionDeFicha(unidad, equipo, leer) {
+  if (equipo?.protocolFamily !== 'meitrack-t399' || !unidad.id || equipo.vehicleId !== unidad.id || !equipo.id) return unidad
+  const desde = new Date(Date.now() - 600000).toISOString()
+  const datos = await leer(unidad.id, 120, desde).catch(() => null)
+  const puntos = []
+  for (const p of datos?.positions ?? []) {
+    if (p.vehicleId !== unidad.id || p.gpsDeviceId !== equipo.id ||
+        p.source !== 'verified_reception' || !p.positionValid) break
+    puntos.push({ latitude: p.latitude, longitude: p.longitude, receivedAt: p.receivedAt })
+    if (p.segmentStart) break
+  }
+  const position = puntos[0]
+  if (!position) return unidad
+  return conPosicionPorRecepcion({ ...unidad, recepcionMapa: {
+    quality: 'received_live', lastReceivedAt: position.receivedAt, position, trail: puntos.reverse(),
+  } })
 }

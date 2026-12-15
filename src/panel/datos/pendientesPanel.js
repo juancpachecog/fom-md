@@ -22,15 +22,13 @@ function useLectura(clave, leer, intervalo) {
   return { ...lectura, datos: null, estado: lectura.estado === 'error' ? 'error' : 'cargando' }
 }
 
-const intervalosFlota = { '/panel/mapa': 15000, '/panel': 30000, '/panel/flota': 30000 }
+const intervalosFlota = { '/panel/mapa': 15000, '/panel': 15000, '/panel/flota': 15000 }
 
 // La cuenta personal solo lee su mapa. El conductor usa su propia unidad.
 export function usePendientesPanel(clave, avisos, ruta, operativo) {
   const empresa = operativo ? clave : null
   const resumen = useLectura(empresa, () => HAY_API ? api.resumenOperacion().then(r => r ?? {}) : repo.resumen(), 60000)
-  const posicionMapa = ruta === '/panel/mapa'
-  const claveFlota = clave && (posicionMapa ? `${clave}:mapa` : clave)
-  const vehiculos = useLectura(claveFlota, () => repo.vehiculos.listar({ posicionMapa }), intervalosFlota[ruta] ?? 180000)
+  const vehiculos = useLectura(clave, () => repo.vehiculos.listar({}), intervalosFlota[ruta] ?? 180000)
   const inspecciones = useLectura(empresa, () => {
     const hoy = hoyISO()
     return repo.inspecciones.listar({ desde: hoy, hasta: hoy })

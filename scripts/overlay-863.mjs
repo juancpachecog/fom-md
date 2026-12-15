@@ -14,6 +14,7 @@ for (const filename of (await readdir(assets)).filter(name => /\.(js|css)$/.test
 }
 
 const expected = {
+  'Resumen-B5J1jxUu.js': 'cdb46bfe44bcc638bed988fb9e93119e89f732c7fe92b37fbffe1adf9f266b68',
   'index.html': '00fdfe98d74b631aab209cec4d3fcaada6e3de716675bc4df0e2693075c846e1',
   'auth-DNy-f5hN.js': '20565bfb6763878939feb6a1cf5691ce880207a19bd42e61000f5c76d8c405e4',
   'fleet-map-50ooM-st.js': 'a51877463f57646a4fe465fd2147eca2d93db36aab01f40a77c3da4bb3f3a923',
@@ -89,7 +90,7 @@ adjust('fleet-map-50ooM-st.js', [
   ['let we=null,Rt=0,Yn=null;', 'let we=null,Rt=0,Yn=null,cacheDeMapa=false;'],
   [
     'async function Ir(e=""){const n=Date.now(),t=le();if(!e&&we&&Yn===t&&n-Rt<vr)return we;const a=Z((o,i)=>p.vehiculos({q:e,limite:i,desplazamiento:o})).then',
-    `async function Ir(e="",posicionMapa=false){
+    `async function Ir(e="",posicionMapa=true){
       const n=Date.now(),t=le();
       if(!e&&we&&Yn===t&&cacheDeMapa===posicionMapa&&n-Rt<vr)return we;
       const a=Z((o,i)=>{
@@ -103,12 +104,19 @@ adjust('fleet-map-50ooM-st.js', [
   ['Rt=n,Yn=t,we=a,', 'Rt=n,Yn=t,cacheDeMapa=posicionMapa,we=a,'],
   [
     'async listar({q:e="",areaId:n=""}={}){let t=!1;const[a,o,i]=await Promise.all([Ir(e),',
-    'async listar({q:e="",areaId:n="",posicionMapa=false}={}){let t=!1;const[a,o,i]=await Promise.all([Ir(e,posicionMapa),',
+    'async listar({q:e="",areaId:n="",posicionMapa=true}={}){let t=!1;const[a,o,i]=await Promise.all([Ir(e,posicionMapa),',
   ],
-], `import { conVelocidadEstimada } from "./${speedAsset}";\n`)
+  ['s=gi(i,r,t);','s=gi(i.map(conPosicionPorRecepcion),r,t);'],
+  ['...xa(Za(n.vehicle),m,h)', '...xa(await posicionDeFicha(Za(n.vehicle),m,p.recorrido),m,h)'],
+], `import { conPosicionPorRecepcion, posicionDeFicha } from "./${projectionAsset}";\nimport { conVelocidadEstimada } from "./${speedAsset}";\n`)
 adjust('Consola-CTjiSX6T.js', [
-  ['c=be(e,()=>H.vehiculos.listar({}),Hn[t]??18e4)', 'c=be(e&&t==="/panel/mapa"?e+":mapa":e,()=>H.vehiculos.listar({posicionMapa:t==="/panel/mapa"}),Hn[t]??18e4)'],
+  ['"/panel":3e4,"/panel/flota":3e4','"/panel":15e3,"/panel/flota":15e3'],
 ])
+adjust('Resumen-B5J1jxUu.js', [
+  ['const i=Y(await Z.colaReciente(r));return{id:r,...i,metros:aa(i.puntos)}},[r],3e4),n=r&&((k=m.datos)==null?void 0:k.id)===r&&m.estado!=="error"?m.datos:null,',
+    'return{id:r,puntos:await Z.colaReciente(r)}},[r],15e3),n=C.useMemo(()=>{if(!r||(!e.posicionMapaRecibidaEn&&(m.datos?.id!==r||m.estado==="error")))return null;const cola=procedenciaMapa(e,m.datos?.puntos??[],Y);return{...cola,metros:aa(cola.puntos)}},[r,e,m.datos,m.estado]),orientadas=C.useMemo(()=>t.map(v=>orientarSeleccion(v,r,n?.puntos??[])),[t,r,n]),'],
+  ['vehiculos:t,seleccionado:e==null?void 0:e.id,alSeleccionar:c,alto:"100%"','vehiculos:orientadas,seleccionado:e==null?void 0:e.id,alSeleccionar:c,alto:"100%"'],
+], `import { orientarSeleccion, procedenciaMapa } from "./${projectionAsset}";\n`)
 adjust('CentroControl-C-0LKt3u.js', [
   ['${o.conductorNombre}`).join("|")', '${o.conductorNombre}:${JSON.stringify(o.recepcionMapa??null)}`).join("|")'],
   ['W=be(c.useMemo(()=>ya(X?S.datos.puntos:[]),[X,S.datos])',
