@@ -65,7 +65,7 @@ const parte = (clave, etiqueta, valor, tono, texto) => ({ clave, etiqueta, valor
  */
 export function marchaAhora(v, ahora = Date.now()) {
   const s = estadoSenal(v, ahora)
-  return s.marcha ?? (s.clave === 'sin_ubicacion' ? 'sin_ubicacion' : 'sin_senal')
+  return s.marcha ?? 'sin_senal'
 }
 
 /** Índice seguro por rangos, de la misma tabla de bandas que el semáforo (85 / 70). Sin índice no entra en ninguno. */
@@ -143,7 +143,6 @@ export function graficosDe(formato, m, nombre) {
   }
   const unidades = alcance.unidades.map((v) => marchaAhora(v))
   const estado = e => unidades.filter(x => x === e).length
-  const sinUbicacion = estado('sin_ubicacion')
   const otrasOdt = act.odts.length - act.abiertas - act.revision - act.resueltas
   return [
     grafico({
@@ -154,7 +153,7 @@ export function graficosDe(formato, m, nombre) {
     }),
     grafico({
       clave: 'unidades', titulo: 'Unidades ahora', tipo: 'apilada', ahora: true,
-      partes: [parte('en_marcha', 'En marcha', estado('en_marcha'), 'ok'), parte('parada', 'Detenidas', estado('parada'), 'azul'), ...(sinUbicacion ? [parte('sin_ubicacion', 'Sin ubicación', sinUbicacion, 'warn')] : []), parte('sin_senal', 'Sin señal', estado('sin_senal'), 'gris')],
+      partes: [parte('en_marcha', 'En marcha', estado('en_marcha'), 'ok'), parte('parada', 'Detenido', estado('parada'), 'warn'), parte('sin_senal', 'Sin señal', estado('sin_senal'), 'gris')],
       vacio: unidades.length ? null : 'No hay unidades en este alcance.',
       pie: plural(unidades.length, 'unidad', 'unidades'),
     }),

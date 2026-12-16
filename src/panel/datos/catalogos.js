@@ -32,7 +32,7 @@ export const ETIQUETA = {
   },
   marcha_estado: {
     en_marcha: 'En marcha',
-    parada: 'Detenida',
+    parada: 'Detenido',
   },
   // Estado de la SEÑAL del equipo (estadoSenal de sinSenal.js), que no es lo
   // mismo que el de marcha: con señal al día se muestra la marcha, no esto.

@@ -14,6 +14,9 @@ for (const filename of (await readdir(assets)).filter(name => /\.(js|css)$/.test
 }
 
 const expected = {
+  'flotaPanel-IhS9kfA9.js': 'eac811f63f8e7081454e9d1205ab1f373959e6f42a39f5941be7af738ce6707f',
+  'AdminVehiculos-YPfbMZH0.js': 'ab4f1a038d952096a43a62cf729da6d58b693abeaebf9c25dc556dce451d46ac',
+  'Reportes-C8oA5qE6.js': '35cc559598fddc3f129b4e0bfd8d7f13d78bbd44efc5e644e9290fe128278cdc',
   'AdminCicloDatos-BsO6IuZl.js': '60ec7931e7a62786fa94c3008435a96efeb06ca65ad886a9c2902470d25493f5',
   'AdminEmpresas-062srpo1.js': 'f09fe4f8f54bc8db0b3c7db1c0d6783243074b58913ea138e2a45cd015335a28',
   'contarEmpresas-DNNKmjgD.js': 'f66e6a9cb9e632c8ced35954e630eb87c76555d8950dca885091d44d2010dd29',
@@ -180,6 +183,64 @@ adjust('AdminCicloDatos-BsO6IuZl.js', [
   ['La eliminación está suspendida. Puedes revisar el impacto y consultar comprobantes.', 'La limpieza de conjuntos está suspendida. Para eliminar una empresa vacía, ve a Empresas → Administrar → Eliminar definitivamente.'],
   ['Retirar conserva el historial. Marcar una prueba no la elimina.', 'Retirar conserva el historial. Para eliminar una empresa vacía, abre su ficha en Empresas → Administrar.'],
 ])
+// #886. Usar la regla de la aplicación también en los módulos publicados por MP.
+function estados(file, replacements, prefix = '') {
+  let s = prepared.get(file)
+  for (const [a,b] of replacements) s = replaceExactly(s,a,b)
+  prepared.set(file, prefix + s)
+}
+const statusSource = await readFile(new URL('../src/panel/datos/sinSenal.js',import.meta.url),'utf8')
+const body = statusSource.slice(statusSource.indexOf('export function estadoSenal('),statusSource.indexOf('/** ¿Se ve la unidad'))
+  .replace('export function estadoSenal(', 'function ft(')
+  .replace('ahora = Date.now()) {','ahora = Date.now()) { const fechaValida=De, haceCuanto=Oe, COLOR=N, TONO=be, msSinReportar=x, SIN_SENAL_MS=ee;')
+const auth = prepared.get('auth-DNy-f5hN.js')
+const start = auth.indexOf('function ft(e,t=Date.now()){const n=De(')
+const end = auth.indexOf('const rr=e=>',start)
+if (start < 0 || end < start || !body.includes('movimientoConfirmadoEn')) throw Error('Regla de estados incompatible')
+estados('auth-DNy-f5hN.js',[
+  [auth.slice(start,end),body],
+  ['parada:"Detenida"','parada:"Detenido"'],
+  ['o=n.clave==="reportando"||n.clave==="sin_ubicacion",r=e.senal','o=x(n.ultimoReporte,t)<ee,r=e.senal'],
+  ['o.clave==="sin_senal"&&fn(n,new Date(o.ultimoReporte)','o.ultimoReporte&&x(o.ultimoReporte,t)>=ee&&fn(n,new Date(o.ultimoReporte)'],
+])
+estados('fleet-map-50ooM-st.js',[
+  ['posicionEn:e.lastPositionAt??null,','posicionEn:e.lastPositionAt??null,movimientoConfirmadoEn:e.confirmedMotionAt??null,'],
+  ['if(o.clave==="reportando"||o.clave==="sin_ubicacion"){const i=', 'if(o.clave==="sin_senal"&&Sa(o.ultimoReporte,n))return{clave:"con",tono:"warn",texto:"Sin ubicación · "+(o.posicionEn?"última "+Et(o.posicionEn,n):"nunca"),ubicacionPendiente:true};if(o.clave==="reportando"||o.clave==="sin_ubicacion"){const i='],
+  ['o.clave==="sin_gps"?"Nunca reportó":o.texto','o.ultimoReporte?"Sin señal · "+o.hace:"Nunca reportó"'],
+])
+estados('ListaFlotaMapa-BoxfZ3jg.js',[
+  [',{v:"sin_ubicacion",t:"Sin ubicación",color:d.conexion.sin_ubicacion},{v:"sin_gps",t:"Sin GPS",color:d.conexion.sin_gps},{v:"reportando",t:"Reportando",color:d.conexion.reportando}',''],
+  ['t:"Detenidas"','t:"Detenido"'],['"Detenida":o.etiqueta','"Detenido":o.etiqueta'],
+])
+estados('Resumen-B5J1jxUu.js',[['"Detenida":j','"Detenido":j']])
+estados('Flota-Cc2-3xmv.js',[
+  [',{v:"sin_ubicacion",t:"Sin ubicación",n:C.filter(t=>R(t)==="sin_ubicacion").length}',''],
+  [',{v:"sin_gps",t:"Sin GPS",n:C.filter(t=>R(t)==="sin_gps").length},{v:"reportando",t:"Reportando",n:C.filter(t=>R(t)==="reportando").length}',''],
+  ['t:"Detenidas"','t:"Detenido"'],
+])
+estados('AdminVehiculos-YPfbMZH0.js',[
+  ['posicionEn:o.lastPositionAt??null,','posicionEn:o.lastPositionAt??null,movimientoConfirmadoEn:o.confirmedMotionAt??null,recepcionMapa:o.mapReception,'],
+  ['motionState:t.estadoMarcha','confirmedMotionAt:t.movimientoConfirmadoEn,motionState:t.estadoMarcha'],
+  ['Z.vehiculos({enteId:o.id,','Z.vehiculos({posicionMapa:true,enteId:o.id,'],
+  ['items.map(p=>ee(p,o))','items.map(p=>posicion886(ee(p,o)))'],
+  ['{v:"reportando",t:"Con señal"}','{v:"en_marcha",t:"En marcha"},{v:"parada",t:"Detenido"}'],
+  ['(v==="reportando"?F(n,u):!F(n,u))','(N(n,u).marcha??"sin_senal")===v'],
+  ['a.v==="reportando"?G:b.length-G','b.filter(row=>(N(row,u).marcha??"sin_senal")===a.v).length'],
+], 'import {conPosicionPorRecepcion as posicion886} from "./'+projectionAsset+'";')
+estados('routeDirections-1qDg73-9.js',[
+  ['g.clave==="reportando"?"Con señal":g.texto','g.etiqueta'],
+  ['k.clave==="reportando"?"Con señal":k.texto','k.etiqueta'],
+  ['r.clave==="sin_senal"?r.senal.hace:r.senal.texto','r.clave==="sin_senal"?(r.senal.edadPosicion||r.senal.hace):r.senal.texto'],
+])
+estados('Reportes-C8oA5qE6.js',[
+  ['S("parada","Detenidas",d("parada"),"azul"),...c?[S("sin_ubicacion","Sin ubicación",c,"warn")]:[],','S("parada","Detenido",d("parada"),"warn"),'],
+  ['"Detenidas "','"Detenido "'],['"Sin dato ",t.sinDato','"Sin señal ",t.sinDato'],
+  ['r.sinDato})," sin dato"','r.sinDato})," sin señal"'],['t.sinDato} sin dato','t.sinDato} sin señal'],
+  ['El GPS no informó si estaba en marcha al generar el informe.','Falta una posición GPS reciente.'],
+])
+prepared.set('Reportes-C8oA5qE6.js',prepared.get('Reportes-C8oA5qE6.js').replaceAll('sin dato de marcha','sin señal'))
+
+estados('flotaPanel-IhS9kfA9.js', [['["en_marcha","parada","sin_senal","sin_ubicacion","sin_gps","reportando"]','["en_marcha","parada","sin_senal"]']])
 const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
 const affected = new Set(changed.map(([name]) => name))
 let previous

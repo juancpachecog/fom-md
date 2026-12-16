@@ -31,7 +31,7 @@ import './admin-vehiculos.css'
 
 const SENALES = [
   { v: 'todas', t: 'Todas' },
-  { v: 'reportando', t: 'Con señal' },
+  { v: 'en_marcha', t: 'En marcha' }, { v: 'parada', t: 'Detenido' },
   { v: 'sin_senal', t: 'Sin señal' },
 ]
 const POR_PAGINA = 60
@@ -67,14 +67,13 @@ export default function AdminVehiculos() {
     const filtradas = todos.filter((v) =>
       (!empresaId || v.empresaId === empresaId) &&
       (!tipo || v.tipo === tipo) &&
-      (senal === 'todas' || (senal === 'reportando' ? reportando(v, ahora) : !reportando(v, ahora))) &&
+      (senal === 'todas' || (estadoSenal(v, ahora).marcha ?? 'sin_senal') === senal) &&
       (!texto || [v.alias, v.placa, v.numero, v.marca, v.modelo, v.empresaNombre, v.conductorNombre].join(' ').toLowerCase().includes(texto)))
     // Las sin señal, de más tiempo callada a menos, en los puestos que ya ocupaban.
     return ordenarSinSenal(filtradas, (v) => !reportando(v, ahora), ahora)
   }, [todos, q, empresaId, tipo, senal, ahora])
 
   const conEmpresas = new Set(todos.map((v) => v.empresaId)).size
-  const vivas = todos.filter((v) => reportando(v, ahora)).length
 
   async function abrirExpediente(v) {
     if (abriendo) return
@@ -122,7 +121,7 @@ export default function AdminVehiculos() {
               {tipos.map(t => <option key={t} value={t}>{etiqueta('vehiculo_tipo', t)}</option>)}
             </select></label>
             <label>Señal<select value={senal} onChange={e => { setSenal(e.target.value); setMostrar(POR_PAGINA) }}>
-              {SENALES.map(s => <option key={s.v} value={s.v}>{s.t} ({s.v === 'todas' ? todos.length : s.v === 'reportando' ? vivas : todos.length - vivas})</option>)}
+              {SENALES.map(s => <option key={s.v} value={s.v}>{s.t} ({s.v === 'todas' ? todos.length : todos.filter(v => (estadoSenal(v, ahora).marcha ?? 'sin_senal') === s.v).length})</option>)}
             </select></label>
           </div>
         </div>

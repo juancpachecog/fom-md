@@ -76,7 +76,7 @@ function FichaControl({ v, estado, descripcion, ubicacion, conductor, extras, pu
     </div>
     <details className="fc-detalles">
       <summary><span>Datos de la unidad</span><span aria-label={v.km == null ? undefined : `Odómetro, ${f.km(v.km)}`}>{v.km == null ? 'Sin odómetro' : f.km(v.km)}</span><Icono nombre="volver" tam={15} /></summary>
-      <dl>{[['GPS', s.clave === 'reportando' ? 'Con señal' : s.texto], ...extras].map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}</dl>
+      <dl>{[['GPS', s.etiqueta], ...extras].map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}</dl>
     </details>
   </article>
 }
@@ -166,7 +166,7 @@ export default function FichaUnidad({ unidad, variante = 'panel', conCabecera = 
     <FotoUnidad key={v.id} unidad={v} puedeEditar={puedeEditar} />
     {estado.clave !== 'reportando' && s.velocidadKmh != null && <div className="fleet-speed"><Icono nombre="velocidad" tam={25} /><strong>{f.numero(s.velocidadKmh)}<small> km/h</small></strong></div>}
     <dl className="fleet-facts">{filas.map(([icono, etiqueta, valor]) => <div key={etiqueta}><Icono nombre={icono} tam={19} /><div><dt>{etiqueta}</dt><dd>{valor}</dd></div></div>)}</dl>
-    <dl className="fleet-metrics"><div><Icono nombre="mapa" tam={22} /><div><dt>Odómetro</dt><dd>{v.km == null ? 'Sin dato' : f.km(v.km)}</dd></div></div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 8a15 15 0 0 1 18 0M6 12a10 10 0 0 1 12 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg><div><dt>GPS</dt><dd>{s.clave === 'reportando' ? 'Con señal' : s.texto}</dd></div></div></dl>
+    <dl className="fleet-metrics"><div><Icono nombre="mapa" tam={22} /><div><dt>Odómetro</dt><dd>{v.km == null ? 'Sin dato' : f.km(v.km)}</dd></div></div><div><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="M3 8a15 15 0 0 1 18 0M6 12a10 10 0 0 1 12 0M9 16a5 5 0 0 1 6 0"/><circle cx="12" cy="20" r="1" fill="currentColor" stroke="none"/></svg><div><dt>GPS</dt><dd>{s.etiqueta}</dd></div></div></dl>
     {extras.length > 0 && <details className="fleet-extra"><summary>Más información</summary><dl>{extras.map(([k, val]) => <div key={k}><dt>{k}</dt><dd>{val}</dd></div>)}</dl></details>}
     {/* Lo que el módulo agrega dentro de la parte que se desplaza (Mi mapa: «Manejo brusco»). */}
     {children}

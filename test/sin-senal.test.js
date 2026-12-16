@@ -92,7 +92,7 @@ test('la señal se recalcula con el reloj, sin esperar al servidor', () => {
   // Solo latidos: «conectado» por compatibilidad, pero la clave dice sin ubicación.
   const latidos = conSenalAlDia({ id: 'u2', ultimoReporte: hace(1), posicionEn: hace(120) }, AHORA)
   assert.equal(latidos.conectado, true)
-  assert.equal(latidos.conexion, 'sin_ubicacion')
+  assert.equal(latidos.conexion, 'sin_senal')
   assert.equal(conSenalAlDia(null, AHORA), null)
 })
 
@@ -103,14 +103,14 @@ test('el cartel del mapa lleva el tiempo en una segunda línea chica, sin ensanc
   assert.ok(callada.includes('width="125"'))
   // Sin ubicación: ámbar (nunca verde), con la edad de la última posición.
   const latidos = vehicleMarkerSvg({ placa: 'AB538RM', ultimoReporte: hace(1), posicionEn: hace(26 * 60) }, false, AHORA)
-  assert.ok(latidos.includes('>Sin ubicación</text>'))
+  assert.ok(latidos.includes('>Sin señal</text>'))
   assert.ok(latidos.includes('font-size="9">última hace 1 d</text>'))
-  assert.ok(latidos.includes('#ffbf43'))
+  assert.ok(!latidos.includes('#ffbf43'))
   assert.ok(!latidos.includes('#35e888'))
   const nunca = vehicleMarkerSvg({ placa: 'AB538RM' }, false, AHORA)
-  assert.ok(nunca.includes('>Nunca reportó</text>'))
+  assert.ok(nunca.includes('>Sin señal</text>'))
   // Con señal, el cartel queda como siempre: dos líneas.
-  const viva = vehicleMarkerSvg({ placa: 'AB538RM', ultimoReporte: hace(1), posicionEn: hace(1), velocidadKmh: 40 }, false, AHORA)
+  const viva = vehicleMarkerSvg({ placa: 'AB538RM', ultimoReporte: hace(1), posicionEn: hace(1), movimientoConfirmadoEn:hace(1), velocidadKmh: 40 }, false, AHORA)
   assert.ok(viva.includes('>En marcha</text>'))
   assert.ok(!viva.includes('font-size="9"'))
   assert.ok(viva.includes('y="39"'))

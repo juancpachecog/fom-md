@@ -1,11 +1,6 @@
 import { estadoSenal } from './sinSenal.js'
 
-/**
- * El estado que se muestra de una unidad: la señal de `estadoSenal` (sinSenal.js), y si reporta,
- * su marcha. Claves: 'en_marcha' (verde) | 'parada' | 'sin_ubicacion' (ámbar)
- * | 'sin_senal' | 'sin_gps' (grises). 'reportando' (verde) identifica señal y posición con marcha
- * desconocida. El encendido se muestra aparte como detalle.
- */
+/** Estado visible de flota: en_marcha, parada o sin_senal. */
 export function estadoUnidad(v, ahora = Date.now()) {
   const senal = estadoSenal(v, ahora)
   return { clave: senal.marcha ?? senal.clave, texto: senal.etiqueta, color: senal.color, tono: senal.tono, senal }

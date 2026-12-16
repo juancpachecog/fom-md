@@ -24,7 +24,7 @@ function FilaUnidad({ unidad: u, activa, elegir }) {
   const { marcha, velocidadKmh, etiqueta, hace } = u.senal
   const placa = u.placa || etiquetaUnidad(u)
   const modelo = [u.marca, u.modelo].filter(Boolean).join(' ') || u.alias
-  const estado = marcha === 'en_marcha' ? 'En marcha' : marcha === 'parada' ? 'Detenida' : etiqueta
+  const estado = marcha === 'en_marcha' ? 'En marcha' : marcha === 'parada' ? 'Detenido' : etiqueta
   return <li className="rt-unidad" data-estado={grupoResumen(u)} data-activa={activa}>
     <button type="button" className="rt-seleccion" onClick={elegir} aria-pressed={activa}>
       <span className="rt-foto"><MiniFoto unidad={u} ancho="100%" alto={48}><Icono nombre="camion" tam={30} /></MiniFoto></span>

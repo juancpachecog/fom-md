@@ -62,8 +62,8 @@ test('lastReportAt y lastPositionAt solo se leen al traducir la API', () => {
   assert.deepEqual(hallazgos, [], 'Las pantallas leen ultimoReporte y posicionEn, y la señal la decide estadoSenal')
 })
 
-test('una unidad está «Detenida», nunca «Detenido»', () => {
-  const hallazgos = buscar(/\bDetenido\b/u)
+test('la etiqueta de la flota es Detenido', () => {
+  const hallazgos = buscar(/parada: ['"]Detenida['"]/u)
   assert.deepEqual(hallazgos, [])
 })
 
@@ -86,17 +86,17 @@ test('las constantes son las del servidor y la app', () => {
   assert.equal(VEL_MARCHA_KMH, 3)
 })
 
-test('el Camry: latidos frescos y la última posición de ayer → sin ubicación (ámbar)', () => {
+test('el Camry: latidos frescos y la última posición de ayer → Sin señal (gris)', () => {
   const camry = { id: 'camry', ultimoReporte: hace(0.5), posicionEn: hace(26 * 60), lat: 10.64, lng: -71.61, velocidadKmh: 0 }
   const s = estadoSenal(camry, AHORA)
-  assert.equal(s.clave, 'sin_ubicacion')
-  assert.equal(s.color, 'ambar')
-  assert.equal(s.texto, 'Sin ubicación · última hace 1 d')
+  assert.equal(s.clave, 'sin_senal')
+  assert.equal(s.color, 'gris')
+  assert.equal(s.texto, 'Sin señal')
   assert.equal(s.marcha, null)
   assert.equal(s.velocidadKmh, null)
-  assert.equal(estadoUnidad(camry, AHORA).clave, 'sin_ubicacion')
+  assert.equal(estadoUnidad(camry, AHORA).clave, 'sin_senal')
   // Sin ninguna posición: «nunca».
-  assert.equal(estadoSenal({ ultimoReporte: hace(1) }, AHORA).texto, 'Sin ubicación · nunca')
+  assert.equal(estadoSenal({ ultimoReporte: hace(1) }, AHORA).texto, 'Sin señal')
 })
 
 test('mensaje de hace 10 min → sin señal, aunque motionState diga en marcha', () => {
@@ -104,36 +104,35 @@ test('mensaje de hace 10 min → sin señal, aunque motionState diga en marcha',
   const s = estadoSenal(v, AHORA)
   assert.equal(s.clave, 'sin_senal')
   assert.equal(s.color, 'gris')
-  assert.equal(s.texto, 'Sin señal · hace 10 min')
+  assert.equal(s.texto, 'Sin señal')
   // Nunca marcha ni velocidad: son viejas.
   assert.equal(s.marcha, null)
   assert.equal(s.velocidadKmh, null)
   assert.equal(estadoUnidad(v, AHORA).clave, 'sin_senal')
 })
 
-test('nunca reportó → sin GPS (gris); sin equipo, «Sin GPS»', () => {
+test('sin posición o sin GPS aparece en gris', () => {
   const s = estadoSenal({ id: 'nueva' }, AHORA)
-  assert.equal(s.clave, 'sin_gps')
-  assert.equal(s.texto, 'Nunca reportó')
+  assert.equal(s.clave, 'sin_senal')
+  assert.equal(s.texto, 'Sin señal')
   assert.equal(s.color, 'gris')
-  assert.equal(estadoSenal({ sinGps: true }, AHORA).texto, 'Sin GPS')
+  assert.equal(estadoSenal({ sinGps: true }, AHORA).texto, 'Sin señal')
 })
 
-test('en marcha a 2 km/h → Detenida; desde 3 km/h o con motionState, En marcha', () => {
+test('solo hay marcha con confirmación vinculada a la posición vigente', () => {
   const alDia = { ultimoReporte: hace(1), posicionEn: hace(1) }
-  const lenta = estadoSenal({ ...alDia, velocidadKmh: 2 }, AHORA)
-  assert.equal(lenta.clave, 'reportando')
-  assert.equal(lenta.marcha, 'parada')
-  assert.equal(lenta.texto, 'Detenida')
-  assert.equal(lenta.color, 'ambar')
-  assert.equal(estadoSenal({ ...alDia, velocidadKmh: 3 }, AHORA).marcha, 'en_marcha')
-  assert.equal(estadoSenal({ ...alDia, estadoMarcha: 'en_marcha' }, AHORA).texto, 'En marcha')
-  // El encendido no es un estado.
-  assert.equal(estadoSenal({ ...alDia, ignition: true }, AHORA).texto, 'Reportando')
+  for (const extra of [{}, {velocidadKmh:65}, {ignition:true}, {estadoMarcha:'en_marcha'}, {movimientoConfirmadoEn:hace(2)}]) {
+    const s=estadoUnidad({...alDia,...extra},AHORA)
+    assert.deepEqual([s.clave,s.texto,s.color],['parada','Detenido','ambar'])
+  }
+  const unidad={...alDia,movimientoConfirmadoEn:hace(1)}
+  assert.equal(estadoUnidad(unidad,AHORA).clave,'en_marcha')
+  assert.equal(estadoUnidad(unidad,AHORA+SIN_SENAL_MS).clave,'sin_senal')
+  assert.equal(estadoUnidad({...unidad,posicionEn:hace(5)},AHORA).clave,'sin_senal')
 })
 
 test('la salida trae lo que necesitan las pantallas', () => {
-  const s = estadoSenal({ ultimoReporte: hace(2), posicionEn: hace(4), velocidadKmh: 40 }, AHORA)
+  const s = estadoSenal({ ultimoReporte: hace(2), posicionEn: hace(4), movimientoConfirmadoEn: hace(4), velocidadKmh: 40 }, AHORA)
   assert.deepEqual(
     { clave: s.clave, texto: s.texto, color: s.color, tono: s.tono, ultimoReporte: s.ultimoReporte, posicionEn: s.posicionEn, hace: s.hace, velocidadKmh: s.velocidadKmh },
     { clave: 'reportando', texto: 'En marcha', color: 'verde', tono: 'ok', ultimoReporte: hace(2), posicionEn: hace(4), hace: 'hace 2 min', velocidadKmh: 40 },

@@ -161,7 +161,7 @@ function puntosDeAtencion(m) {
   if (act.sinResolverAhora) puntos.push(['warn', `${act.sinResolverAhora} ${act.sinResolverAhora === 1 ? 'orden de trabajo sin resolver ahora' : 'órdenes de trabajo sin resolver ahora'}`, `En el período se crearon ${act.odts.length} ODT (antes ${ant.odts.length}); de ellas ${act.abiertas} siguen abiertas y ${act.revision} en revisión.`])
   const sinConductor = filasU.filter(f => !f.v.conductorPrincipalId)
   if (sinConductor.length) puntos.push(['warn', `${sinConductor.length} ${sinConductor.length === 1 ? 'unidad sin conductor asignado' : 'unidades sin conductor asignado'}`, `${lista(sinConductor.slice(0, 6).map(f => f.v.alias))}${sinConductor.length > 6 ? ' y otras' : ''}.`])
-  if (vista.sinDato) puntos.push(['warn', `${vista.sinDato} ${vista.sinDato === 1 ? 'unidad sin dato de marcha' : 'unidades sin dato de marcha'}`, 'El GPS no informó si estaba en marcha al generar el informe. Revisar el equipo.'])
+  if (vista.sinDato) puntos.push(['warn', `${vista.sinDato} ${vista.sinDato === 1 ? 'unidad sin señal' : 'unidades sin señal'}`, 'Falta una posición GPS reciente. Revisar el equipo.'])
   return puntos.slice(0, 6)
 }
 
@@ -188,7 +188,7 @@ function Resumen({ doc, n, s }) {
     <div><Sub titulo="Indicadores clave del período">▲ ▼ contra {doc.nombre.anteriorFechas}</Sub><div className="inf-kp3">{kps.map(k => <Kp key={k.etiqueta} {...k} />)}</div></div>
     <div className="inf-box gris inf-ahora">
       <span className="t">Vista actual · {fechaHoraVE(doc.generado)} · sin comparación</span>
-      <span className="f"><span><b>{vista.total}</b> unidades</span><span><i className="inf-dot m" /><b>{vista.enMarcha}</b> en marcha</span><span><i className="inf-dot d" /><b>{vista.detenidas}</b> detenidas</span><span><i className="inf-dot x" /><b>{vista.sinDato}</b> sin dato</span><span>Índice <b>{n0(vista.indice)}</b>/100</span></span>
+      <span className="f"><span><b>{vista.total}</b> unidades</span><span><i className="inf-dot m" /><b>{vista.enMarcha}</b> en marcha</span><span><i className="inf-dot d" /><b>{vista.detenidas}</b> detenidas</span><span><i className="inf-dot x" /><b>{vista.sinDato}</b> sin señal</span><span>Índice <b>{n0(vista.indice)}</b>/100</span></span>
     </div>
     <div>
       <Sub titulo="Puntos de atención">Ordenados por urgencia</Sub>
@@ -207,12 +207,12 @@ function Vehiculos({ doc, n, s }) {
     <div className="inf-box inf-dos">
       <div className="inf-col">
         <Sub titulo="Operación de la flota">Vista actual</Sub>
-        <div className="inf-marcha" role="img" aria-label={`${vista.enMarcha} en marcha, ${vista.detenidas} detenidas, ${vista.sinDato} sin dato`}>
+        <div className="inf-marcha" role="img" aria-label={`${vista.enMarcha} en marcha, ${vista.detenidas} detenidas, ${vista.sinDato} sin señal`}>
           {vista.enMarcha > 0 && <span className="m" style={{ flex: vista.enMarcha }}>{vista.enMarcha}</span>}
           {vista.detenidas > 0 && <span className="d inf-trama" style={{ flex: vista.detenidas }}><b>{vista.detenidas}</b></span>}
           {vista.sinDato > 0 && <span className="x" style={{ flex: vista.sinDato }}>{vista.sinDato}</span>}
         </div>
-        <div className="inf-leyenda"><span><i className="inf-dot m" />En marcha {vista.enMarcha}</span><span><i className="inf-dot d" />Detenidas {vista.detenidas}</span><span><i className="inf-dot x" />Sin dato {vista.sinDato}</span></div>
+        <div className="inf-leyenda"><span><i className="inf-dot m" />En marcha {vista.enMarcha}</span><span><i className="inf-dot d" />Detenido {vista.detenidas}</span><span><i className="inf-dot x" />Sin señal {vista.sinDato}</span></div>
         <p className="inf-lec"><b>Lectura:</b> {pct} % de la flota estaba en marcha al generar el informe.</p>
       </div>
       <div className="inf-col inf-datos">

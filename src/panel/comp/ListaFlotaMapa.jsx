@@ -26,7 +26,7 @@ export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSelecci
       const lugar = tienePunto ? u.ubicacionTexto || `${u.lat.toFixed(5)}, ${u.lng.toFixed(5)}` : ''
       const historica = s.clave === 'sin_senal' || s.clave === 'sin_ubicacion'
       const ubicacion = lugar ? (historica ? `Última ubicación · ${lugar}` : lugar) : 'Sin ubicación disponible'
-      const texto = s.marcha === 'parada' ? 'Detenida' : s.etiqueta
+      const texto = s.marcha === 'parada' ? 'Detenido' : s.etiqueta
       return <button key={u.id} type="button" aria-pressed={u.id === seleccionado}
         onClick={() => alSeleccionar(u.id)} title={[nombreUnidad(u), u.conductorNombre, s.texto, motor, ubicacion].filter(Boolean).join(' · ')}>
         <MiniFoto unidad={u} ancho="100%" alto={44}><Icono nombre="camion" tam={28} /></MiniFoto>
