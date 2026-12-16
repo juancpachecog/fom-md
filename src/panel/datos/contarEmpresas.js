@@ -8,7 +8,7 @@
 // ============================================================
 
 /** Las empresas de verdad: todas menos la cuenta de respaldo. */
-export const soloOperativas = (lista) => (lista ?? []).filter((e) => !e?.respaldo)
+export const soloOperativas = (lista) => (lista ?? []).filter((e) => !e?.respaldo && e?.estado !== 'archived')
 
 /** `{ operativas, activas, suspendidas }` de una lista de empresas. */
 export function contarEmpresas(lista) {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { pedir } from '../datos/api'
 import { entrarEmpresa } from '../auth'
 import { retirarRegistro, revisarRetirada } from '../datos/cicloDatos'
 import repo, { DIRECTORIO_REAL } from '../datos/repo'
@@ -72,7 +73,7 @@ export default function AdminEmpresas() {
   const { datos, estado, error, recargar } = useDatos(() => cargar('', ''), [])
   const lista = useMemo(() => (datos ?? []).filter(e =>
     (!tipo || e.tipo === tipo) &&
-    (!servicio || !e.respaldo && (servicio === 'activo' ? e.servicioActivo === true : e.servicioActivo === false)) &&
+    (servicio === 'archivo' ? e.estado === 'archived' : e.estado !== 'archived' && (!servicio || !e.respaldo && (servicio === 'activo' ? e.servicioActivo === true : e.servicioActivo === false))) &&
     (!q.trim() || [e.nombre, e.rif, e.contacto, e.email, e.telefono].some(v => String(v ?? '').toLocaleLowerCase().includes(q.trim().toLocaleLowerCase())))
   ), [datos, q, tipo, servicio])
 
@@ -104,6 +105,23 @@ export default function AdminEmpresas() {
     accion(() => repo.admin.empresas.setServicio(e.id, !e.servicioActivo, actor), `Servicio ${e.servicioActivo ? 'suspendido' : 'reactivado'} para ${e.nombre}.`)
   }
 
+  const borrar = e => accion(async () => {
+    if (!DIRECTORIO_REAL || e.respaldo || e.codigo === 'fom-operations') throw new Error('Empresa protegida.')
+    const base = '/api/v1/console/lifecycle/tenants/' + encodeURIComponent(e.id)
+    const plan = await pedir(base + '/empty-check', { empresaContexto: null })
+    if (!plan.canDelete) throw new Error(plan.message || 'La empresa tiene datos vinculados.')
+    if (plan.name !== e.nombre || !plan.revision) throw new Error('La empresa cambió. Actualiza el listado.')
+    if (!await confirmar({
+      titulo: 'Eliminar definitivamente',
+      texto: `¿Eliminar definitivamente «${e.nombre}»? Se verificó que está vacía. Esta acción no se puede deshacer desde el panel.`,
+      accion: 'Eliminar definitivamente', peligro: true,
+    })) return false
+    await pedir(base + '/delete-empty', { metodo: 'POST', empresaContexto: null,
+      cuerpo: { name: plan.name, revision: plan.revision } })
+    if ((await cargar('', '')).some(item => item.id === e.id)) throw new Error('No se verificó la eliminación. Actualiza antes de repetir.')
+    setSeleccionId(null)
+  }, `Se eliminó la empresa vacía «${e.nombre}».`)
+
   const eliminar = async (e) => {
     if (DIRECTORIO_REAL) {
       await accion(async () => {
@@ -111,9 +129,9 @@ export default function AdminEmpresas() {
         const previo = await revisarRetirada(e.id, item)
         if (!previo.canRetire) throw new Error(previo.message || 'Resuelve las dependencias antes de retirar la empresa.')
         if (!await confirmar({
-          titulo: 'Retirar empresa',
-          texto: `¿Retirar ${e.nombre} del uso operativo? Su historial se conservará. ${previo.message || ''}`,
-          accion: 'Retirar empresa',
+          titulo: 'Archivar empresa',
+          texto: `¿Archivar ${e.nombre}? Su historial se conservará. ${previo.message || ''}`,
+          accion: 'Archivar empresa',
           peligro: true,
         })) return false
         await retirarRegistro(e.id, { ...item, status: previo.currentStatus ?? item.status }, 'Retirada de empresa desde administración', crypto.randomUUID())
@@ -149,7 +167,7 @@ export default function AdminEmpresas() {
             setServicio={setServicio}
             ocupado={ocupado || entrando || estado !== 'ok'}
             alternarServicio={alternarServicio}
-            eliminar={eliminar}
+            eliminar={eliminar} borrar={borrar}
             abrirPredefinidas={setPredeDe}
             gestionar={gestionar}
             entrando={entrando}
@@ -168,7 +186,7 @@ export default function AdminEmpresas() {
   )
 }
 
-function Contenido({ nueva, aviso, confirmacion, fichaSecundaria, editar, lista, todas, q, setQ, tipo, setTipo, servicio, setServicio, ocupado, alternarServicio, eliminar, abrirPredefinidas, gestionar, entrando, seleccionId, setSeleccionId, subirLogo }) {
+function Contenido({ nueva, aviso, confirmacion, fichaSecundaria, editar, lista, todas, q, setQ, tipo, setTipo, servicio, setServicio, ocupado, alternarServicio, eliminar, borrar, abrirPredefinidas, gestionar, entrando, seleccionId, setSeleccionId, subirLogo }) {
   const modo = useVistaDirectorio('empresas')
   const movil = useEsMovil()
   const [filtrando,filtrar] = useState(false)
@@ -179,12 +197,12 @@ function Contenido({ nueva, aviso, confirmacion, fichaSecundaria, editar, lista,
     if (orden==='servicio' && a.servicioActivo!==b.servicioActivo) return Number(b.servicioActivo)-Number(a.servicioActivo)
     return a.nombre.localeCompare(b.nombre,'es',{numeric:true,sensitivity:'base'})
   })
-  const seleccion = todas.find(e => e.id === seleccionId)
+  const seleccion = lista.find(e => e.id === seleccionId)
   const operativas = soloOperativas(todas)
   const { activas, suspendidas } = contarEmpresas(todas)
   const deuda = operativas.length && operativas.every(e => Number.isFinite(e.deuda)) ? operativas.reduce((a, e) => a + e.deuda, 0) : null
   const limpiar = () => { setQ(''); setTipo(''); setServicio(''); ordenar('nombre') }
-  const fichaProps = { editar, subirLogo, ocupado, alternarServicio, eliminar, abrirPredefinidas, gestionar, entrando, vista, ver }
+  const fichaProps = { editar, subirLogo, ocupado, alternarServicio, eliminar, borrar, abrirPredefinidas, gestionar, entrando, vista, ver }
   const abrir = id => {setSeleccionId(id);ver('operacion')}
   const nFiltros = [tipo, servicio, orden !== 'nombre'].filter(Boolean).length
   return <>
@@ -202,7 +220,7 @@ function Contenido({ nueva, aviso, confirmacion, fichaSecundaria, editar, lista,
           {COMPANY_TIPO.map(t=><option key={t} value={t}>{etiqueta('company_tipo',t)} ({operativas.filter(e=>e.tipo===t).length})</option>)}
         </select></label>
         <label>Servicio<select value={servicio} onChange={ev=>setServicio(ev.target.value)}>
-          <option value="">Todos los estados</option><option value="activo">Activo ({activas})</option><option value="suspendido">Suspendido ({suspendidas})</option>
+          <option value="">Sin archivar</option><option value="activo">Activo ({activas})</option><option value="suspendido">Suspendido ({suspendidas})</option><option value="archivo">Archivadas ({todas.filter(e=>e.estado==='archived').length})</option>
         </select></label>
         <label>Ordenar empresas<select value={orden} onChange={ev=>ordenar(ev.target.value)}>
           <option value="nombre">Nombre A–Z</option><option value="recientes">Más recientes</option><option value="servicio">Activas primero</option>
@@ -242,7 +260,7 @@ function Contenido({ nueva, aviso, confirmacion, fichaSecundaria, editar, lista,
 }
 
 function EstadoEmpresa({empresa:e}) {
-  const estado=e.respaldo?'Respaldo':e.servicioActivo===true?'Activo':e.servicioActivo===false?'Suspendido':'Sin dato'
+  const estado=e.estado==='archived'?'Archivada':e.respaldo?'Respaldo':e.servicioActivo===true?'Activo':e.servicioActivo===false?'Suspendido':'Sin dato'
   return <span className="dir-estado" data-estado={estado}>{estado}</span>
 }
 
@@ -259,18 +277,19 @@ const DESTINOS = [
   ['alertas','alerta','Alertas'], ['seguridad','escudo','Eventos y SOS'], ['jornadas','reloj','Jornadas'], ['reportes','reporte','Reportes'],
 ]
 
-function FichaEmpresa({movil, editar, empresa:e, ocupado, alternarServicio, eliminar, abrirPredefinidas, gestionar, entrando, subirLogo, vista, ver}) {
-  const abierta = e.respaldo && vista==='gestion'?'datos':vista
+function FichaEmpresa({movil, editar, empresa:e, ocupado, alternarServicio, eliminar, borrar, abrirPredefinidas, gestionar, entrando, subirLogo, vista, ver}) {
+  const archivo = e.estado === 'archived'
+  const abierta = archivo && vista==='operacion'?'datos':e.respaldo && vista==='gestion'?'datos':vista
   return <div className="dir-detalle">
     <div className="dir-portada">
       <IdentidadEmpresa empresa={e}/>
       <div><EstadoEmpresa empresa={e}/><h2>{e.nombre}</h2><p>{[e.tipoEtiqueta||etiqueta('company_tipo',e.tipo),e.rif].filter(Boolean).join(' · ')}</p></div>
     </div>
-    <button type="button" className="pnl-btn primario emp-entrar" disabled={ocupado} onClick={()=>gestionar(e)}>
+    {!archivo && <button type="button" className="pnl-btn primario emp-entrar" disabled={ocupado} onClick={()=>gestionar(e)}>
       {entrando?'Comprobando acceso…':'Entrar a empresa'}<Icono nombre="flecha" tam={17}/>
-    </button>
+    </button>}
     <div className="dir-tabs" role="group" aria-label="Detalle de la empresa">
-      {[['operacion','Operación'],['datos','Datos'],['gestion','Administrar']].filter(([k])=>k!=='gestion'||!e.respaldo).map(([k,t])=>
+      {[['operacion','Operación'],['datos','Datos'],['gestion','Administrar']].filter(([k])=>(!archivo || k!=='operacion') && (k!=='gestion'||!e.respaldo)).map(([k,t])=>
         <button type="button" key={k} aria-pressed={k===abierta} onClick={()=>ver(k)}>{t}</button>)}
     </div>
     <div key={abierta} className="dir-contenido">
@@ -284,9 +303,14 @@ function FichaEmpresa({movil, editar, empresa:e, ocupado, alternarServicio, elim
       ['Usuarios',e.usuarios??'Sin dato'],['Vehículos',e.vehiculos??'Sin dato'],['Saldo',Number.isFinite(e.deuda)?f.moneda(e.deuda):'No disponible'],
       ['Alta',e.creadoEn?f.fecha(e.creadoEn):'Sin dato'],
     ].map(([label,value])=><div key={label}><dt>{label}</dt><dd>{value??'Sin registrar'}{value===''&&'Sin registrar'}</dd></div>)}</dl>
-      {!e.respaldo&&<button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>editar(e)}>Editar datos</button>}
+      {!archivo&&!e.respaldo&&<button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>editar(e)}>Editar datos</button>}
     </section>}
-    {abierta==='gestion' && !e.respaldo && <section className="emp-gestion"><h3>Administración</h3><button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>editar(e)}>Editar datos de la empresa</button><label className={`pnl-btn${ocupado ? ' deshabilitado' : ''}`}><Icono nombre="mas" tam={17} />Subir logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={ocupado} onChange={(ev) => { const a = ev.target.files?.[0]; ev.target.value = ''; if (a) subirLogo(e, a) }} /></label>{e.tipo === 'estandar' && <button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>abrirPredefinidas(e)}><Icono nombre="gente" tam={17} />Compañías asociadas</button>}<button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>alternarServicio(e)}><Icono nombre={e.servicioActivo ? 'reloj' : 'check'} tam={17} />{e.servicioActivo ? 'Suspender servicio' : 'Reactivar servicio'}</button><details><summary>Otras acciones</summary><p>La retirada comprueba las dependencias y conserva el historial.</p><button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={()=>eliminar(e)}>Retirar de operación</button><Link className="pnl-btn sutil" to={`/panel/admin/ciclo-datos?empresa=${encodeURIComponent(e.id)}`}>Retirada y limpieza de datos</Link></details></section>}
+    {abierta==='gestion' && !e.respaldo && <section className="emp-gestion"><h3>Administración</h3>{!archivo && <><button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>editar(e)}>Editar datos de la empresa</button><label className={`pnl-btn${ocupado ? ' deshabilitado' : ''}`}><Icono nombre="mas" tam={17} />Subir logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={ocupado} onChange={(ev) => { const a = ev.target.files?.[0]; ev.target.value = ''; if (a) subirLogo(e, a) }} /></label>{e.tipo === 'estandar' && <button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>abrirPredefinidas(e)}><Icono nombre="gente" tam={17} />Compañías asociadas</button>}<button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>alternarServicio(e)}><Icono nombre={e.servicioActivo ? 'reloj' : 'check'} tam={17} />{e.servicioActivo ? 'Suspender servicio' : 'Reactivar servicio'}</button><button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={()=>eliminar(e)}>Archivar</button></>}
+      {DIRECTORIO_REAL && e.codigo !== 'fom-operations' && <>
+        <p>Archivar conserva el historial. Solo se pueden eliminar empresas vacías, incluidas las de prueba sin registros asociados.</p>
+        <button type="button" className="pnl-btn sutil" style={{color:'var(--danger, #e45b58)'}} disabled={ocupado} onClick={()=>borrar(e)}>Eliminar definitivamente</button>
+      </>}
+      <Link className="pnl-btn sutil" to={`/panel/admin/ciclo-datos?empresa=${encodeURIComponent(e.id)}`}>Retirada y limpieza de datos</Link></section>}
     </div>
   </div>
 }

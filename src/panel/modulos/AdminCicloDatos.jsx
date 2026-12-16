@@ -195,7 +195,7 @@ export default function AdminCicloDatos() {
           <button key={clave} type="button" className="pnl-btn sutil" aria-pressed={vista === clave} onClick={() => setVista(clave)}>{texto}</button>
         ))}
       </div>
-      <section className="ciclo-seccion" hidden={vista !== 'registros'}><h2>Registros del ámbito</h2><p>Retirar conserva el historial. Marcar una prueba no la elimina.</p>
+      <section className="ciclo-seccion" hidden={vista !== 'registros'}><h2>Registros del ámbito</h2><p>Retirar conserva el historial. Para eliminar una empresa vacía, abre su ficha en Empresas → Administrar.</p>
         <div className="ciclo-filtros"><label>Tipo<select value={tipo} disabled={ocupado} onChange={e => setTipo(e.target.value)}><option value="all">Todos</option>{Object.entries(TIPOS_CICLO).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
           <label>Buscar<input value={q} maxLength={100} disabled={ocupado} onChange={e => setQ(e.target.value)} /></label></div>
         {candidatos.estado === 'error' ? <ErrorCarga error={candidatos.error} onReintentar={candidatos.recargar} /> : candidatos.estado === 'cargando' ? <Cargando /> : <>
@@ -208,7 +208,7 @@ export default function AdminCicloDatos() {
         <button type="button" className="pnl-btn" disabled={ocupado || accionesBloqueadas || ciclo.estado !== 'ok' || !seleccion.length || !motivoValido || !confirmarPruebas} onClick={acreditar}>{conjuntoId ? 'Agregar pruebas al conjunto seleccionado' : 'Acreditar conjunto de pruebas'}</button>
       </section>
       <section className="ciclo-seccion" hidden={vista !== 'pruebas'}><h2>Eliminar pruebas</h2><p>Revisa los registros acreditados y sus dependencias. Cada plan vence en 15 minutos.</p>
-        {PRESERVAR_TELEMETRIA && <p role="status">La eliminación está suspendida. Puedes revisar el impacto y consultar comprobantes.</p>}
+        {PRESERVAR_TELEMETRIA && <p role="status">La limpieza de conjuntos está suspendida. Para eliminar una empresa vacía, ve a Empresas → Administrar → Eliminar definitivamente.</p>}
         {ciclo.estado === 'error' ? <ErrorCarga error={ciclo.error} onReintentar={ciclo.recargar} /> : <><label className="ciclo-campo">Conjunto<select value={conjuntoId} disabled={ocupado} onChange={e => setConjuntoId(e.target.value)}><option value="">Selecciona un conjunto</option>{conjuntos.map(s => <option key={s.id} value={s.id}>{s.reason} · {s.entities.length} acreditados{s.cleanupStatus ? ` · ${estadoTrabajo(s.cleanupStatus)}` : ''}</option>)}</select></label>
           <button className="pnl-btn" disabled={ocupado || accionesBloqueadas || soloHistorico || !conjuntoId} onClick={revisar}>Revisar impacto</button></>}
         {plan && <div className="ciclo-plan"><p>{plan.message}</p>{(plan.counts ?? []).map(c => <p key={c.family}>{familia(c.family)}: {c.count}</p>)}{(plan.blockers ?? []).map((b, i) => <p key={i} role="alert">{familia(b.family)}: {b.reason || b.message || 'Revisa las dependencias del conjunto.'} ({b.count >= 501 ? '501 o más' : b.count})</p>)}

@@ -14,6 +14,9 @@ for (const filename of (await readdir(assets)).filter(name => /\.(js|css)$/.test
 }
 
 const expected = {
+  'AdminCicloDatos-BsO6IuZl.js': '60ec7931e7a62786fa94c3008435a96efeb06ca65ad886a9c2902470d25493f5',
+  'AdminEmpresas-062srpo1.js': 'f09fe4f8f54bc8db0b3c7db1c0d6783243074b58913ea138e2a45cd015335a28',
+  'contarEmpresas-DNNKmjgD.js': 'f66e6a9cb9e632c8ced35954e630eb87c76555d8950dca885091d44d2010dd29',
   'Resumen-B5J1jxUu.js': 'cdb46bfe44bcc638bed988fb9e93119e89f732c7fe92b37fbffe1adf9f266b68',
   'index.html': '00fdfe98d74b631aab209cec4d3fcaada6e3de716675bc4df0e2693075c846e1',
   'auth-DNy-f5hN.js': '20565bfb6763878939feb6a1cf5691ce880207a19bd42e61000f5c76d8c405e4',
@@ -150,6 +153,33 @@ adjust('routeDirections-1qDg73-9.js', [
 
 // Renombrar también los importadores mantiene dos grafos completos: las
 // pestañas abiertas pueden seguir cargando el release anterior por sus URLs.
+// Conserva los módulos publicados por MP y compila la ficha contra sus exportaciones fijadas.
+const { transform } = await import('esbuild')
+const companySource = await readFile(new URL('../src/panel/modulos/AdminEmpresas.jsx', import.meta.url), 'utf8')
+const companyImports = `
+import {a as useNavigate,r as hooks,I as Icono,L as Link} from "./index-CTd_Mdox.js";
+import {Q as pedir,b2 as textoDeError,aC as entrarEmpresa,b3 as subirLogoDeEmpresa,b4 as COMPANY_TIPO,t as etiqueta,aF as cantidad,aL as moneda,j as iniciales,aI as fecha,b5 as problemaDelResponsable,b6 as normalizarTelefono,aX as generarClaveTemporal,b7 as armarUsuarioResponsable} from "./auth-DNy-f5hN.js";
+import {r as revisarRetirada,a as retirarRegistro} from "./cicloDatos-BJlZ1K4a.js";
+import {u as useSesion,b as useDatos,f as Cargando,E as ErrorCarga,r as repo,aC as DIRECTORIO_REAL,J as Buscador,V as Vacio,M as Modal,ac as Campo} from "./fleet-map-50ooM-st.js";
+import {s as soloOperativas,c as contarEmpresas} from "./contarEmpresas-DNNKmjgD.js";
+import {b as useConfirmar,d as useEsMovil,L as LogoEmpresa} from "./Consola-CTjiSX6T.js";
+import {u as useVistaDirectorio,V as VistaDirectorio} from "./VistaDirectorio-BsZFAJnO.js";
+const {useEffect,useMemo,useState}=hooks, f={cantidad,moneda,iniciales,fecha};
+`
+const startCompany = companySource.indexOf('function cargar(')
+if (startCompany < 0) throw new Error('Falta el directorio de empresas')
+const company = await transform(companyImports + companySource.slice(startCompany), {
+  loader:'jsx', jsx:'automatic', format:'esm', minify:true, target:'es2020',
+})
+const component = company.code.replace(/import\{([^}]+)\}from"react\/jsx-runtime";/u, (_, items) =>
+  'import {j as jsx} from "./index-CTd_Mdox.js";const {' + items.replaceAll(' as ', ':') + '}=jsx;')
+if (component.includes('react/jsx-runtime') || !component.includes('=jsx;')) throw new Error('JSX incompatible')
+prepared.set('AdminEmpresas-062srpo1.js',component)
+adjust('contarEmpresas-DNNKmjgD.js', [['!(s!=null&&s.respaldo)', '!(s!=null&&s.respaldo)&&s?.estado!=="archived"']])
+adjust('AdminCicloDatos-BsO6IuZl.js', [
+  ['La eliminación está suspendida. Puedes revisar el impacto y consultar comprobantes.', 'La limpieza de conjuntos está suspendida. Para eliminar una empresa vacía, ve a Empresas → Administrar → Eliminar definitivamente.'],
+  ['Retirar conserva el historial. Marcar una prueba no la elimina.', 'Retirar conserva el historial. Para eliminar una empresa vacía, abre su ficha en Empresas → Administrar.'],
+])
 const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
 const affected = new Set(changed.map(([name]) => name))
 let previous
