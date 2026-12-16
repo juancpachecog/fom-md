@@ -1,3 +1,4 @@
+import { conPosicionPorRecepcion } from './posicionMapa.js'
 // ============================================================
 // VEHÍCULOS DE TODAS LAS EMPRESAS (Administrador FOM)
 // ------------------------------------------------------------
@@ -33,6 +34,8 @@ function comoFila(v, empresa) {
     km: v.odometerKm ?? null,
     ultimoReporte: v.lastReportAt ?? null,
     posicionEn: v.lastPositionAt ?? null,
+    movimientoConfirmadoEn: v.confirmedMotionAt ?? null,
+    recepcionMapa: v.mapReception,
     estadoMarcha: v.motionState === 'en_marcha' || v.motionState === 'parada' ? v.motionState : null,
     lat: v.latitude ?? null,
     lng: v.longitude ?? null,
@@ -42,8 +45,8 @@ function comoFila(v, empresa) {
 
 async function vehiculosDeEmpresa(empresa) {
   // Todas las páginas: la primera dice el total y las demás se piden a la vez.
-  const r = await leerTodasLasPaginas((desplazamiento, limite) => api.vehiculos({ enteId: empresa.id, limite, desplazamiento }))
-  const lista = r.items.map((v) => comoFila(v, empresa))
+  const r = await leerTodasLasPaginas((desplazamiento, limite) => api.vehiculos({ posicionMapa: true, enteId: empresa.id, limite, desplazamiento }))
+  const lista = r.items.map((v) => conPosicionPorRecepcion(comoFila(v, empresa)))
   // El conductor principal no es imprescindible: si su lectura falla, la unidad sale igual,
   // pero marcada (`conductoresFallo`): sin avisar, toda la flota salía «Sin conductor».
   // También todas las páginas: con más de 200 asignaciones, las últimas unidades salían sin conductor.
@@ -76,7 +79,7 @@ export async function vehiculosDeLaPlataforma() {
       fallidas: [],
       conductoresFallo: [],
       vehiculos: vs.map((v) => ({
-        ...comoFila({ id: v.id, alias: v.alias, plate: v.placa, fleetNumber: v.numero, make: v.marca, model: v.modelo, modelYear: v.anio, vehicleType: v.tipo, status: v.estado, areaName: v.areaNombre, speedKph: v.velocidadKmh, odometerKm: v.km, lastReportAt: v.ultimoReporte, lastPositionAt: v.posicionEn, motionState: v.estadoMarcha, latitude: v.lat, longitude: v.lng }, empresa),
+        ...comoFila({ id: v.id, alias: v.alias, plate: v.placa, fleetNumber: v.numero, make: v.marca, model: v.modelo, modelYear: v.anio, vehicleType: v.tipo, status: v.estado, areaName: v.areaNombre, speedKph: v.velocidadKmh, odometerKm: v.km, lastReportAt: v.ultimoReporte, lastPositionAt: v.posicionEn, confirmedMotionAt: v.movimientoConfirmadoEn, motionState: v.estadoMarcha, latitude: v.lat, longitude: v.lng }, empresa),
         conductorNombre: v.conductorNombre && v.conductorNombre !== 'Sin asignar' ? v.conductorNombre : null,
       })),
     }

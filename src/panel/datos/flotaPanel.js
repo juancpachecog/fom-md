@@ -1,6 +1,6 @@
 import { estadoUnidad } from './estadoUnidad.js'
 
-const estados = ['en_marcha', 'parada', 'sin_senal', 'sin_ubicacion', 'sin_gps', 'reportando']
+const estados = ['en_marcha', 'parada', 'sin_senal']
 
 // Se respeta la misma instantánea de señal que ya usa la lista para pintar cada unidad.
 function claveDe(unidad) {
@@ -47,8 +47,8 @@ export function resumenFlota(unidades) {
 
 export const ESTADOS_RESUMEN = [
   { id: 'en_marcha', estilo: 'marcha', nombre: 'En marcha', clave: 'enMarcha' },
-  { id: 'parada', estilo: 'parada', nombre: 'Detenidas', clave: 'detenidas' },
-  { id: 'sin_reporte', estilo: 'sin', nombre: 'Sin reporte', clave: 'sinReportar' },
+  { id: 'parada', estilo: 'parada', nombre: 'Detenido', clave: 'detenidas' },
+  { id: 'sin_reporte', estilo: 'sin', nombre: 'Sin señal', clave: 'sinReportar' },
 ]
 
 export function grupoResumen(unidad) {

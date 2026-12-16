@@ -8,16 +8,17 @@ test('GPS sin señal prevalece sobre la última velocidad y el encendido', () =>
   const hace = (min) => new Date(ahora - min * 60_000).toISOString()
   const alDia = { ultimoReporte: hace(1), posicionEn: hace(1) }
   assert.equal(estadoUnidad({ ultimoReporte: hace(10), posicionEn: hace(10), ignition: true, velocidadKmh: 54 }, ahora).clave, 'sin_senal')
-  assert.equal(estadoUnidad({ ...alDia }, ahora).clave, 'reportando')
-  assert.equal(estadoUnidad({ ...alDia }, ahora).texto, 'Reportando')
-  assert.equal(estadoUnidad({ ...alDia }, ahora).color, 'verde')
-  assert.equal(estadoUnidad({ ...alDia, estadoMarcha: 'parada' }, ahora).texto, 'Detenida')
-  assert.equal(estadoUnidad({ ...alDia, estadoMarcha: 'en_marcha' }, ahora).texto, 'En marcha')
+  assert.equal(estadoUnidad({ ...alDia }, ahora).clave, 'parada')
+  assert.equal(estadoUnidad({ ...alDia }, ahora).texto, 'Detenido')
+  assert.equal(estadoUnidad({ ...alDia }, ahora).color, 'ambar')
+  assert.equal(estadoUnidad({ ...alDia, estadoMarcha: 'parada' }, ahora).texto, 'Detenido')
+  assert.equal(estadoUnidad({ ...alDia, estadoMarcha: 'en_marcha' }, ahora).texto, 'Detenido')
   assert.equal(estadoUnidad({ ...alDia, velocidadKmh: 0 }, ahora).color, 'ambar')
-  assert.equal(estadoUnidad({ ...alDia, velocidadKmh: 54 }, ahora).clave, 'en_marcha')
+  assert.equal(estadoUnidad({ ...alDia, velocidadKmh: 54 }, ahora).clave, 'parada')
+  assert.equal(estadoUnidad({ ...alDia, movimientoConfirmadoEn: alDia.posicionEn }, ahora).clave, 'en_marcha')
   // El encendido no confirma la marcha.
-  assert.equal(estadoUnidad({ ...alDia, ignition: true }, ahora).texto, 'Reportando')
-  assert.equal(estadoUnidad({ ...alDia, ignition: false }, ahora).texto, 'Reportando')
+  assert.equal(estadoUnidad({ ...alDia, ignition: true }, ahora).texto, 'Detenido')
+  assert.equal(estadoUnidad({ ...alDia, ignition: false }, ahora).texto, 'Detenido')
 })
 
 test('marcadores no ejecutan placas como HTML y no inventan rumbo', () => {

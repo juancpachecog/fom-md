@@ -174,13 +174,18 @@ export function senalDe(equipo, ahora = Date.now(), unidad = equipo?.unidad ?? n
     const s = estadoSenal(unidad ?? {
       ultimoReporte: ultimo, posicionEn: equipo.posicionEn, recepcionGpsAt: ultimo,
     }, ahora)
+    // El inventario diagnostica la comunicación física aun sin una ubicación útil.
+    if (s.clave === 'sin_senal' && transmitiendo(s.ultimoReporte, ahora)) {
+      const edad = s.posicionEn ? 'última ' + haceCuanto(s.posicionEn, ahora) : 'nunca'
+      return { clave:'con', tono:'warn', texto:'Sin ubicación · ' + edad, ubicacionPendiente:true }
+    }
     if (s.clave === 'reportando' || s.clave === 'sin_ubicacion') {
       const texto = s.clave === 'sin_ubicacion' ? s.texto : `Con señal · ${s.hace}`
       return s.clave === 'sin_ubicacion'
         ? { clave: 'con', tono: 'warn', texto, ubicacionPendiente: true }
         : { clave: 'con', tono: 'ok', texto }
     }
-    return { clave: 'sin', tono: 'bad', texto: s.clave === 'sin_gps' ? 'Nunca reportó' : s.texto }
+    return { clave: 'sin', tono: 'bad', texto: s.ultimoReporte ? 'Sin señal · ' + s.hace : 'Nunca reportó' }
   }
   if (ultimo) return { clave: 'probado', tono: 'mute', texto: `Probado · ${haceCuanto(ultimo, ahora)}` }
   return { clave: 'nunca', tono: 'mute', texto: 'Nunca reportó' }

@@ -108,7 +108,7 @@ test('reportes: hay km y eventos del período y del anterior (mes actual contra 
   for (const s of desde21) assert.ok(desde51.find((x) => x.id === s.id).km > s.km)
 })
 
-test('mi unidad: la del conductor de la demo va en marcha y reportando, también minutos después', async () => {
+test('mi unidad: la del conductor de la demo sin desplazamiento verificado se muestra detenida, también minutos después', async () => {
   const { repo, estadoSenal } = await cargar()
   const unidadDe = async () => {
     const asignacion = (await repo.conductores()).find((a) => a.id === 'usr-002')
@@ -117,7 +117,7 @@ test('mi unidad: la del conductor de la demo va en marcha y reportando, también
   const ahora = await unidadDe()
   // La regla única (estadoSenal): reportando y en marcha.
   assert.equal(estadoSenal(ahora).clave, 'reportando')
-  assert.equal(estadoSenal(ahora).marcha, 'en_marcha')
+  assert.equal(estadoSenal(ahora).marcha, 'parada')
   const original = Date.now
   try {
     const t0 = original()
@@ -145,7 +145,7 @@ test('vehículos: mismos contadores que el Resumen y toda la flota con GPS con s
   // Las tres unidades sin equipo dicen «Sin GPS»; el resto, con señal al día.
   const sinGps = lista.filter((v) => !v.gps)
   assert.equal(sinGps.length, 3)
-  assert.ok(sinGps.every((v) => estadoSenal(v).clave === 'sin_gps' && estadoSenal(v).texto === 'Sin GPS'))
+  assert.ok(sinGps.every((v) => estadoSenal(v).clave === 'sin_senal' && estadoSenal(v).texto === 'Sin señal'))
   assert.ok(lista.filter((v) => v.gps).every((v) => estadoSenal(v).clave === 'reportando'), 'ninguna unidad con GPS sale «Sin señal»')
 })
 

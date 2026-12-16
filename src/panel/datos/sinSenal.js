@@ -1,5 +1,5 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react'
-import { COLOR, ETIQUETA } from './catalogos.js'
+import { COLOR } from './catalogos.js'
 import { fechaCorta, fechaHora } from './formato.js'
 import { registrarCorte } from './avisosSinSenal.js'
 
@@ -78,44 +78,25 @@ export function soloRecepcion(v, ahora = Date.now()) {
   return Boolean(fechaValida(v?.recepcionGpsAt)) && msSinReportar(v?.posicionEn, ahora) >= SIN_SENAL_MS
 }
 
-/**
- * LA REGLA. Cuatro estados, en este orden:
- *   sin_gps       → nunca reportó (o no tiene equipo). Gris.
- *   sin_senal     → el último mensaje tiene 5 min o más. Gris. Sin marcha ni velocidad: son viejas.
- *   sin_ubicacion → hay mensajes, pero la última posición falta o tiene 30 min o más. Ámbar.
- *                   Si lo único al día es la recepción del equipo (`soloRecepcion`), basta con
- *                   que la posición tenga 5 min: la trama no confirma dónde está ni si se mueve.
- *   reportando    → mensaje y posición recientes. Verde. Solo aquí hay marcha:
- *                   Con velocidad o estado de marcha medido se indica si se mueve.
- *                   Si faltan ambos, el GPS reporta posición pero no confirma la marcha.
- *
- * Devuelve { clave, etiqueta, texto, color, tono, ultimoReporte, posicionEn, hace, marcha, velocidadKmh }.
- * `etiqueta` es el nombre corto («Sin señal»); `texto`, el de la pastilla («Sin señal · hace 12 min»).
- */
+/** La conexión queda como dato interno. La marcha solo se confirma para la posición visible. */
 export function estadoSenal(v, ahora = Date.now()) {
   const ultimoReporte = fechaValida(v?.ultimoReporte)
   const posicionEn = fechaValida(v?.posicionEn)
   const hace = haceCuanto(ultimoReporte, ahora)
   const base = { ultimoReporte, posicionEn, hace, marcha: null, velocidadKmh: null }
-  const pinta = (clave, etiqueta, texto = etiqueta) =>
-    ({ ...base, clave, etiqueta, texto, color: COLOR.conexion[clave], tono: TONO[COLOR.conexion[clave]] })
-
-  if (!ultimoReporte) return pinta('sin_gps', v?.sinGps === true ? 'Sin GPS' : ETIQUETA.conexion.sin_gps)
-  if (msSinReportar(ultimoReporte, ahora) >= SIN_SENAL_MS) {
-    return pinta('sin_senal', ETIQUETA.conexion.sin_senal, `${ETIQUETA.conexion.sin_senal} · ${hace}`)
+  const vigente = fecha => fecha && new Date(fecha).getTime() <= ahora &&
+    msSinReportar(fecha, ahora) < SIN_SENAL_MS
+  if (!vigente(ultimoReporte) || !vigente(posicionEn) || v?.sinGps === true) {
+    const color = COLOR.conexion.sin_senal
+    const edadPosicion = vigente(ultimoReporte) && posicionEn ? 'última ' + haceCuanto(posicionEn, ahora) : hace
+    return { ...base, edadPosicion, clave: 'sin_senal', etiqueta: 'Sin señal', texto: 'Sin señal', color, tono: TONO[color] }
   }
-  if (msSinReportar(posicionEn, ahora) >= SIN_UBICACION_MS || soloRecepcion(v, ahora)) {
-    const ultima = posicionEn ? `última ${haceCuanto(posicionEn, ahora)}` : 'nunca'
-    return pinta('sin_ubicacion', ETIQUETA.conexion.sin_ubicacion, `${ETIQUETA.conexion.sin_ubicacion} · ${ultima}`)
-  }
-  const vel = Number.isFinite(v?.velocidadKmh) && v.velocidadKmh >= 0 ? v.velocidadKmh : null
-  const marcha = vel != null
-    ? (vel >= VEL_MARCHA_KMH ? 'en_marcha' : 'parada')
-    : (Object.hasOwn(COLOR.marcha_estado, v?.estadoMarcha) ? v.estadoMarcha : null)
-  if (!marcha) return pinta('reportando', 'Reportando')
-  // Cuando hay marcha conocida, el ámbar distingue a una unidad detenida.
+  const marcha = v.movimientoConfirmadoEn &&
+    new Date(v.movimientoConfirmadoEn).getTime() === new Date(posicionEn).getTime() ? 'en_marcha' : 'parada'
+  const etiqueta = marcha === 'en_marcha' ? 'En marcha' : 'Detenido'
   const color = COLOR.marcha_estado[marcha]
-  return { ...pinta('reportando', ETIQUETA.marcha_estado[marcha]), color, tono: TONO[color], marcha, velocidadKmh: vel }
+  const velocidadKmh = Number.isFinite(v.velocidadKmh) && v.velocidadKmh >= 0 ? v.velocidadKmh : null
+  return { ...base, clave: 'reportando', etiqueta, texto: etiqueta, color, tono: TONO[color], marcha, velocidadKmh }
 }
 
 /** ¿Se ve la unidad callada o sin equipo? (gris en mapa y listas). */
@@ -138,7 +119,7 @@ export function textoMotor(ignition, senal, ahora = Date.now()) {
 export function conSenalAlDia(v, ahora = Date.now()) {
   if (!v) return v
   const senal = estadoSenal(v, ahora)
-  const conectado = senal.clave === 'reportando' || senal.clave === 'sin_ubicacion'
+  const conectado = transmitiendo(senal.ultimoReporte, ahora)
   const antes = v.senal
   if (antes && antes.clave === senal.clave && antes.marcha === senal.marcha && antes.ultimoReporte === senal.ultimoReporte
     && antes.posicionEn === senal.posicionEn && antes.velocidadKmh === senal.velocidadKmh
@@ -150,7 +131,7 @@ export function conSenalAlDia(v, ahora = Date.now()) {
 export function anotarCortes(lista, ahora = Date.now()) {
   for (const v of lista ?? []) {
     const s = estadoSenal(v, ahora)
-    if (s.clave === 'sin_senal') registrarCorte(v, new Date(s.ultimoReporte).getTime() + SIN_SENAL_MS, ahora)
+    if (s.ultimoReporte && !transmitiendo(s.ultimoReporte, ahora)) registrarCorte(v, new Date(s.ultimoReporte).getTime() + SIN_SENAL_MS, ahora)
   }
 }
 

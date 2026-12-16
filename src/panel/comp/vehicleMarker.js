@@ -18,7 +18,7 @@ export function vehicleMarkerSvg(vehicle, selected = false, ahora = Date.now()) 
   // el cartel no se ensancha, las tres líneas se aprietan dentro del mismo alto.
   const callada = status.clave === 'sin_senal' || status.clave === 'sin_ubicacion'
   const tiempo = !callada ? ''
-    : escapeXml(status.clave === 'sin_senal' ? status.senal.hace : status.senal.texto.split(' · ')[1])
+    : escapeXml(status.clave === 'sin_senal' ? (status.senal.edadPosicion || status.senal.hace) : status.senal.texto.split(' · ')[1])
   const color = COLORS[status.color]
   const accent = selected ? '#168fff' : color
   const heading = Number.isFinite(vehicle.rumbo) ? ((vehicle.rumbo % 360) + 360) % 360 : null

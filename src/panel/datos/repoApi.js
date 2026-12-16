@@ -97,6 +97,7 @@ function comoUnidad(v) {
     // cada pantalla, a la hora de ahora.
     ultimoReporte: v.lastReportAt ?? null,
     posicionEn: v.lastPositionAt ?? null,
+    movimientoConfirmadoEn: v.confirmedMotionAt ?? null,
     ...(v.mapReception ? { recepcionMapa: v.mapReception } : {}),
 
     // Sin respaldo todavía en la superficie de lectura.

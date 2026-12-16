@@ -73,7 +73,7 @@ function valorOrden(v, k) {
 
 
 // La misma distinción entre Sin GPS y Sin señal que en el Centro de control.
-const grupoEstado = v => v.senal?.marcha ?? v.senal?.clave ?? 'sin_gps'
+const grupoEstado = v => v.senal?.marcha ?? v.senal?.clave ?? 'sin_senal'
 /** Al ordenar por estado: primero las que van rodando, al final las calladas. */
 const RANGO_ESTADO = { en_marcha: 3, parada: 2, reportando: 1, sin_ubicacion: 1, sin_senal: 0, sin_gps: 0 }
 
@@ -199,11 +199,8 @@ export default function Flota({ vehiculos }) {
   const chipsEstado = [
     { v: 'todas', t: 'Todos los estados', n: porArea.length },
     { v: 'en_marcha', t: 'En marcha', n: porArea.filter((v) => grupoEstado(v) === 'en_marcha').length },
-    { v: 'parada', t: 'Detenidas', n: porArea.filter((v) => grupoEstado(v) === 'parada').length },
-    { v: 'sin_ubicacion', t: 'Sin ubicación', n: porArea.filter((v) => grupoEstado(v) === 'sin_ubicacion').length },
+    { v: 'parada', t: 'Detenido', n: porArea.filter((v) => grupoEstado(v) === 'parada').length },
     { v: 'sin_senal', t: 'Sin señal', n: porArea.filter((v) => grupoEstado(v) === 'sin_senal').length },
-    { v: 'sin_gps', t: 'Sin GPS', n: porArea.filter(v => grupoEstado(v) === 'sin_gps').length },
-    { v: 'reportando', t: 'Reportando', n: porArea.filter(v => grupoEstado(v) === 'reportando').length },
     { v: 'sin_conductor', t: 'Sin conductor', n: porArea.filter(v => !v.conductorPrincipalId).length },
     { v: 'atencion', t: 'Requieren atención', n: porArea.filter(requiereAtencion).length },
   ]

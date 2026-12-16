@@ -208,13 +208,13 @@ test('repositorio compartido rechaza lectura fallida y recupera recepción Meitr
   const sinGps = a.find(v => v.id === 'sin-gps')
   assert.equal(conGps.conectado, true)
   // La regla única: la recepción da señal, pero sin posición publicada es «Sin ubicación».
-  assert.equal(estadoSenal(conGps).clave, 'sin_ubicacion')
+  assert.equal(estadoSenal(conGps).clave, 'sin_senal')
   assert.equal(conGps.ultimoReporte, recibido)
   assert.equal(conGps.soloRecepcion, true)
   assert.equal(conGps.lat, null); assert.equal(conGps.lng, null)
   assert.equal(conGps.velocidadKmh, null); assert.equal(conGps.estadoMarcha, null)
   // Sin recepción, el repositorio no decide la señal: la decide estadoSenal (nunca reportó).
-  assert.equal(estadoSenal(sinGps).clave, 'sin_gps'); assert.equal(sinGps.ultimoReporte, null)
+  assert.equal(estadoSenal(sinGps).clave, 'sin_senal'); assert.equal(sinGps.ultimoReporte, null)
   assert.deepEqual(a, b)
   assert.equal(llamadas.filter(l => l.ruta === '/gps-devices').length, 2)
   assert.ok(llamadas.every(l => l.metodo === 'GET'))

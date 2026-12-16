@@ -12,7 +12,7 @@ const flota = [
 
 test('flota: cada unidad se cuenta en un único estado y el resumen cuadra con el mapa', () => {
   const grupos = agruparFlota(flota)
-  assert.deepEqual([...grupos.keys()], ['', 'en_marcha', 'parada', 'sin_senal', 'sin_ubicacion', 'sin_gps', 'reportando'])
+  assert.deepEqual([...grupos.keys()], ['', 'en_marcha', 'parada', 'sin_senal'])
   assert.deepEqual(grupos.get(''), flota)
   assert.deepEqual([...grupos.values()].slice(1).flat(), flota)
   assert.deepEqual(resumenFlota(flota), { total: 5, enMarcha: 1, detenidas: 1, sinReportar: 3 })
@@ -35,10 +35,10 @@ test('flota: el área y la búsqueda se aplican antes de contar, sin alterar el 
 test('flota: sin señal calculada se usa la regla de GPS, también con listas vacías', () => {
   const ahora = new Date().toISOString()
   const reciente = { ultimoReporte: ahora, posicionEn: ahora }
-  const unidades = [{ ...reciente, velocidadKmh: 3 }, { ...reciente, velocidadKmh: 2 }, { ...reciente, posicionEn: null }, {}, reciente]
-  assert.deepEqual(resumenFlota(unidades), { total: 5, enMarcha: 1, detenidas: 1, sinReportar: 3 })
-  assert.deepEqual(agruparFlota(unidades).get('sin_ubicacion'), [unidades[2]])
-  assert.deepEqual(agruparFlota(unidades).get('reportando'), [reciente])
+  const unidades = [{ ...reciente, movimientoConfirmadoEn: ahora, velocidadKmh: 3 }, { ...reciente, velocidadKmh: 2 }, { ...reciente, posicionEn: null }, {}, reciente]
+  assert.deepEqual(resumenFlota(unidades), { total: 5, enMarcha: 1, detenidas: 2, sinReportar: 2 })
+  assert.deepEqual(agruparFlota(unidades).get('sin_senal'), [unidades[2],unidades[3]])
+  assert.deepEqual(agruparFlota(unidades).get('parada'), [unidades[1],reciente])
   assert.deepEqual(resumenFlota([]), { total: 0, enMarcha: 0, detenidas: 0, sinReportar: 0 })
   assert.ok([...agruparFlota([]).values()].every(grupo => grupo.length === 0))
 })

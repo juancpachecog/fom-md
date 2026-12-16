@@ -5,16 +5,12 @@ import './EstadoFlota.css'
 /**
  * Los filtros de estado, con su cifra y su color. La clave es la de `estadoUnidad` (la regla única
  * de sinSenal.js) y el color sale del mismo catálogo que pinta el mapa: el chip ES la leyenda.
- * Las cuatro primeras siempre se ven; «Sin ubicación» y «Sin GPS», solo si hay alguna (o si están elegidas).
  */
 const ESTADOS = [
   { v: '', t: 'Todas', fijo: true },
   { v: 'en_marcha', t: 'En marcha', color: COLOR.marcha_estado.en_marcha, fijo: true },
-  { v: 'parada', t: 'Detenidas', color: COLOR.marcha_estado.parada, fijo: true },
+  { v: 'parada', t: 'Detenido', color: COLOR.marcha_estado.parada, fijo: true },
   { v: 'sin_senal', t: 'Sin señal', color: COLOR.conexion.sin_senal, fijo: true },
-  { v: 'sin_ubicacion', t: 'Sin ubicación', color: COLOR.conexion.sin_ubicacion },
-  { v: 'sin_gps', t: 'Sin GPS', color: COLOR.conexion.sin_gps },
-  { v: 'reportando', t: 'Reportando', color: COLOR.conexion.reportando },
 ]
 
 const TONOS_FLOTA = { verde: '#51dfab', ambar: '#ffbb69', gris: '#adb8cc' }
