@@ -80,11 +80,14 @@ export function soloRecepcion(v, ahora = Date.now()) {
 
 /** La conexión queda como dato interno. La marcha solo se confirma para la posición visible. */
 export function estadoSenal(v, ahora = Date.now()) {
+  // El tic suscrito dispara repintados. Una respuesta puede llegar entre dos tics.
+  // Validar contra el instante de lectura, conservando las horas explícitas de simulación.
+  if (ahora === horaDelReloj) ahora = Date.now()
   const ultimoReporte = fechaValida(v?.ultimoReporte)
   const posicionEn = fechaValida(v?.posicionEn)
   const hace = haceCuanto(ultimoReporte, ahora)
   const base = { ultimoReporte, posicionEn, hace, marcha: null, velocidadKmh: null }
-  const vigente = fecha => fecha && new Date(fecha).getTime() <= ahora &&
+  const vigente = fecha => fecha && new Date(fecha).getTime() <= ahora + 5_000 &&
     msSinReportar(fecha, ahora) < SIN_SENAL_MS
   if (!vigente(ultimoReporte) || !vigente(posicionEn) || v?.sinGps === true) {
     const color = COLOR.conexion.sin_senal
