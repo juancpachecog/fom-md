@@ -183,7 +183,7 @@ if (component.includes('react/jsx-runtime') || !component.includes('=jsx;')) thr
 prepared.set('AdminEmpresas-062srpo1.js',component)
 adjust('contarEmpresas-DNNKmjgD.js', [['!(s!=null&&s.respaldo)', '!(s!=null&&s.respaldo)&&s?.estado!=="archived"']])
 adjust('AdminCicloDatos-BsO6IuZl.js', [
-  ['La eliminación está suspendida. Puedes revisar el impacto y consultar comprobantes.', 'La limpieza de conjuntos está suspendida. Para eliminar una empresa vacía, ve a Empresas → Administrar → Eliminar definitivamente.'],
+  ['La eliminación está suspendida. Puedes revisar el impacto y consultar comprobantes.', 'La limpieza de conjuntos está suspendida. Para eliminar una empresa vacía, ve a Empresas → Administrar → Eliminar.'],
   ['Retirar conserva el historial. Marcar una prueba no la elimina.', 'Retirar conserva el historial. Para eliminar una empresa vacía, abre su ficha en Empresas → Administrar.'],
 ])
 // #886. Usar la regla de la aplicación también en los módulos publicados por MP.
