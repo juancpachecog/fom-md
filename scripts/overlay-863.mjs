@@ -14,6 +14,7 @@ for (const filename of (await readdir(assets)).filter(name => /\.(js|css)$/.test
 }
 
 const expected = {
+  'routeDirections-C-OMAZT9.css': 'd96c6d7388981602b2f3bfb4228c555b338a7057ba2d37850ce2fd498c385ada',
   'MiUnidad-C53NQ4tR.js': 'e284019cfe56eb623f7430241e1698aff44d5c24ef4c49a7309a5f2aadfc678b',
   'ExpedienteVehiculo-DuTqVhnI.js': 'd2cd61ca7ff1aec8068055b30e0b3ef52ead85ba374ffe60759d7de695a7a62e',
   'CatalogoUnidades-CaKiJtqw.js': 'd7e0c163a8d162a8db04a2a234974cb3983697741da285f827c3526989499a84',
@@ -303,6 +304,10 @@ estados('CentroControl-C-0LKt3u.js',[
   ['oe(a.unidad),ea({...a,clave:Date.now()})','ke.get("vista")==="ficha"?(oe(null),ea(null)):(oe(a.unidad),ea({...a,clave:Date.now()}))'],
 ])
 
+// #897. La posición del botón no indica que el recorrido esté abierto.
+adjust('routeDirections-C-OMAZT9.css', [
+  ['.ficha-control .fc-acciones>:first-child{', '.ficha-control .fc-acciones>[aria-pressed=true]{'],
+])
 const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
 const affected = new Set(changed.map(([name]) => name))
 let previous
