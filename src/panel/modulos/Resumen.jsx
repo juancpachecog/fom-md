@@ -109,7 +109,7 @@ function Escritorio({ grupos, unidades, visibles, seleccion, alSeleccionar, nume
           ruta.estado === 'cargando' ? 'Cargando recorrido…' : 'Sin recorrido reciente'}
       </div>}
       {seleccion && <div className="rs-lecturas">
-        {[['velocidad','Velocidad',velocidad == null ? '—' : f.velocidad(velocidad)],['mapa','Recorrido',distancia],['reloj','Última señal',seleccion.senal.hace?.replace(/^hace /,'') || '—']].map(([icono,titulo,valor])=>
+        {[['velocidad','Velocidad',velocidad == null ? '—' : f.velocidad(velocidad)],['mapa','Recorrido',distancia],['reloj',seleccion.senal.tiempoPosicion ? 'Última posición' : 'Última señal',(seleccion.senal.tiempoPosicion ?? seleccion.senal.hace)?.replace(/^hace /,'') || '—']].map(([icono,titulo,valor])=>
           <div key={titulo}><Icono nombre={icono} tam={21}/><div><small>{titulo}</small><b>{valor}</b></div></div>)}
       </div>}
     </section>

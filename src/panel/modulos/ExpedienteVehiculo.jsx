@@ -668,7 +668,7 @@ export default function ExpedienteVehiculo() {
                       { etiqueta: 'Estado', valor: senal.texto },
                       { etiqueta: 'Kilometraje', valor: f.km(v.km) },
                       { etiqueta: 'Ubicación', valor: v.ubicacionTexto || (Number.isFinite(v.lat) && Number.isFinite(v.lng) ? `${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}` : 'Sin posición') },
-                      { etiqueta: 'Último reporte', valor: senal.hace },
+                      { etiqueta: senal.tiempoPosicion ? 'Última posición' : 'Último reporte', valor: senal.tiempoPosicion ?? senal.hace },
                     ]}
                   />
                 </Tarjeta>

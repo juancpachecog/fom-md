@@ -91,8 +91,10 @@ export function estadoSenal(v, ahora = Date.now()) {
     msSinReportar(fecha, ahora) < SIN_SENAL_MS
   if (!vigente(ultimoReporte) || !vigente(posicionEn) || v?.sinGps === true) {
     const color = COLOR.conexion.sin_senal
-    const edadPosicion = vigente(ultimoReporte) && posicionEn ? 'última ' + haceCuanto(posicionEn, ahora) : hace
-    return { ...base, edadPosicion, clave: 'sin_senal', etiqueta: 'Sin señal', texto: 'Sin señal', color, tono: TONO[color] }
+    const tienePosicion = posicionEn && new Date(posicionEn).getTime() <= ahora + 5_000
+    const tiempoPosicion = tienePosicion ? haceCuanto(posicionEn, ahora) : 'Sin historial'
+    const edadPosicion = vigente(ultimoReporte) && tienePosicion ? 'última ' + tiempoPosicion : tiempoPosicion
+    return { ...base, edadPosicion, tiempoPosicion, clave: 'sin_senal', etiqueta: 'Sin señal', texto: 'Sin señal', color, tono: TONO[color] }
   }
   const marcha = v.movimientoConfirmadoEn &&
     new Date(v.movimientoConfirmadoEn).getTime() === new Date(posicionEn).getTime() ? 'en_marcha' : 'parada'
@@ -125,7 +127,7 @@ export function conSenalAlDia(v, ahora = Date.now()) {
   const conectado = transmitiendo(senal.ultimoReporte, ahora)
   const antes = v.senal
   if (antes && antes.clave === senal.clave && antes.marcha === senal.marcha && antes.ultimoReporte === senal.ultimoReporte
-    && antes.posicionEn === senal.posicionEn && antes.velocidadKmh === senal.velocidadKmh
+    && antes.posicionEn === senal.posicionEn && antes.tiempoPosicion === senal.tiempoPosicion && antes.velocidadKmh === senal.velocidadKmh
     && v.conectado === conectado && v.conexion === senal.clave) return v
   return { ...v, senal, conectado, conexion: senal.clave }
 }

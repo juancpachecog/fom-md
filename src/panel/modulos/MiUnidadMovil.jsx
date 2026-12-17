@@ -881,7 +881,7 @@ export default function MiUnidadMovil({ perfil, unidad: asignada, enMapa: enMapa
   const hayLectura = Boolean(senal?.ultimoReporte)
   const velocidad = senal?.velocidadKmh ?? null
   const vivo = hayLectura && lecturaVieja
-    ? { tipo: 'sin-conexion', hora: senal.hace }
+    ? { tipo: 'sin-conexion', hora: senal.tiempoPosicion ?? senal.hace }
     : !hayLectura ? null
       : senal.clave === 'reportando' ? { tipo: 'vivo' } : { tipo: 'sin-senal', texto: senal.etiqueta }
 

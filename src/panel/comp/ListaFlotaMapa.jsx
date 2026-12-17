@@ -34,7 +34,7 @@ export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSelecci
           <small>{[u.marca,u.modelo].filter(Boolean).join(' ') || nombreUnidad(u)}</small></span>
         <span className="lf-estado" data-color={s.color}>
           <span>{texto}</span>
-          {s.clave === 'sin_senal' ? <small>{s.hace}</small> :
+          {s.clave === 'sin_senal' ? <small title="Última posición válida">{s.tiempoPosicion}</small> :
             s.velocidadKmh != null && <strong>{numero(Math.round(s.velocidadKmh))} <small>km/h</small></strong>}
           {s.clave === 'reportando' && motor && <small>{motor}</small>}
         </span>
