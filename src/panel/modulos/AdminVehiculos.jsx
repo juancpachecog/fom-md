@@ -16,7 +16,7 @@ import { empresaPropia } from '../datos/instalarGps'
 import { Icono } from '../Iconos'
 import * as f from '../datos/formato'
 import { etiqueta } from '../datos/catalogos'
-import { esCallada, estadoSenal, ordenarSinSenal, textoUltimoReporte, useMinuto } from '../datos/sinSenal'
+import { esCallada, estadoSenal, ordenarSinSenal, useMinuto } from '../datos/sinSenal'
 import './admin-vehiculos.css'
 
 // ============================================================
@@ -183,7 +183,7 @@ export default function AdminVehiculos() {
                 <b>{seleccion.alias}</b>
                 <span>{seleccion.empresaNombre}</span>
                 <Tag color={estadoSenal(seleccion, ahora).color}>{estadoSenal(seleccion, ahora).texto}</Tag>
-                {estadoSenal(seleccion, ahora).clave === 'sin_senal' && <small className="av-ultimo">{textoUltimoReporte(seleccion.ultimoReporte)}</small>}
+                {estadoSenal(seleccion, ahora).clave === 'sin_senal' && <small className="av-ultimo">{estadoSenal(seleccion, ahora).tiempoPosicion}</small>}
               </div>
             </div>
             <Datos items={[

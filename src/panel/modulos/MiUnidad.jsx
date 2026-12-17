@@ -251,7 +251,7 @@ export default function MiUnidad() {
               {senal.etiqueta}
               {senal.ultimoReporte && <>
                 <span className="mu-estado-sep" aria-hidden="true">·</span>
-                <span className="mu-estado-nota">{`última señal ${senal.hace}`}</span>
+                <span className="mu-estado-nota">{`${senal.tiempoPosicion ? "última posición" : "última señal"} ${senal.tiempoPosicion ?? senal.hace}`}</span>
               </>}
             </div>
           </section>
@@ -281,7 +281,7 @@ export default function MiUnidad() {
             )}
             <div className="pnl-cifras" aria-label="Cifras de la unidad">
               <Cifra etiqueta="Estado" valor={senal.etiqueta} tono={reportando ? 'ok' : 'aviso'} />
-              <Cifra etiqueta="Última señal" valor={senal.hace} />
+              <Cifra etiqueta={senal.tiempoPosicion ? "Última posición" : "Última señal"} valor={senal.tiempoPosicion ?? senal.hace} />
               <Cifra etiqueta="Recorrido hoy" valor={kmHoy != null ? `${kmHoy.toFixed(kmHoy < 10 ? 1 : 0).replace('.', ',')} km` : '—'} />
               <Cifra etiqueta="Posición" valor={posicion ?? '—'} />
             </div>

@@ -129,3 +129,16 @@ test('una actualización entre tics no interrumpe la señal de la flota', async 
     assert.equal(actualizar({ ...unidad, posicionEn: hace(-10) }, AHORA).senal.clave, 'sin_senal')
   }
 })
+
+test('Sin señal muestra la edad de la posición y mantiene separada la comunicación', () => {
+  const reciente = hace(31 / 60)
+  const sin = conSenalAlDia({ ultimoReporte: reciente, posicionEn: hace(17) }, AHORA)
+  assert.equal(sin.senal.hace, 'hace 31 s')
+  assert.equal(sin.senal.tiempoPosicion, 'hace 17 min')
+  assert.equal(conSenalAlDia(sin, AHORA + 60_000).senal.tiempoPosicion, 'hace 18 min')
+  assert.equal(conSenalAlDia({ ultimoReporte: hace(6), posicionEn: hace(25) }, AHORA).senal.tiempoPosicion, 'hace 25 min')
+  for (const posicionEn of [null, 'inválida', hace(-10)]) {
+    assert.equal(conSenalAlDia({ ultimoReporte: reciente, posicionEn }, AHORA).senal.tiempoPosicion, 'Sin historial')
+  }
+  assert.equal(conSenalAlDia({ ...sin, posicionEn: reciente }, AHORA).senal.tiempoPosicion, undefined)
+})

@@ -4,7 +4,7 @@ import { nombreUnidad } from '../datos/nombreUnidad'
 import * as f from '../datos/formato'
 import { Icono } from '../Iconos'
 import { estadoUnidad } from '../datos/estadoUnidad'
-import { soloRecepcion, textoMotor, textoUltimoReporte, useMinuto } from '../datos/sinSenal'
+import { soloRecepcion, textoMotor, useMinuto } from '../datos/sinSenal'
 import FotoUnidad from './FotoUnidad'
 import { AccesoSensoresGps } from './FuncionesGpsUnidad'
 import { PastillaConductor } from './ManejoConductor'
@@ -67,7 +67,7 @@ function FichaControl({ v, estado, descripcion, ubicacion, conductor, extras, pu
     </div>
     <div className="fc-ubicacion">
       <Icono nombre="pin" tam={19} />
-      <div><strong>{ubicacion}</strong><small>{s.clave === 'sin_ubicacion' ? s.texto : 'Última señal · ' + (s.hace || 'Sin reporte')}</small></div>
+      <div><strong>{ubicacion}</strong><small>{s.clave === 'sin_ubicacion' ? s.texto : s.tiempoPosicion ? 'Última posición · ' + s.tiempoPosicion : 'Última señal · ' + (s.hace || 'Sin reporte')}</small></div>
     </div>
     <div className="fc-persona">
       <span aria-hidden="true">{iniciales || <Icono nombre="gente" tam={17} />}</span>
@@ -86,7 +86,7 @@ function datosDe(v, s) {
   const filas = [
     ['Combustible', v.combustiblePct == null ? null : `${v.combustiblePct}%`],
     ['Aceite', v.aceitePct == null ? null : `${v.aceitePct}%`],
-    ['Última señal', s.ultimoReporte ? s.hace : null],
+    [s.tiempoPosicion ? 'Última posición' : 'Última señal', s.tiempoPosicion ?? (s.ultimoReporte ? s.hace : null)],
     ['Velocidad', s.velocidadKmh == null ? null : f.velocidad(s.velocidadKmh)],
     ['Odómetro', v.km == null ? null : f.km(v.km)],
     ['Conductor', v.conductorNombre && v.conductorNombre !== 'Sin asignar' ? v.conductorNombre : null],
@@ -116,17 +116,17 @@ export default function FichaUnidad({ unidad, variante = 'panel', conCabecera = 
   // La regla única (estadoSenal): la pastilla, la velocidad y el GPS dicen lo mismo que el mapa.
   const estado = estadoUnidad(v, ahora)
   const s = estado.senal
-  const ultimo = s.clave === 'sin_senal' ? textoUltimoReporte(s.ultimoReporte) : null
+  const ultimo = s.clave === 'sin_senal' ? 'Última posición válida · ' + s.tiempoPosicion : null
   // Lo que dice el servidor de la ubicación del Meitrack (location-status.js), si ya se pidió.
   const ubicacionGps = v.ubicacionGps ? locationStatus(v.ubicacionGps) : null
   const descripcion = [v.alias, [v.marca, v.modelo, v.anio].filter(Boolean).join(' ')].filter(Boolean).join(' · ')
   const conductor = v.conductorNombre && v.conductorNombre !== 'Sin asignar' ? v.conductorNombre : null
   const ubicacion = v.ubicacionTexto || (Number.isFinite(v.lat) && Number.isFinite(v.lng) ? `${v.lat.toFixed(5)}, ${v.lng.toFixed(5)}` : 'Sin posición disponible')
   const motor = textoMotor(v.ignition, s, ahora)
-  const extras = datosDe(v, s).filter(([k]) => !['Velocidad', 'Última señal', 'Conductor', 'Ubicación', 'Odómetro'].includes(k))
+  const extras = datosDe(v, s).filter(([k]) => !['Velocidad', 'Última señal', 'Última posición', 'Conductor', 'Ubicación', 'Odómetro'].includes(k))
   extras.unshift(['Motor', motor || 'Sin dato'])
   const filas = [
-    ['reloj', 'Última señal', s.hace],
+    ['reloj', s.tiempoPosicion ? 'Última posición' : 'Última señal', s.tiempoPosicion ?? s.hace],
     // El conductor actual con su pastilla de manejo (la del ranking guardado, sin una lectura por unidad).
     // Solo quien gestiona la empresa ve el ranking; al conductor le basta su tarjeta en Mi unidad.
     ['gente', 'Conductor', conductor

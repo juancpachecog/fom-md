@@ -14,6 +14,9 @@ for (const filename of (await readdir(assets)).filter(name => /\.(js|css)$/.test
 }
 
 const expected = {
+  'MiUnidad-C53NQ4tR.js': 'e284019cfe56eb623f7430241e1698aff44d5c24ef4c49a7309a5f2aadfc678b',
+  'ExpedienteVehiculo-DuTqVhnI.js': 'd2cd61ca7ff1aec8068055b30e0b3ef52ead85ba374ffe60759d7de695a7a62e',
+  'CatalogoUnidades-CaKiJtqw.js': 'd7e0c163a8d162a8db04a2a234974cb3983697741da285f827c3526989499a84',
   'flotaPanel-IhS9kfA9.js': 'eac811f63f8e7081454e9d1205ab1f373959e6f42a39f5941be7af738ce6707f',
   'AdminVehiculos-YPfbMZH0.js': 'ab4f1a038d952096a43a62cf729da6d58b693abeaebf9c25dc556dce451d46ac',
   'Reportes-C8oA5qE6.js': '35cc559598fddc3f129b4e0bfd8d7f13d78bbd44efc5e644e9290fe128278cdc',
@@ -241,6 +244,35 @@ estados('Reportes-C8oA5qE6.js',[
 prepared.set('Reportes-C8oA5qE6.js',prepared.get('Reportes-C8oA5qE6.js').replaceAll('sin dato de marcha','sin señal'))
 
 estados('flotaPanel-IhS9kfA9.js', [['["en_marcha","parada","sin_senal","sin_ubicacion","sin_gps","reportando"]','["en_marcha","parada","sin_senal"]']])
+// #893. El tiempo del estado corresponde a la posición, no al último mensaje.
+estados('auth-DNy-f5hN.js',[
+  ['r.posicionEn===n.posicionEn&&','r.posicionEn===n.posicionEn&&r.tiempoPosicion===n.tiempoPosicion&&'],
+])
+estados('ListaFlotaMapa-BoxfZ3jg.js',[
+  ['"small",{children:o.hace}', '"small",{title:"Última posición válida",children:o.tiempoPosicion}'],
+])
+estados('Resumen-B5J1jxUu.js',[
+  ['"Última señal",((R=e.senal.hace)', 'e.senal.tiempoPosicion?"Última posición":"Última señal",((R=e.senal.tiempoPosicion??e.senal.hace)'],
+])
+estados('AdminVehiculos-YPfbMZH0.js',[['he(r.ultimoReporte)','N(r,u).tiempoPosicion']])
+estados('CatalogoUnidades-CaKiJtqw.js',[
+  ['"dg-punto"}),r.texto]', '"dg-punto"}),r.texto,r.tiempoPosicion&&" · "+r.tiempoPosicion]'],
+])
+estados('routeDirections-1qDg73-9.js',[
+  ['de(k.ultimoReporte)','"Última posición válida · "+k.tiempoPosicion'],
+  ['"Última señal · "+(g.hace||"Sin reporte")','g.tiempoPosicion?"Última posición · "+g.tiempoPosicion:"Última señal · "+(g.hace||"Sin reporte")'],
+  ['"reloj","Última señal",k.hace','"reloj",k.tiempoPosicion?"Última posición":"Última señal",k.tiempoPosicion??k.hace'],
+  ['"Última señal",n.ultimoReporte?n.hace:null','n.tiempoPosicion?"Última posición":"Última señal",n.tiempoPosicion??(n.ultimoReporte?n.hace:null)'],
+  ['"Velocidad","Última señal","Conductor"','"Velocidad","Última señal","Última posición","Conductor"'],
+])
+estados('MiUnidad-C53NQ4tR.js',[
+  ['"sin-conexion",hora:E.hace','"sin-conexion",hora:E.tiempoPosicion??E.hace'],
+  ['"Última señal",h.hace||H','h.tiempoPosicion?"Última posición":"Última señal",h.tiempoPosicion||h.hace||H'],
+])
+estados('ExpedienteVehiculo-DuTqVhnI.js',[
+  ['etiqueta:"Último reporte",valor:S.hace','etiqueta:S.tiempoPosicion?"Última posición":"Último reporte",valor:S.tiempoPosicion??S.hace'],
+])
+
 const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
 const affected = new Set(changed.map(([name]) => name))
 let previous
