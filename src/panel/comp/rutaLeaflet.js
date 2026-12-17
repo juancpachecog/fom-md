@@ -93,7 +93,7 @@ export function pintarRuta(L, mapa, { viajes = [], paradas = [], color = '#349bf
   for (const parada of paradas) {
     limites.push([parada.lat, parada.lng])
     L.marker([parada.lat, parada.lng], {
-      icon: icono(L, pin('parada', 'P', f.duracion(parada.minutos)), 100),
+      icon: icono(L, pin('parada', parada.etiqueta ?? 'P', f.duracion(parada.minutos)), 100),
       zIndexOffset: 300,
     })
       .bindPopup(
@@ -102,6 +102,7 @@ export function pintarRuta(L, mapa, { viajes = [], paradas = [], color = '#349bf
           `<span>${esc(f.fechaCorta(parada.desde))}</span>`,
         { className: 'ruta-popup', autoPan: false },
       )
+      .on('add', ev => parada.vincular?.(ev.target.getElement(), () => ev.target.closePopup()))
       .addTo(grupo)
   }
   const sentido = leafletDirections(L, mapa, viajes, grupo)

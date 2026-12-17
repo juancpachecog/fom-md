@@ -51,10 +51,10 @@ export default function PanelRecorrido({ analisis, horas, alCambiarHoras, cargan
             </li>
           ) : (
             <li key={it.clave}>
-              <button type="button" className="ruta-item parada" onClick={() => alEnfocar?.({ lat: it.p.lat, lng: it.p.lng })}>
-                <i aria-hidden="true">P</i>
+              <button type="button" className="ruta-item parada" ref={it.p.fila} aria-pressed={analisis.paradaActiva === it.p} title={it.p.titulo} onClick={() => it.p.elegir(false)}>
+                <i aria-hidden="true">{it.p.etiqueta}</i>
                 <span>
-                  <b>Estacionada {f.duracion(it.p.minutos)}</b>
+                  <b>Parada {it.p.numero} · {f.duracion(it.p.minutos)}</b>
                   <small>
                     {f.hora(it.p.desde)} → {f.hora(it.p.hasta)}
                   </small>

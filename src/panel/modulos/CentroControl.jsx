@@ -1,4 +1,7 @@
 import ListaFlotaMapa from '../comp/ListaFlotaMapa'
+import * as React from 'react'
+import { useParadas } from '../datos/paradasRecorrido'
+import '../comp/paradasRecorrido.css'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { agruparFlota } from '../datos/flotaPanel'
 import { useSearchParams } from 'react-router-dom'
@@ -230,7 +233,8 @@ export default function CentroControl({ flotaCompartida: flota }) {
     [seleccionado, viendoRecorrido, horas],
     60000
   )
-  const analisis = useEstable(useMemo(() => (viendoRecorrido && dia.datos ? analizar(dia.datos.puntos) : null), [viendoRecorrido, dia.datos]), firmaAnalisis)
+  const baseRecorrido = useEstable(useMemo(() => (viendoRecorrido && dia.datos ? analizar(dia.datos.puntos) : null), [viendoRecorrido, dia.datos]), firmaAnalisis)
+  const analisis = useParadas(React, baseRecorrido, seleccionado, horas, setFoco, setViajeActivo, viajeActivo, f.hora, f.duracion)
 
   const datosFlota = useEstable(flota.datos, firmaFlota)
   // Diferido: el campo responde al instante y el mapa se filtra cuando React tiene un respiro.
