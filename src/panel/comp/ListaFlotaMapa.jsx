@@ -6,7 +6,7 @@ import { Icono } from '../Iconos'
 import MiniFoto from './MiniFoto'
 import './lista-flota-mapa.css'
 
-export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSeleccionar }) {
+export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSeleccionar, alAbrir }) {
   const lista = useRef(null)
   useEffect(() => {
     const el = lista.current
@@ -23,7 +23,8 @@ export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSelecci
       const motor = textoMotor(u.ignition, s)
       const texto = s.marcha === 'parada' ? 'Detenido' : s.etiqueta
       return <button key={u.id} type="button" aria-pressed={u.id === seleccionado}
-        onClick={() => alSeleccionar(u.id)} title={[nombreUnidad(u), u.conductorNombre, s.texto, motor].filter(Boolean).join(' · ')}>
+        onClick={() => alSeleccionar(u.id)} onDoubleClick={alAbrir ? () => alAbrir(u.id) : undefined}
+        title={[nombreUnidad(u), u.conductorNombre, s.texto, motor, alAbrir && 'Doble clic para abrir en Centro de control'].filter(Boolean).join(' · ')}>
         <MiniFoto unidad={u} ancho="100%" alto={44}><Icono nombre="camion" tam={28} /></MiniFoto>
         <span className="lf-identidad"><b>{u.placa || nombreUnidad(u)}</b>
           <small>{[u.marca,u.modelo].filter(Boolean).join(' ') || nombreUnidad(u)}</small></span>

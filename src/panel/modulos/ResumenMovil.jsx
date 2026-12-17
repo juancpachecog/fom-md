@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { Icono } from '../Iconos'
 import Mapa from '../comp/Mapa'
 import MiniFoto from '../comp/MiniFoto'
@@ -20,13 +20,35 @@ function Pendiente({ ruta, icono, titulo, nota, valor }) {
   </Link>
 }
 
+// Esperar el segundo toque antes de desplazar la lista hacia el mapa.
+function useToqueUnidad(id, elegir, abrir) {
+  const pendiente = useRef(null)
+  useEffect(() => () => {
+    clearTimeout(pendiente.current)
+    pendiente.current = null
+  }, [id])
+  return evento => {
+    const segundo = pendiente.current !== null
+    clearTimeout(pendiente.current)
+    pendiente.current = null
+    if (evento.detail === 0) return elegir()
+    if (segundo) return abrir(id)
+    pendiente.current = setTimeout(() => {
+      pendiente.current = null
+      elegir()
+    }, 320)
+  }
+}
+
 function FilaUnidad({ unidad: u, activa, elegir }) {
+  const navegar = useNavigate()
+  const activar = useToqueUnidad(u.id, elegir, id => navegar('/panel/mapa?unidad=' + encodeURIComponent(id) + '&vista=ficha'))
   const { marcha, velocidadKmh, etiqueta, hace } = u.senal
   const placa = u.placa || etiquetaUnidad(u)
   const modelo = [u.marca, u.modelo].filter(Boolean).join(' ') || u.alias
   const estado = marcha === 'en_marcha' ? 'En marcha' : marcha === 'parada' ? 'Detenido' : etiqueta
   return <li className="rt-unidad" data-estado={grupoResumen(u)} data-activa={activa}>
-    <button type="button" className="rt-seleccion" onClick={elegir} aria-pressed={activa}>
+    <button type="button" className="rt-seleccion" onClick={activar} aria-pressed={activa}>
       <span className="rt-foto"><MiniFoto unidad={u} ancho="100%" alto={48}><Icono nombre="camion" tam={30} /></MiniFoto></span>
       <span className="rt-nombre"><b>{placa}</b><small>{modelo}</small></span>
       <span className="rt-estado"><strong>{estado}</strong><small>{velocidadKmh != null ? numero(velocidadKmh) + ' km/h' : hace || 'Sin velocidad'}</small></span>
