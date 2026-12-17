@@ -1,0 +1,22 @@
+.ruta-item.parada i, .ruta-pin.parada b {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: #fbbf24;
+  color: #06101a;
+  font: 800 12px/1 system-ui, sans-serif;
+}
+.ruta-item.parada[aria-pressed="true"] {
+  border-color: #57caff;
+  background: #163653;
+}
+.ruta-item.parada[aria-pressed="true"] i, .parada-elegida .ruta-pin.parada b {
+  background: #57caff;
+  box-shadow: 0 0 0 2px white, 0 2px 8px #0009;
+}
+.parada-elegida { z-index: 5000 !important; }
+.ruta-pin.parada { cursor: pointer; }
+.ruta-pin.parada b { border-width: 2px; }

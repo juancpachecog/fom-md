@@ -125,6 +125,7 @@ export function pintarRuta(gl, mapa, { viajes = [], paradas = [], color = '#349b
     mapa.getCanvas().style.cursor = ''
   }
   const alClic = (e) => {
+    if (e.originalEvent?.target?.closest?.('.ruta-pin-caja')) return
     const numero = e.features?.[0]?.properties?.numero
     const viaje = viajePorNumero.get(numero) ?? viajePorNumero.get(Number(numero))
     if (!viaje) return
@@ -166,11 +167,12 @@ export function pintarRuta(gl, mapa, { viajes = [], paradas = [], color = '#349b
 
   for (const parada of paradas) {
     limites.push([parada.lng, parada.lat])
-    const m = marcadorHtml(gl, pin('parada', 'P', f.duracion(parada.minutos)), [parada.lng, parada.lat], { zIndex: 3 })
+    const m = marcadorHtml(gl, pin('parada', parada.etiqueta ?? 'P', f.duracion(parada.minutos)), [parada.lng, parada.lat], { zIndex: 3 })
       .setPopup(popup(gl, `<strong>Estacionada ${esc(f.duracion(parada.minutos))}</strong>` +
         `<span>${esc(f.hora(parada.desde))} → ${esc(f.hora(parada.hasta))}</span>` +
         `<span>${esc(f.fechaCorta(parada.desde))}</span>`, { offset: 18 }))
       .addTo(mapa)
+    parada.vincular?.(m.getElement(), () => m.getPopup()?.remove())
     marcadores.push(m)
   }
 

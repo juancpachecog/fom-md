@@ -14,6 +14,8 @@ for (const filename of (await readdir(assets)).filter(name => /\.(js|css)$/.test
 }
 
 const expected = {
+  'MapaLibre-BoChJxCR.js': '87fb326e03201554e4c0b736b15d3ed5fa97abee34599e090251e8cf44fe26ac',
+  'MapaGoogle-D8n7pTaZ.js': '9778f536ae588cda2472723e667758d3854d1306971c6e0a84ca05bb1e190d94',
   'routeDirections-C-OMAZT9.css': 'd96c6d7388981602b2f3bfb4228c555b338a7057ba2d37850ce2fd498c385ada',
   'MiUnidad-C53NQ4tR.js': 'e284019cfe56eb623f7430241e1698aff44d5c24ef4c49a7309a5f2aadfc678b',
   'ExpedienteVehiculo-DuTqVhnI.js': 'd2cd61ca7ff1aec8068055b30e0b3ef52ead85ba374ffe60759d7de695a7a62e',
@@ -308,6 +310,28 @@ estados('CentroControl-C-0LKt3u.js',[
 adjust('routeDirections-C-OMAZT9.css', [
   ['.ficha-control .fc-acciones>:first-child{', '.ficha-control .fc-acciones>[aria-pressed=true]{'],
 ])
+// #898. Compartir la numeración y selección con la versión instalada.
+const paradasJS = (await readFile(new URL('../src/panel/datos/paradasRecorrido.js', import.meta.url), 'utf8')).replaceAll('export function ', 'function ')
+const paradasCSS = await readFile(new URL('../src/panel/comp/paradasRecorrido.css', import.meta.url), 'utf8')
+const estilosRuta = 'routeDirections-C-OMAZT9.css'
+prepared.set(estilosRuta, prepared.get(estilosRuta) + '\n' + paradasCSS)
+estados('CentroControl-C-0LKt3u.js', [
+  ["q=be(c.useMemo(()=>V?ka(V.puntos):null,[V]),Ha)","q=useParadas(c,be(c.useMemo(()=>V?ka(V.puntos):null,[V]),Ha),t,O,le,z,Ne,ce,je)"],
+  ["className:\"ruta-item parada\",onClick:()=>r==null?void 0:r({lat:n.p.lat,lng:n.p.lng}),children:[e.jsx(\"i\",{\"aria-hidden\":\"true\",children:e.jsx(M,{nombre:\"pin\",tam:16})}),e.jsxs(\"span\",{children:[e.jsx(\"b\",{children:\"Parada\"}),","className:\"ruta-item parada\",ref:n.p.fila,\"aria-pressed\":s.paradaActiva===n.p,title:n.p.titulo,onClick:()=>n.p.elegir(false),children:[e.jsx(\"i\",{\"aria-hidden\":\"true\",children:n.p.etiqueta}),e.jsxs(\"span\",{children:[e.jsx(\"b\",{children:\"Parada \"+n.p.numero}),"],
+], paradasJS + '\n')
+estados('MapaMapbox-C8uLwr8N.js', [
+  ['=>{var K,V,it;const v=(it=(V=(K=g.features)', '=>{if(g.originalEvent?.target?.closest?.(".ruta-pin-caja"))return;var K,V,it;const v=(it=(V=(K=g.features)'],
+  ["be(\"parada\",\"P\",he(g.minutos))","be(\"parada\",g.etiqueta??\"P\",he(g.minutos))"],
+  ["l.push(v)}return{quitar:","g.vincular?.(v.getElement(),()=>v.getPopup()?.remove());l.push(v)}return{quitar:"],
+])
+estados('MapaLibre-BoChJxCR.js', [
+  ["vi(\"parada\",\"P\",gi(y.minutos))","vi(\"parada\",y.etiqueta??\"P\",gi(y.minutos))"],
+  [").addTo(b);const ct=fs(w,v,u,b)",").on(\"add\",ev=>y.vincular?.(ev.target.getElement(),()=>ev.target.closePopup())).addTo(b);const ct=fs(w,v,u,b)"],
+])
+estados('MapaGoogle-D8n7pTaZ.js', [
+  ["...a(\"P\",\"#fbbf24\",`Estacionada ${q(r.minutos)}`)});i.addListener(\"click\",()=>{o.setContent(","...a(r.etiqueta??\"P\",\"#fbbf24\",r.titulo??`Estacionada ${q(r.minutos)}`)});r.conectar?.(active=>i.setOptions({...a(r.etiqueta,active?\"#57caff\":\"#fbbf24\",r.titulo),zIndex:active?5000:300}));i.addListener(\"click\",()=>{r.elegir?.(true);o.setContent("],
+])
+
 const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
 const affected = new Set(changed.map(([name]) => name))
 let previous

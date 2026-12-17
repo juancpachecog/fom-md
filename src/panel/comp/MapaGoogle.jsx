@@ -300,8 +300,10 @@ export default function MapaGoogle({
     }
     for (const p of paradas ?? []) {
       limites.extend({ lat: p.lat, lng: p.lng })
-      const m = new g.Marker({ map: mapa.current, position: { lat: p.lat, lng: p.lng }, ...etiqueta('P', '#fbbf24', `Estacionada ${f.duracion(p.minutos)}`) })
+      const m = new g.Marker({ map: mapa.current, position: { lat: p.lat, lng: p.lng }, ...etiqueta(p.etiqueta ?? 'P', '#fbbf24', p.titulo ?? `Estacionada ${f.duracion(p.minutos)}`) })
+      p.conectar?.(activa => m.setOptions({ ...etiqueta(p.etiqueta, activa ? '#57caff' : '#fbbf24', p.titulo), zIndex: activa ? 5000 : 300 }))
       m.addListener('click', () => {
+        p.elegir?.(true)
         info.setContent(`<strong>Estacionada ${f.duracion(p.minutos)}</strong><br>Llegó ${f.hora(p.desde)} · Salió ${f.hora(p.hasta)}`)
         info.open(mapa.current, m)
       })
