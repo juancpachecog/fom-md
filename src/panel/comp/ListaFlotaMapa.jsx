@@ -4,7 +4,6 @@ import { numero } from '../datos/formato'
 import { textoMotor } from '../datos/sinSenal'
 import { Icono } from '../Iconos'
 import MiniFoto from './MiniFoto'
-import { validPosition } from './vehicleMarker'
 import './lista-flota-mapa.css'
 
 export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSeleccionar }) {
@@ -22,13 +21,9 @@ export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSelecci
     {vehiculos.map(u => {
       const s = u.senal
       const motor = textoMotor(u.ignition, s)
-      const tienePunto = validPosition(u)
-      const lugar = tienePunto ? u.ubicacionTexto || `${u.lat.toFixed(5)}, ${u.lng.toFixed(5)}` : ''
-      const historica = s.clave === 'sin_senal' || s.clave === 'sin_ubicacion'
-      const ubicacion = lugar ? (historica ? `Última ubicación · ${lugar}` : lugar) : 'Sin ubicación disponible'
       const texto = s.marcha === 'parada' ? 'Detenido' : s.etiqueta
       return <button key={u.id} type="button" aria-pressed={u.id === seleccionado}
-        onClick={() => alSeleccionar(u.id)} title={[nombreUnidad(u), u.conductorNombre, s.texto, motor, ubicacion].filter(Boolean).join(' · ')}>
+        onClick={() => alSeleccionar(u.id)} title={[nombreUnidad(u), u.conductorNombre, s.texto, motor].filter(Boolean).join(' · ')}>
         <MiniFoto unidad={u} ancho="100%" alto={44}><Icono nombre="camion" tam={28} /></MiniFoto>
         <span className="lf-identidad"><b>{u.placa || nombreUnidad(u)}</b>
           <small>{[u.marca,u.modelo].filter(Boolean).join(' ') || nombreUnidad(u)}</small></span>
@@ -38,7 +33,6 @@ export default memo(function ListaFlotaMapa({ vehiculos, seleccionado, alSelecci
             s.velocidadKmh != null && <strong>{numero(Math.round(s.velocidadKmh))} <small>km/h</small></strong>}
           {s.clave === 'reportando' && motor && <small>{motor}</small>}
         </span>
-        <span className="lf-ubicacion"><Icono nombre="pin" tam={13} /><span>{ubicacion}</span></span>
       </button>
     })}
   </div>

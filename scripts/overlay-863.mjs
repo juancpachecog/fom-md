@@ -273,6 +273,17 @@ estados('ExpedienteVehiculo-DuTqVhnI.js',[
   ['etiqueta:"Último reporte",valor:S.hace','etiqueta:S.tiempoPosicion?"Última posición":"Último reporte",valor:S.tiempoPosicion??S.hace'],
 ])
 
+// #894. La ubicación exacta se consulta en la ficha, no en la fila ni en su título.
+estados('ListaFlotaMapa-BoxfZ3jg.js',[
+  [',c=M(a)?a.ubicacionTexto||`${a.lat.toFixed(5)}, ${a.lng.toFixed(5)}`:"",f=o.clave==="sin_senal"||o.clave==="sin_ubicacion",h=c?f?`Última ubicación · ${c}`:c:"Sin ubicación disponible"', ''],
+  ['a.conductorNombre,o.texto,e,h]', 'a.conductorNombre,o.texto,e]'],
+  [',t.jsxs("span",{className:"lf-ubicacion",children:[t.jsx(j,{nombre:"pin",tam:13}),t.jsx("span",{children:h})]})',''],
+])
+estados('ListaFlotaMapa-BljSSngj.css',[
+  ['.lista-flota-mapa .foto-flota-mini{grid-row:1 / span 2}',''],
+  ['.lf-ubicacion{grid-column:2 / -1;display:flex;align-items:center;gap:5px;min-width:0;color:var(--e-texto-2);font-size:11px;line-height:1.35}.lf-ubicacion .ico{flex:none;color:var(--e-foco,#75b9fa)}.lf-ubicacion span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',''],
+])
+
 const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
 const affected = new Set(changed.map(([name]) => name))
 let previous
