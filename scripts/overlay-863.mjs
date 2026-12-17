@@ -284,6 +284,25 @@ estados('ListaFlotaMapa-BljSSngj.css',[
   ['.lf-ubicacion{grid-column:2 / -1;display:flex;align-items:center;gap:5px;min-width:0;color:var(--e-texto-2);font-size:11px;line-height:1.35}.lf-ubicacion .ico{flex:none;color:var(--e-foco,#75b9fa)}.lf-ubicacion span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',''],
 ])
 
+const resumenMovil = await readFile(new URL('../src/panel/modulos/ResumenMovil.jsx',import.meta.url),'utf8')
+const toque = resumenMovil.slice(resumenMovil.indexOf('function useToqueUnidad('),resumenMovil.indexOf('function FilaUnidad('))
+  .replace('useRef(', 'C.useRef(').replace('useEffect(', 'C.useEffect(')
+if (!toque.includes('return abrir(id)')) throw Error('Falta el gesto de selección móvil')
+// #896. Solo Resumen habilita la apertura directa de la ficha.
+estados('ListaFlotaMapa-BoxfZ3jg.js',[
+  ['seleccionado:i,alSeleccionar:l})','seleccionado:i,alSeleccionar:l,alAbrir:abrirFicha})'],
+  ['onClick:()=>l(a.id),title:[u(a),a.conductorNombre,o.texto,e]', 'onClick:()=>l(a.id),onDoubleClick:abrirFicha?()=>abrirFicha(a.id):void 0,title:[u(a),a.conductorNombre,o.texto,e,abrirFicha&&"Doble clic para abrir en Centro de control"]'],
+])
+estados('Resumen-B5J1jxUu.js',[
+  ['var k,R;const r=e&&e.senal', 'var k,R;const navegar=useNavigate896(),r=e&&e.senal'],
+  ['a.jsx(H,{vehiculos:t,seleccionado:e==null?void 0:e.id,alSeleccionar:c})','a.jsx(H,{vehiculos:t,seleccionado:e==null?void 0:e.id,alSeleccionar:c,alAbrir:id=>navegar(rutaFicha896(id))})'],
+  ['function ra({unidad:s,activa:l,elegir:t}){','function ra({unidad:s,activa:l,elegir:t}){const navegar=useNavigate896();'],
+  ['className:"rt-seleccion",onClick:t,','className:"rt-seleccion",onClick:useToqueUnidad(s.id,t,id=>navegar(rutaFicha896(id))),'],
+], toque + 'import {a as useNavigate896} from "./index-CTd_Mdox.js";const rutaFicha896=id=>"/panel/mapa?unidad="+encodeURIComponent(id)+"&vista=ficha";')
+estados('CentroControl-C-0LKt3u.js',[
+  ['oe(a.unidad),ea({...a,clave:Date.now()})','ke.get("vista")==="ficha"?(oe(null),ea(null)):(oe(a.unidad),ea({...a,clave:Date.now()}))'],
+])
+
 const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
 const affected = new Set(changed.map(([name]) => name))
 let previous

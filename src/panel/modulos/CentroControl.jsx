@@ -260,8 +260,9 @@ export default function CentroControl({ flotaCompartida: flota }) {
     if ((datosFlota ?? []).some((v) => v.id === enlace.unidad)) {
       setListaAbierta(false)
       setSeleccionado(enlace.unidad)
-      setManejoDe(enlace.unidad)
-      setPedidoEvento({ ...enlace, clave: Date.now() })
+      const soloFicha = parametros.get('vista') === 'ficha'
+      setManejoDe(soloFicha ? null : enlace.unidad)
+      setPedidoEvento(soloFicha ? null : { ...enlace, clave: Date.now() })
     }
     setParametros({}, { replace: true })
     // eslint-disable-next-line react-hooks/exhaustive-deps

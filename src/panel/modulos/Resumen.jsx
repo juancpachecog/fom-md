@@ -1,6 +1,6 @@
 import { procedenciaMapa, orientarSeleccion } from '../datos/posicionMapa'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { etiquetaUnidad, nombreUnidad } from '../datos/nombreUnidad'
 import { ACCESOS_PENDIENTES } from '../datos/pendientesPanel'
 import { agruparFlota } from '../datos/flotaPanel'
@@ -63,6 +63,7 @@ function Tablero({ telefono, numeros, resumen: r, vehiculos }) {
 }
 
 function Escritorio({ grupos, unidades, visibles, seleccion, alSeleccionar, numeros, filtro, filtrar, consulta, buscar }) {
+  const navegar = useNavigate()
   const id = seleccion && seleccion.senal.clave !== 'sin_gps' && conPosicion(seleccion) ? seleccion.id : null
   const ruta = useDatos(async () => {
     if (!id) return null
@@ -86,7 +87,8 @@ function Escritorio({ grupos, unidades, visibles, seleccion, alSeleccionar, nume
         <input type="search" value={consulta} onChange={e=>buscar(e.target.value)} placeholder="Buscar placa, modelo o conductor" aria-label="Buscar unidades"/>
       </label>
       <EstadoFlota grupos={grupos} estado={filtro} elegir={filtrar}/>
-      <ListaFlotaMapa vehiculos={visibles} seleccionado={seleccion?.id} alSeleccionar={alSeleccionar}/>
+      <ListaFlotaMapa vehiculos={visibles} seleccionado={seleccion?.id} alSeleccionar={alSeleccionar}
+        alAbrir={unidad => navegar('/panel/mapa?unidad=' + encodeURIComponent(unidad) + '&vista=ficha')} />
       {!visibles.length && <p>{unidades.length ? 'Sin coincidencias' : 'Sin unidades registradas'}</p>}
     </section>
     {seleccion ? <Link className="rs-ficha" to={'/panel/flota/'+encodeURIComponent(seleccion.id)} aria-label={'Ver expediente de '+etiquetaUnidad(seleccion)}>
