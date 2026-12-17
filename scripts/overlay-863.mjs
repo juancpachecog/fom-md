@@ -192,11 +192,11 @@ function estados(file, replacements, prefix = '') {
 const statusSource = await readFile(new URL('../src/panel/datos/sinSenal.js',import.meta.url),'utf8')
 const body = statusSource.slice(statusSource.indexOf('export function estadoSenal('),statusSource.indexOf('/** ¿Se ve la unidad'))
   .replace('export function estadoSenal(', 'function ft(')
-  .replace('ahora = Date.now()) {','ahora = Date.now()) { const fechaValida=De, haceCuanto=Oe, COLOR=N, TONO=be, msSinReportar=x, SIN_SENAL_MS=ee;')
+  .replace('ahora = Date.now()) {','ahora = Date.now()) { const fechaValida=De, haceCuanto=Oe, COLOR=N, TONO=be, msSinReportar=x, SIN_SENAL_MS=ee, horaDelReloj=X;')
 const auth = prepared.get('auth-DNy-f5hN.js')
 const start = auth.indexOf('function ft(e,t=Date.now()){const n=De(')
 const end = auth.indexOf('const rr=e=>',start)
-if (start < 0 || end < start || !body.includes('movimientoConfirmadoEn')) throw Error('Regla de estados incompatible')
+if (!auth.includes('let X=Date.now(),Ke=0;function gt(e){X=e,') || start < 0 || end < start || !body.includes('movimientoConfirmadoEn')) throw Error('Regla de estados incompatible')
 estados('auth-DNy-f5hN.js',[
   [auth.slice(start,end),body],
   ['parada:"Detenida"','parada:"Detenido"'],

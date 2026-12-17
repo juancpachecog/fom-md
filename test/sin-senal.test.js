@@ -115,3 +115,17 @@ test('el cartel del mapa lleva el tiempo en una segunda línea chica, sin ensanc
   assert.ok(!viva.includes('font-size="9"'))
   assert.ok(viva.includes('y="39"'))
 })
+
+test('una actualización entre tics no interrumpe la señal de la flota', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: AHORA })
+  const { conSenalAlDia: actualizar } = await import('../src/panel/datos/sinSenal.js?reloj892')
+  for (const ms of [15_000, 30_000, 45_000, 59_999, 75_000]) {
+    t.mock.timers.setTime(AHORA + ms)
+    const fecha = new Date(Date.now() - 200).toISOString()
+    const unidad = { ultimoReporte: fecha, posicionEn: fecha }
+    assert.equal(actualizar(unidad, AHORA).senal.marcha, 'parada')
+    assert.equal(actualizar({ ...unidad, movimientoConfirmadoEn: fecha }, AHORA).senal.marcha, 'en_marcha')
+    assert.equal(actualizar({ ...unidad, posicionEn: hace(5) }, AHORA).senal.clave, 'sin_senal')
+    assert.equal(actualizar({ ...unidad, posicionEn: hace(-10) }, AHORA).senal.clave, 'sin_senal')
+  }
+})
