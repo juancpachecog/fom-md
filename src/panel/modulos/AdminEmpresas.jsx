@@ -112,9 +112,9 @@ export default function AdminEmpresas() {
     if (!plan.canDelete) throw new Error(plan.message || 'La empresa tiene datos vinculados.')
     if (plan.name !== e.nombre || !plan.revision) throw new Error('La empresa cambió. Actualiza el listado.')
     if (!await confirmar({
-      titulo: 'Eliminar definitivamente',
-      texto: `¿Eliminar definitivamente «${e.nombre}»? Se verificó que está vacía. Esta acción no se puede deshacer desde el panel.`,
-      accion: 'Eliminar definitivamente', peligro: true,
+      titulo: 'Eliminar',
+      texto: `¿Eliminar «${e.nombre}»? Se verificó que está vacía. Esta acción no se puede deshacer desde el panel.`,
+      accion: 'Eliminar', peligro: true,
     })) return false
     await pedir(base + '/delete-empty', { metodo: 'POST', empresaContexto: null,
       cuerpo: { name: plan.name, revision: plan.revision } })
@@ -279,6 +279,7 @@ const DESTINOS = [
 
 function FichaEmpresa({movil, editar, empresa:e, ocupado, alternarServicio, eliminar, borrar, abrirPredefinidas, gestionar, entrando, subirLogo, vista, ver}) {
   const archivo = e.estado === 'archived'
+  const puedeEliminar = DIRECTORIO_REAL && e.codigo !== 'fom-operations'
   const abierta = archivo && vista==='operacion'?'datos':e.respaldo && vista==='gestion'?'datos':vista
   return <div className="dir-detalle">
     <div className="dir-portada">
@@ -306,11 +307,10 @@ function FichaEmpresa({movil, editar, empresa:e, ocupado, alternarServicio, elim
       {!archivo&&!e.respaldo&&<button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>editar(e)}>Editar datos</button>}
     </section>}
     {abierta==='gestion' && !e.respaldo && <section className="emp-gestion"><h3>Administración</h3>{!archivo && <><button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>editar(e)}>Editar datos de la empresa</button><label className={`pnl-btn${ocupado ? ' deshabilitado' : ''}`}><Icono nombre="mas" tam={17} />Subir logo<input type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={ocupado} onChange={(ev) => { const a = ev.target.files?.[0]; ev.target.value = ''; if (a) subirLogo(e, a) }} /></label>{e.tipo === 'estandar' && <button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>abrirPredefinidas(e)}><Icono nombre="gente" tam={17} />Compañías asociadas</button>}<button type="button" className="pnl-btn" disabled={ocupado} onClick={()=>alternarServicio(e)}><Icono nombre={e.servicioActivo ? 'reloj' : 'check'} tam={17} />{e.servicioActivo ? 'Suspender servicio' : 'Reactivar servicio'}</button><button type="button" className="pnl-btn sutil" disabled={ocupado} onClick={()=>eliminar(e)}>Archivar</button></>}
-      {DIRECTORIO_REAL && e.codigo !== 'fom-operations' && <>
-        <p>Archivar conserva el historial. Solo se pueden eliminar empresas vacías, incluidas las de prueba sin registros asociados.</p>
-        <button type="button" className="pnl-btn sutil" style={{color:'var(--danger, #e45b58)'}} disabled={ocupado} onClick={()=>borrar(e)}>Eliminar definitivamente</button>
-      </>}
-      <Link className="pnl-btn sutil" to={`/panel/admin/ciclo-datos?empresa=${encodeURIComponent(e.id)}`}>Retirada y limpieza de datos</Link></section>}
+      {puedeEliminar && <p>Archivar conserva el historial. Solo se pueden eliminar empresas vacías, incluidas las de prueba sin registros asociados.</p>}
+      <Link className="pnl-btn sutil" to={`/panel/admin/ciclo-datos?empresa=${encodeURIComponent(e.id)}`}>Retirada y limpieza de datos</Link>
+      {puedeEliminar && <button type="button" className="pnl-btn sutil" style={{color:'var(--danger, #e45b58)'}} disabled={ocupado} onClick={()=>borrar(e)}>Eliminar</button>}
+    </section>}
     </div>
   </div>
 }
