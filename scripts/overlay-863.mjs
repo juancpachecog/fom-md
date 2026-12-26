@@ -332,6 +332,33 @@ estados('MapaGoogle-D8n7pTaZ.js', [
   ["...a(\"P\",\"#fbbf24\",`Estacionada ${q(r.minutos)}`)});i.addListener(\"click\",()=>{o.setContent(","...a(r.etiqueta??\"P\",\"#fbbf24\",r.titulo??`Estacionada ${q(r.minutos)}`)});r.conectar?.(active=>i.setOptions({...a(r.etiqueta,active?\"#57caff\":\"#fbbf24\",r.titulo),zIndex:active?5000:300}));i.addListener(\"click\",()=>{r.elegir?.(true);o.setContent("],
 ])
 
+// #899. Solo una selección explícita en Resumen sigue los cambios de posición.
+const seguimientoJS = (await readFile(new URL('../src/panel/datos/seguimiento.js', import.meta.url), 'utf8')).replace('export function ', 'function ')
+estados('Resumen-B5J1jxUu.js', [
+  ["unidades:r,seleccion:v,alSeleccionar:j,numeros:l,enRevision","unidades:r,seleccion:v,seguirId:c,alSeleccionar:j,numeros:l,enRevision"],
+  ["visibles:n,seleccion:v,alSeleccionar:j","visibles:n,seleccion:v,seguirId:c,alSeleccionar:j"],
+  ["seleccion:l,alSeleccionar:t,numeros:e","seleccion:l,seguirId,alSeleccionar:t,numeros:e"],
+  ["seleccion:e,alSeleccionar:c,numeros:j","seleccion:e,seguirId,alSeleccionar:c,numeros:j"],
+  ["a.jsx(q,{vehiculos:h,seleccionado:i","a.jsx(q,{vehiculos:h,seguimiento:claveSeguimiento(seguirId,i),seleccionado:i"],
+  ["a.jsx(q,{vehiculos:orientadas,seleccionado:e","a.jsx(q,{vehiculos:orientadas,seguimiento:claveSeguimiento(seguirId,e),seleccionado:e"],
+], seguimientoJS + '\n')
+estados('MapaMapbox-C8uLwr8N.js', [
+  ["foco:l=null,viajeActivo:p","seguimiento=null,foco:l=null,viajeActivo:p"],
+  ["le.current=null,De();const o=v.current;if(!o||!e)return","le.current=null,De()},[e]),y.useEffect(()=>{const o=v.current;if(!o||!e)return"],
+  ["offset:Jt(o),duration:xt()?0:600})},[e])","...(seguimiento?{padding:0}:{}),offset:Jt(o),duration:xt()?0:600})},[e,seguimiento,seguimiento?et:null])"],
+  ["if(e&&le.current!==e)","if(!seguimiento&&e&&le.current!==e)"],
+])
+estados('MapaLibre-BoChJxCR.js', [
+  ["foco:$=null,viajeActivo:et","seguimiento=null,foco:$=null,viajeActivo:et"],
+  [".unproject(c.add(p)),{animate:!window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches})},[v])",".unproject(c.add(p)),{animate:!window.matchMedia(\"(prefers-reduced-motion: reduce)\").matches})},[v,seguimiento])"],
+  ["ee.current=m,v&&lt.current!==v","ee.current=m,!seguimiento&&v&&lt.current!==v"],
+])
+estados('MapaGoogle-D8n7pTaZ.js', [
+  ["foco:h=null,espacioFicha:z","seguimiento=null,foco:h=null,espacioFicha:z"],
+  ["clientHeight*.18))},[p,u])","clientHeight*.18))},[p,u,seguimiento])"],
+  ["if(p&&N.current!==p)","if(!seguimiento&&p&&N.current!==p)"],
+])
+
 const changed = [...prepared].filter(([name, text]) => original.get(name) !== text)
 const affected = new Set(changed.map(([name]) => name))
 let previous

@@ -79,6 +79,7 @@ export default function MapaGoogle({
   viajes = null,
   paradas = null,
   cola = null,
+  seguimiento = null,
   foco = null,
   espacioFicha = false,
   agruparVehiculos = false,
@@ -235,7 +236,7 @@ export default function MapaGoogle({
     }
   })
 
-  // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom). Los refrescos no mueven nada.
+  // En Resumen se vuelve a centrar solo al cambiar la posición elegida.
   useEffect(() => {
     if (estado !== 'listo' || !seleccionado || !mapa.current) return
     const v = vehiculosRef.current.find((x) => x.id === seleccionado)
@@ -243,7 +244,7 @@ export default function MapaGoogle({
     mapa.current.panTo({ lat: v.lat, lng: v.lng })
     if (ficha || espacioFicha) mapa.current.panBy(contenedor.current.clientWidth > 600 ? -175 : 0, contenedor.current.clientWidth > 600 ? 0 : contenedor.current.clientHeight * .18)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seleccionado, estado])
+  }, [seleccionado, estado, seguimiento])
 
   // Trazado del recorrido del día
   useEffect(() => {
@@ -322,7 +323,7 @@ export default function MapaGoogle({
     if (!cola || cola.length < 2) return undefined
     const util = cola.filter(validPosition).map((p) => ({ lat: p.lat, lng: p.lng }))
     if (util.length < 2) return undefined
-    if (seleccionado && colaEncuadrada.current !== seleccionado) {
+    if (!seguimiento && seleccionado && colaEncuadrada.current !== seleccionado) {
       const limites = new g.LatLngBounds()
       util.forEach(p => limites.extend(p))
       const ancho = contenedor.current.clientWidth
