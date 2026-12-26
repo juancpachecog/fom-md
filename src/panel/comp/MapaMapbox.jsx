@@ -358,6 +358,7 @@ export default function MapaMapbox({
   viajes = null,
   paradas = null,
   cola = null,
+  seguimiento = null,
   foco = null,
   viajeActivo = null,
   alElegirViaje,
@@ -980,18 +981,22 @@ export default function MapaMapbox({
     }
   })
 
-  // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom).
+  // En Resumen se vuelve a centrar solo al cambiar la posición elegida.
   useEffect(() => {
     colaEncuadrada.current = null
     limpiarHerramientas()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seleccionado])
+  const mapaSeguido = seguimiento ? listo : null
+  useEffect(() => {
     const m = mapa.current
     if (!m || !seleccionado) return
     const v = vehiculosRef.current.find((x) => x.id === seleccionado)
     if (!validPosition(v)) return
     // En medio de lo que se ve: ni bajo la ficha (o la hoja del teléfono) ni bajo los filtros.
-    m.easeTo({ center: [v.lng, v.lat], offset: desplazamientoLibre(m), duration: sinMovimiento() ? 0 : 600 })
+    m.easeTo({ center: [v.lng, v.lat], ...(seguimiento ? { padding: 0 } : {}), offset: desplazamientoLibre(m), duration: sinMovimiento() ? 0 : 600 })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seleccionado])
+  }, [seleccionado, seguimiento, mapaSeguido])
 
   // Recorrido con viajes (inicio y fin), paradas y hora de cada punto
   useEffect(() => {
@@ -1100,7 +1105,7 @@ export default function MapaMapbox({
           colaPegada.current = { ...(pegada ?? { unidad }), cuando: Date.now(), fallo: true }
         })
     }
-    if (seleccionado && colaEncuadrada.current !== seleccionado) {
+    if (!seguimiento && seleccionado && colaEncuadrada.current !== seleccionado) {
       const lienzo = m.getContainer().getBoundingClientRect()
       // La unidad va al centro de lo que se ve libre y su cola alrededor: se encuadra la cola junto
       // con su reflejo respecto a la unidad. Encuadrando solo la cola, la unidad (un extremo) caía en

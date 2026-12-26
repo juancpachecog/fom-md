@@ -1,5 +1,6 @@
 import { procedenciaMapa, orientarSeleccion } from '../datos/posicionMapa'
 import { useMemo, useState } from 'react'
+import { claveSeguimiento } from '../datos/seguimiento'
 import { Link, useNavigate } from 'react-router-dom'
 import { etiquetaUnidad, nombreUnidad } from '../datos/nombreUnidad'
 import { ACCESOS_PENDIENTES } from '../datos/pendientesPanel'
@@ -53,16 +54,16 @@ function Tablero({ telefono, numeros, resumen: r, vehiculos }) {
     visibles.find(u => u.senal.marcha === 'en_marcha' && conPosicion(u)) ?? visibles.find(conPosicion) ?? visibles[0]
 
   if (telefono) return <div className="pnl-resumen">
-    <ResumenMovil unidades={unidades} seleccion={seleccion} alSeleccionar={alSeleccionar}
+    <ResumenMovil seguirId={seleccionado} unidades={unidades} seleccion={seleccion} alSeleccionar={alSeleccionar}
       numeros={numeros} enRevision={r.odtEnRevision}
       conDiaria={numeros.inspecciones == null ? null : unidades.length - numeros.inspecciones}
       vencidos={r.docsVencidos} porVencer={r.docsPorVencer} consulta={consulta} buscar={buscar} />
   </div>
 
-  return <Escritorio {...{grupos, unidades, visibles, seleccion, alSeleccionar, numeros, filtro, filtrar, consulta, buscar}} />
+  return <Escritorio seguirId={seleccionado} {...{grupos, unidades, visibles, seleccion, alSeleccionar, numeros, filtro, filtrar, consulta, buscar}} />
 }
 
-function Escritorio({ grupos, unidades, visibles, seleccion, alSeleccionar, numeros, filtro, filtrar, consulta, buscar }) {
+function Escritorio({ seguirId, grupos, unidades, visibles, seleccion, alSeleccionar, numeros, filtro, filtrar, consulta, buscar }) {
   const navegar = useNavigate()
   const id = seleccion && seleccion.senal.clave !== 'sin_gps' && conPosicion(seleccion) ? seleccion.id : null
   const ruta = useDatos(async () => {
@@ -101,7 +102,7 @@ function Escritorio({ grupos, unidades, visibles, seleccion, alSeleccionar, nume
       </div>
     </Link> : <div className="rs-vacia"><p>Sin unidad seleccionada</p><button type="button" className="pnl-btn" onClick={limpiar}>Limpiar filtros</button></div>}
     <section className="rs-mapa" aria-label="Mapa de la flota">
-      <Mapa vehiculos={orientadas} seleccionado={seleccion?.id} alSeleccionar={alSeleccionar} alto="100%" leyenda={false} ficha={false} cola={tramo?.puntos} estelaFom />
+      <Mapa seguimiento={claveSeguimiento(seguirId, seleccion)} vehiculos={orientadas} seleccionado={seleccion?.id} alSeleccionar={alSeleccionar} alto="100%" leyenda={false} ficha={false} cola={tramo?.puntos} estelaFom />
       <Link className="rs-ampliar" to={mapa} title="Abrir Centro de control" aria-label="Ampliar mapa">
         <svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none"><path d="M4 10V4h6M14 4h6v6M20 14v6h-6M10 20H4v-6"/></svg>
       </Link>

@@ -124,6 +124,7 @@ export default function MapaLibre({
   viajes = null,
   paradas = null,
   cola = null,
+  seguimiento = null,
   foco = null,
   viajeActivo = null,
   alElegirViaje,
@@ -347,8 +348,7 @@ export default function MapaLibre({
     }
   })
 
-  // Al ELEGIR una unidad se centra en ella (una sola vez, sin tocar el zoom). Los refrescos de la flota
-  // no mueven nada: la vista solo la mueve quien la usa.
+  // En Resumen se vuelve a centrar solo al cambiar la posición elegida.
   useEffect(() => {
     colaEncuadrada.current = null
     if (!mapa.current || !seleccionado) return
@@ -359,7 +359,7 @@ export default function MapaLibre({
     const offset = (ficha || espacioFicha) ? (size.x > 600 ? L.point(-175, 0) : L.point(0, size.y * .18)) : L.point(0, 0)
     mapa.current.panTo(mapa.current.unproject(punto.add(offset)), { animate: !window.matchMedia('(prefers-reduced-motion: reduce)').matches })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [seleccionado])
+  }, [seleccionado, seguimiento])
 
   // Recorrido con viajes (inicio y fin), paradas y hora de cada punto
   useEffect(() => {
@@ -391,7 +391,7 @@ export default function MapaLibre({
     if (util.length < 2) return undefined
     const grupo = pintarCola(L, mapa.current, util, leerTokens().primario)
     colaCapa.current = grupo
-    if (seleccionado && colaEncuadrada.current !== seleccionado) {
+    if (!seguimiento && seleccionado && colaEncuadrada.current !== seleccionado) {
       const size = mapa.current.getSize()
       mapa.current.fitBounds(L.latLngBounds(util.map(p => [p.lat, p.lng])), {
         paddingTopLeft: [(ficha || espacioFicha) && size.x > 600 ? 410 : 40, 150],

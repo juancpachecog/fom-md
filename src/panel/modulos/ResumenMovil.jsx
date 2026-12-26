@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { claveSeguimiento } from '../datos/seguimiento'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icono } from '../Iconos'
 import Mapa from '../comp/Mapa'
@@ -60,7 +61,7 @@ function FilaUnidad({ unidad: u, activa, elegir }) {
   </li>
 }
 
-export default function ResumenMovil({ unidades, seleccion, alSeleccionar, numeros, enRevision, conDiaria, vencidos, porVencer, consulta, buscar }) {
+export default function ResumenMovil({ seguirId, unidades, seleccion, alSeleccionar, numeros, enRevision, conDiaria, vencidos, porVencer, consulta, buscar }) {
   const [marcha, filtrar] = useState('')
   const [limite, mostrar] = useState(4)
   const mapa = useRef(null)
@@ -108,7 +109,7 @@ export default function ResumenMovil({ unidades, seleccion, alSeleccionar, numer
         </Link>
       </div>
       <div id="rt-mapa" className="rt-mapa">
-        <Mapa vehiculos={visibles} seleccionado={activa?.id} alSeleccionar={alSeleccionar} alto="100%" leyenda={false} ficha={false} />
+        <Mapa seguimiento={claveSeguimiento(seguirId, activa)} vehiculos={visibles} seleccionado={activa?.id} alSeleccionar={alSeleccionar} alto="100%" leyenda={false} ficha={false} />
         {!hayPosicion && <span role="status" className="rt-sin-posicion">{visibles.length ? 'Sin ubicación disponible' : 'Sin unidades en el mapa'}</span>}
       </div>
       <div className="rt-pie-mapa">
